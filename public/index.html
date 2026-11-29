@@ -1521,6 +1521,7 @@
   <script src="/adventure-game.js?v=1"></script>
   <script src="/arena-client.js?v=1"></script>
   <script src="/mine-workshop.js?v=1"></script>
+  <script src="/app-shell.js?v=1"></script>
   <!-- Game Logic Script -->
   <script>
     // --- State Management ---
@@ -1583,25 +1584,12 @@
     // Init Telegram WebApp
     const tg = window.Telegram?.WebApp;
 
-    // V16: قِس الارتفاع المرئي الحالي عند كل تغيير، لأن viewportStableHeight قد يكون
-    // أكبر من المساحة التي يراها اللاعب فعلياً (شريط تيليجرام/لوحة المفاتيح)، فيدفع
-    // شريط التنقل أو أدوات اللعب خارج الشاشة ويخلق إحساساً بتمرير غير مقصود.
-    // نستخدم الارتفاع المستقر كخطة احتياطية فقط إذا تعذّر قياس النافذة الحية.
-    const setAppHeight = (h) => {
-      try { document.documentElement.style.setProperty('--app-height', `${h}px`); } catch (e) {}
-    };
-    const syncAppHeight = () => {
-      const live = Math.round(window.visualViewport?.height || window.innerHeight || 0);
-      const stable = Math.round(Number(tg?.viewportStableHeight) || 0);
-      const h = live > 0 ? live : stable;
-      if (h > 0) setAppHeight(h);
-    };
-
+    // Viewport height synchronization lives in app-shell.js; this bootstrap still owns Telegram readiness.
     if (tg) {
       tg.ready();
       tg.expand();
-      syncAppHeight();
-      try { tg.onEvent?.('viewportChanged', (e) => { if (!e || e.isStateStable !== false) syncAppHeight(); }); } catch (e) {}
+      window.AppShell?.syncAppHeight();
+      try { tg.onEvent?.('viewportChanged', (e) => { if (!e || e.isStateStable !== false) window.AppShell?.syncAppHeight(); }); } catch (e) {}
       // التبويبات تتمرّج داخلياً؛ لا نترك سحب الإصبع يغلق التطبيق بدل التمرير (متاح في إصدارات تيليجرام الأحدث)
       try { tg.disableVerticalSwipes?.(); } catch (e) {}
       if (tg.initDataUnsafe?.user?.first_name) {
@@ -1609,11 +1597,7 @@
       }
     }
 
-    // خارج تيليجرام لا يوجد حدث من المنصة، فنستمع للمتصفح نفسه.
-    if (!tg) syncAppHeight();
-    try { window.addEventListener('resize', syncAppHeight, { passive: true }); } catch (e) {}
-    try { window.addEventListener('orientationchange', () => setTimeout(syncAppHeight, 160), { passive: true }); } catch (e) {}
-    try { window.visualViewport?.addEventListener?.('resize', syncAppHeight, { passive: true }); } catch (e) {}
+    if (!tg) window.AppShell?.syncAppHeight();
 
     // --- DOM Elements ---
     const goldCounter = document.getElementById('gold-counter');
