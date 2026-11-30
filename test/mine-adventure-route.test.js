@@ -16,6 +16,8 @@ test('classic mining stays visible while the adventure world is an explicit swit
   const adventureEntry = page.match(/<button id="adv-open"[^>]*>([\s\S]*?)<\/button>/);
   assert.ok(adventureEntry, 'the adventure entry is a real button');
   assert.match(adventureEntry[1], /<span>عالم المنجم<\/span>/, 'the button keeps its visible Arabic label inside the icon/text wrapper');
+  assert.match(page, /<button id="adv-btn-collect"[^>]*>/, 'the silo collect button is wired in the adventure HUD');
+  assert.match(page, /headers:\s*authHeaders\(\)/, 'adventure mine requests carry authenticated headers');
   assert.match(page, /classicEl\.hidden = true;\s*sceneEl\.hidden = false;/);
   assert.match(page, /sceneEl\.hidden = true;\s*classicEl\.hidden = false;/);
 });
