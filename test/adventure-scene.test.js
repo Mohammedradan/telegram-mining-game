@@ -454,3 +454,44 @@ test('P3-A operational sheets: Control Room, Repair Sheet (craft + dispatch), an
 });
 
 
+
+test('P3-B workshop recipes and energy telemetry: buttons bind to live state, alert surfaces no-energy', () => {
+  const { scene, h } = makeScene({});
+  start(h, scene);
+
+  scene.state.parts = 0;
+  scene.state.bag.copper = 0;
+  scene.state.warehouse.stored.iron = 2;
+  scene.state.warehouse.total = 2;
+  scene.state.tick += 20;
+  scene.openRepairSheet('drill-1');
+
+  // Affordability is read from bag + silo per recipe, not from a single copper counter.
+  assert.equal(h.nodeFor('adv-craft-part').disabled, true, 'no copper anywhere: copper recipe stays closed');
+  assert.equal(h.nodeFor('adv-craft-part-iron').disabled, false, 'silo iron covers the iron recipe');
+  assert.equal(h.nodeFor('adv-craft-part-gold').disabled, true, 'no gold: gold recipe stays closed');
+  assert.match(h.nodeFor('adv-craft-part-iron').textContent, /٢ حديد/);
+
+  h.fire(h.nodeFor('adv-craft-part-iron'), 'click');
+  assert.equal(scene.state.parts, 1);
+  assert.equal(scene.state.warehouse.stored.iron, 0, 'the silo is charged for the craft');
+  assert.equal(scene.state.warehouse.total, 0);
+
+  // The gold line yields two parts and draws from the bag.
+  scene.state.bag.gold = 1;
+  scene.state.tick += 20;
+  scene.openRepairSheet('drill-1');
+  assert.equal(h.nodeFor('adv-craft-part-gold').disabled, false);
+  h.fire(h.nodeFor('adv-craft-part-gold'), 'click');
+  assert.equal(scene.state.parts, 3, 'two gold parts on top of the iron one');
+  assert.equal(scene.state.bag.gold, 0);
+
+  // A machine blocked on energy raises the control-room alert with the reason.
+  scene.state.machines['conveyor-1'].status = 'blocked';
+  scene.state.machines['conveyor-1'].reason = 'no-energy';
+  h.fire(h.nodeFor('adv-btn-control'), 'click');
+  assert.equal(h.nodeFor('adv-ctrl-alert').hidden, false);
+  assert.match(h.nodeFor('adv-ctrl-alert').textContent, /الطاقة/);
+
+  scene.destroy();
+});
