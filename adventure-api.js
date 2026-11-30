@@ -74,7 +74,7 @@ function sanitizeCommand(command) {
   if (!command || typeof command !== 'object' || Array.isArray(command)) return null;
   if (!Rules.COMMANDS.includes(command.type)) return null;
   const clean = { type: command.type, tick: Math.max(0, int(command.tick, 0)) };
-  for (const key of ['workerId', 'siteId', 'machineId']) {
+  for (const key of ['workerId', 'siteId', 'machineId', 'robotId']) {
     if (command[key] === undefined) continue;
     if (typeof command[key] !== 'string' || command[key].length > 32) return null;
     clean[key] = command[key];
@@ -256,7 +256,7 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
     // row (machine start/stop/repair, workshop crafting, crew assignment/recall). Ore
     // movement (unload/collect) is audited through the warehouse and the collect ledger;
     // locomotion (mine_start/mine_stop/lift/inspect) is not a control action.
-    const CONTROL_TYPES = new Set(['machine', 'craft_part', 'assign_worker', 'recall_worker']);
+    const CONTROL_TYPES = new Set(['machine', 'craft_part', 'assign_worker', 'recall_worker', 'assign_robot', 'recall_robot', 'repair_robot']);
     const controlActions = [];
     for (const op of parsed.ops) {
       if (state.status !== 'playing') break;
@@ -271,7 +271,7 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
             ok: Boolean(outcome && outcome.ok),
             reason: (outcome && outcome.reason) || null,
           };
-          for (const key of ['machineId', 'workerId', 'siteId', 'action', 'recipe']) {
+          for (const key of ['machineId', 'workerId', 'robotId', 'siteId', 'action', 'recipe']) {
             if (op.command[key] !== undefined) detail[key] = op.command[key];
           }
           controlActions.push(detail);

@@ -132,6 +132,10 @@
       vein_depleted: () => ['نفد العرق', 'warn'],
       gate_open: (e) => ['انفتح ' + (e.name || 'ممر جديد') + ' ✓', 'ok'],
       mission_complete: () => ['اكتملت المهمة! ✓', 'ok'],
+      robot_low_battery: () => ['بطارية الروبوت منخفضة — عاد للرصيف للشحن', 'warn'],
+      robot_maintenance: () => ['تعطّل روبوت من فرط التآكل — يحتاج صيانة', 'warn'],
+      robot_blocked: (e) => [(e && e.reason === 'depleted') ? 'توقّف الروبوت — نفاد العرق' : 'تعذّر وصول الروبوت إلى موقعه', 'warn'],
+      robot_repaired: () => ['أُصلح الروبوت ✓', 'ok'],
     };
 
     /** Turn per-tick simulation events into at most one toast per frame. */
@@ -233,6 +237,14 @@
         case 'not-idle': return 'العامل مشغول';
         case 'unknown-worker': return 'عامل غير معروف';
         case 'unknown-site': return 'موقع غير معروف';
+        case 'unknown-robot': return 'روبوت غير معروف';
+        case 'robot-busy': return 'الروبوت مشغول حالياً';
+        case 'wrong-job': return 'هذه المهمة ليست ضمن مهمة هذا الروبوت';
+        case 'out-of-radius': return 'الموقع خارج مدى الروبوت — رقِّ مستواه بزيادة العمل';
+        case 'battery-low': return 'بطارية الروبوت منخفضة — انتظر شحنه عند الرصيف';
+        case 'maintenance': return 'الروبوت في الصيانة — أصلحه أولاً';
+        case 'not-damaged': return 'الروبوت سليم ولا يحتاج إصلاحاً';
+        case 'not-near': return 'اقترب من الروبوت لإصلاحه';
         case 'out-of-body': return 'ابدأ العمل على الآلة مباشرة';
         default: return '';
       }
@@ -369,6 +381,7 @@
     // ------------------------------------------------------------------ operational sheets
     const SHEET_IDS = ['adv-crew-sheet', 'adv-control-sheet', 'adv-repair-sheet', 'adv-warehouse-sheet'];
     let selectedWorker = null;
+    let selectedRobot = null;
     let selectedRepairMachineId = 'drill-1';
 
     function closeAllSheets(keepPaused) {
@@ -432,6 +445,7 @@
         const row = doc.createElement('button');
         row.type = 'button';
         row.className = 'adv-crew-row';
+        row.id = `adv-crew-row-${worker.id}`;
         row.dataset.worker = worker.id;
         row.setAttribute('aria-pressed', String(selectedWorker === worker.id));
         const dot = doc.createElement('i');
@@ -441,26 +455,109 @@
         const info = doc.createElement('small');
         info.textContent = crewStatusText(worker);
         row.append(dot, name, info);
-        row.addEventListener('click', () => { selectedWorker = worker.id; renderCrewSheet(); });
+        row.addEventListener('click', () => { selectedWorker = worker.id; selectedRobot = null; renderCrewSheet(); });
         list.append(row);
       }
+      renderRobotRows();
+      const workerObj = selectedWorker ? state.crew[selectedWorker] : null;
+      const robotObj = selectedRobot ? (state.robots || {})[selectedRobot] : null;
+      const robotSpec = selectedRobot ? (map.MAP.robots || []).find((r) => r.id === selectedRobot) : null;
       for (const site of map.MAP.crewSites) {
         const btn = doc.createElement('button');
         btn.type = 'button';
         btn.className = 'adv-site-row';
+        btn.id = `adv-site-row-${site.id}`;
         btn.textContent = site.label || site.id;
-        const busy = Object.values(state.crew).some((w) => w.site === site.id);
-        const workerObj = selectedWorker ? state.crew[selectedWorker] : null;
-        const wrongRole = Boolean(site.task === 'repair' && workerObj && workerObj.role !== 'mechanic');
-        btn.disabled = !selectedWorker || busy || wrongRole;
-        btn.addEventListener('click', () => {
-          if (!selectedWorker) return;
-          const result = issue('assign_worker', { workerId: selectedWorker, siteId: site.id });
-          if (result && result.ok) { toast('تم التكليف — العامل في طريقه', 'ok'); closeCrewSheet(); }
-        });
+        let disabled, act;
+        if (robotObj) {
+          // Robot context: only its own job, sites not taken by another robot.
+          const busy = Object.values(state.robots || {}).some((w) => w.site === site.id && w.id !== robotObj.id);
+          const wrongJob = !robotSpec || !robotSpec.allowed.includes(site.task);
+          disabled = busy || wrongJob || robotObj.status !== 'idle';
+          act = () => {
+            const result = issue('assign_robot', { robotId: robotObj.id, siteId: site.id });
+            if (result && result.ok) { toast('تم التكليف — الروبوت في طريقه', 'ok'); closeCrewSheet(); }
+          };
+        } else {
+          const busy = Object.values(state.crew).some((w) => w.site === site.id);
+          const wrongRole = Boolean(site.task === 'repair' && workerObj && workerObj.role !== 'mechanic');
+          disabled = !selectedWorker || busy || wrongRole;
+          act = () => {
+            if (!selectedWorker) return;
+            const result = issue('assign_worker', { workerId: selectedWorker, siteId: site.id });
+            if (result && result.ok) { toast('تم التكليف — العامل في طريقه', 'ok'); closeCrewSheet(); }
+          };
+        }
+        btn.disabled = disabled;
+        btn.addEventListener('click', act);
         sites.append(btn);
       }
+      renderRobotActions();
       $('adv-crew-badge') && ($('adv-crew-badge').hidden = false);
+    }
+
+    function robotLevelOf(robot) {
+      // Level is derived from accrued work exactly as the server does — never from a client number.
+      const ticks = rules.ROBOT_LEVEL_TICKS || 900;
+      const max = rules.ROBOT_LEVEL_MAX || 5;
+      return 1 + Math.min(max - 1, Math.floor((robot.work || 0) / ticks));
+    }
+
+    function robotStatusText(robot) {
+      if (robot.status === 'assigned') return 'مُكلَّف — يستعد للانطلاق';
+      if (robot.status === 'moving') return 'في الطريق…';
+      if (robot.status === 'working') {
+        const need = robot.task === 'mine' ? (rules.CREW_MINE_TICKS || 180)
+          : robot.task === 'haul' ? (rules.CREW_HAUL_TICKS || 150)
+          : (rules.MECHANIC_REPAIR_TICKS || 180);
+        return `يعمل ${Math.min(100, Math.round(((robot.progress || 0) / need) * 100))}%`;
+      }
+      if (robot.status === 'charging') return 'يشحن عند الرصيف';
+      if (robot.status === 'maintenance') return 'معطّل — يحتاج صيانة';
+      if (robot.status === 'blocked') return `متعطل — ${blockedReasonText(robot.reason)}`;
+      return 'جاهز';
+    }
+
+    function renderRobotRows() {
+      const list = $('adv-robot-list');
+      if (!list) return;
+      list.textContent = '';
+      const specs = map.MAP.robots || [];
+      for (const spec of specs) {
+        const robot = (state.robots || {})[spec.id];
+        if (!robot) continue;
+        const level = robotLevelOf(robot);
+        const battery = Math.max(0, Math.min(100, Math.round(robot.battery || 0)));
+        const wear = rules.ROBOT_WEAR_LIMIT ? Math.max(0, Math.round((1 - (robot.wear || 0) / rules.ROBOT_WEAR_LIMIT) * 100)) : 100;
+        const row = doc.createElement('button');
+        row.type = 'button';
+        row.className = 'adv-crew-row adv-robot-row';
+        row.id = `adv-robot-row-${robot.id}`;
+        row.dataset.robot = robot.id;
+        row.setAttribute('aria-pressed', String(selectedRobot === robot.id));
+        const dot = doc.createElement('i');
+        dot.className = `adv-dot adv-dot--${robot.status}`;
+        const name = doc.createElement('b');
+        name.textContent = `${spec.label} — م${level}`;
+        const info = doc.createElement('small');
+        info.textContent = `${robotStatusText(robot)} · البطارية ${battery}% · المتانة ${wear}%`;
+        row.append(dot, name, info);
+        row.addEventListener('click', () => { selectedRobot = robot.id; selectedWorker = null; renderCrewSheet(); });
+        list.append(row);
+      }
+    }
+
+    function renderRobotActions() {
+      const bar = $('adv-robot-actions');
+      if (!bar) return;
+      const robot = selectedRobot ? (state.robots || {})[selectedRobot] : null;
+      if (!robot) { bar.hidden = true; return; }
+      bar.hidden = false;
+      const recallBtn = $('adv-robot-recall');
+      const repairBtn = $('adv-robot-repair');
+      if (recallBtn) recallBtn.disabled = robot.status === 'maintenance';
+      const damaged = (robot.wear || 0) > 0 || robot.status === 'maintenance';
+      if (repairBtn) repairBtn.disabled = !damaged;
     }
 
     function crewStatusText(worker) {
@@ -506,6 +603,12 @@
           if (site && site.task === 'mine') rate += 12;
         }
       }
+      for (const robot of Object.values(state.robots || {})) {
+        if (robot.site && (robot.status === 'working' || robot.status === 'moving')) {
+          const site = map.MAP.crewSites.find((cs) => cs.id === robot.site);
+          if (site && site.task === 'mine') rate += 12;
+        }
+      }
       return rate;
     }
 
@@ -546,10 +649,15 @@
           return m && m.status === 'blocked' && m.reason === 'no-energy';
         });
         const whFull = state.warehouse.total >= state.warehouse.capacity;
+        const robotMaint = Object.values(state.robots || {}).find((r) => r.status === 'maintenance');
         if (brokenSpec) {
           alertEl.hidden = false;
           alertEl.dataset.tone = 'danger';
           alertEl.textContent = `تنبيه عاجل: ${brokenSpec.label || labelOf(brokenSpec)} متوقفة عن العمل وتحتاج صيانة`;
+        } else if (robotMaint) {
+          alertEl.hidden = false;
+          alertEl.dataset.tone = 'warn';
+          alertEl.textContent = 'تنبيه الروبوتات: روبوت متعطل من فرط التآكل — اذهب إليه ومعك قطعة غيار لإصلاحه';
         } else if (drainedSpec) {
           alertEl.hidden = false;
           alertEl.dataset.tone = 'warn';
@@ -1154,6 +1262,16 @@
     bind('adv-btn-assign', 'click', openCrewSheet);
     bind('adv-crew-close', 'click', closeCrewSheet);
     bind('adv-crew-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-crew-sheet') closeCrewSheet(); });
+    bind('adv-robot-recall', 'click', () => {
+      if (!selectedRobot) return;
+      const result = issue('recall_robot', { robotId: selectedRobot });
+      if (result && result.ok) { toast('الروبوت عائد إلى الرصيف', 'ok'); renderCrewSheet(); }
+    });
+    bind('adv-robot-repair', 'click', () => {
+      if (!selectedRobot) return;
+      const result = issue('repair_robot', { robotId: selectedRobot });
+      if (result && result.ok) { toast('أُصلح الروبوت ✓', 'ok'); renderCrewSheet(); }
+    });
     bind('adv-classic', 'click', () => {
       if (opts.onClassic) opts.onClassic();
     });
