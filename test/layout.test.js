@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+const appShell = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-shell.js'), 'utf8');
 const adventure = fs.readFileSync(path.join(__dirname, '..', 'public', 'adventure-game.js'), 'utf8');
 const arenaClient = fs.readFileSync(path.join(__dirname, '..', 'public', 'arena-client.js'), 'utf8');
 const workshop = fs.readFileSync(path.join(__dirname, '..', 'public', 'mine-workshop.js'), 'utf8');
@@ -35,9 +36,9 @@ test('small screens: body height follows the real viewport and tabs scroll inter
   assert.match(style, /height:\s*var\(--app-height,\s*100vh\)/);
   assert.match(style, /@supports \(height: 100dvh\)\s*\{\s*body \{ height: var\(--app-height, 100dvh\); \}/);
   assert.match(style, /\.tab-content\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s);
-  const viewportScript = html.slice(html.indexOf('// V16: قِس الارتفاع المرئي الحالي'), html.indexOf('// --- DOM Elements ---'));
-  assert.match(viewportScript, /const syncAppHeight = \(\) => \{[^}]*const h = live > 0 \? live : stable;/s,
-    'the visible viewport is authoritative; Telegram stable height is fallback only');
+  const viewportScript = appShell;
+  assert.match(viewportScript, /const syncAppHeight = \(\) => \{[^}]*const height = live > 0 \? live : stable;/s,
+    'the extracted helper uses live viewport measurements and Telegram stable height only as fallback');
   const polish = fs.readFileSync(path.join(__dirname, '..', 'public', 'platform-polish.css'), 'utf8');
   assert.match(polish, /html,\s*body\s*\{[^}]*overscroll-behavior:\s*none;/s);
   assert.match(polish, /body\s*\{[^}]*overflow:\s*hidden;/s);
@@ -106,8 +107,8 @@ test('arena shows illustrated sword fighters and action animations, not clipped 
 });
 
 test('telegram viewport height and vertical-swipe guard are applied when running inside Telegram', () => {
-  assert.match(html, /tg\?\.viewportStableHeight/);
-  assert.match(html, /setProperty\('--app-height'/);
+  assert.match(appShell, /tg\?\.viewportStableHeight/);
+  assert.match(appShell, /setProperty\('--app-height'/);
   assert.match(html, /tg\.onEvent\?\.\('viewportChanged'/);
   assert.match(html, /tg\.disableVerticalSwipes\?\.\(\)/);
   // الطاقة عنصر تبويب التعدين فقط؛ التبويب الابتدائي هو اللعب
