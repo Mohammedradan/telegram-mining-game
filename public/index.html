@@ -670,6 +670,7 @@
           <button id="adv-btn-machine" class="adv-round" type="button" aria-label="تشغيل الآلة"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></button>
           <button id="adv-btn-lift" class="adv-round" type="button" aria-label="نداء المصعد"><svg class="adv-icon" aria-hidden="true"><use href="#i-dive"/></svg></button>
           <button id="adv-btn-unload" class="adv-round" type="button" aria-label="تفريغ الحمولة"><svg class="adv-icon" aria-hidden="true"><use href="#i-bag"/></svg></button>
+          <button id="adv-btn-collect" class="adv-round" type="button" aria-label="شحن خام المخزن للحساب"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
           <button id="adv-btn-inspect" class="adv-round adv-round--hidden" type="button" aria-label="فحص الاكتشاف"><svg class="adv-icon" aria-hidden="true"><use href="#i-gem"/></svg></button>
         </div>
       </div>
@@ -2448,6 +2449,7 @@
         costs: state.costs, owned: state.owned, passive: passiveGain(), level, levelSource: prog ? 'server' : 'local', now,
         workshop: workshopHint(), deepDive: deepDiveHint(), robot: Math.max(0, Math.floor(Number(state.equipment && state.equipment.robot) || 0)),
       });
+      window.AdvMine?.scene?.refreshHud?.();
       window.Guide?.refresh?.();
     }
 
@@ -3007,7 +3009,7 @@
       const post = async (route, body) => {
         const response = await fetch(`/api/adventure/mine/${route}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders(),
           body: JSON.stringify(body || {}),
         });
         const payload = await response.json().catch(() => ({}));
@@ -3038,17 +3040,59 @@
       };
       window.AdvMineSend = (batch) => send(batch);
 
+      const collect = () => {
+        if (!adv.session) {
+          adv.scene?.toast?.('افتح اتصال المنجم أولاً', 'warn');
+          return chain;
+        }
+        // Flush any pending ops (e.g. a recent unload) in the same serialized chain first,
+        // so the server sees the warehouse inventory before draining it into state.ores.
+        adv.scene?.flush();
+        chain = chain.then(async () => {
+          try {
+            const nextSeq = (adv.session.collectSeq || 0) + 1;
+            const receipt = await post('collect', { id: adv.session.id, seq: nextSeq });
+            adv.session.collectSeq = nextSeq;
+            adv.scene?.adoptAuthoritative(receipt.snapshot);
+            if (receipt.collected && typeof state !== 'undefined' && state.ores) {
+              for (const [ore, n] of Object.entries(receipt.collected)) {
+                state.ores[ore] = Math.max(0, Math.floor(Number(state.ores[ore]) || 0) + Math.floor(Number(n) || 0));
+              }
+              updateUI();
+            }
+            adv.scene?.toast?.(
+              receipt.capped
+                ? `شُحن ${receipt.amount} خامة لحسابك ✓ (بلغت السقف اليومي)`
+                : `شُحن ${receipt.amount} خامة لحسابك ✓`,
+              'ok',
+            );
+            haptic('success');
+            return receipt;
+          } catch (error) {
+            adv.scene?.toast?.(error.message || 'تعذّر شحن الخام', 'warn');
+            note(error.message);
+            throw error;
+          }
+        }).catch(() => {});
+        return chain;
+      };
+      window.AdvMineCollect = collect;
+
+      const progView = () => (serverMode && profile?.progress ? profile.progress : null);
       window.AdventureScene.init({
-        rules: window.StoneMineRules,
-        map: window.StoneMineMap,
-        camera: window.AdventureCamera,
-        renderer: window.AdventureRenderer,
-        hooks: {
-          money,
-          xpPercent: () => (typeof xpNeeded === 'number' && xpNeeded > 0 && typeof state !== 'undefined' ? (state.xp / xpNeeded) * 100 : 0),
-          levelText: () => (typeof levelFromXp === 'function' && typeof state !== 'undefined' ? `المستوى ${levelFromXp(state.xp)}` : 'المستوى 1'),
+        gold: () => (typeof state !== 'undefined' ? money(state.gold) : '0'),
+        energy: () => (typeof state !== 'undefined' ? money(state.energy) : '0'),
+        xpPercent: () => {
+          const p = progView();
+          return p && p.needed > 0 ? (p.current / p.needed) * 100 : 0;
+        },
+        levelText: () => {
+          const p = progView();
+          const lvl = p ? p.level : (typeof state !== 'undefined' ? Math.floor((state.totalEarned || 0) / 5000) + 1 : 1);
+          return `المستوى ${lvl}`;
         },
         onBatch: (batch) => { send(batch); },
+        onCollect: () => { collect(); },
         onClassic: () => {
           // The classic clicker screen stays fully reachable: it owns the tested economy
           // path (handleMine/handleBuy). The adventure view is the default, not the only view.
@@ -3070,7 +3114,14 @@
         opening = true;
         try {
           const payload = await post('start', {});
-          adv.session = { id: payload.session.id, seq: payload.session.seq };
+          adv.session = {
+            id: payload.session.id,
+            seq: payload.session.seq,
+            collectSeq: payload.session.collectSeq || 0,
+          };
+          const nameEl = document.getElementById('adv-name');
+          const uname = document.getElementById('username')?.textContent?.trim();
+          if (nameEl && uname) nameEl.textContent = uname;
           adv.scene?.adoptAuthoritative(payload.snapshot);
           note(payload.resumed ? 'استُعيد منجمك من آخر حفظ.' : '');
         } catch (error) {

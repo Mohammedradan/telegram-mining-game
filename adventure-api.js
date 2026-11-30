@@ -169,7 +169,11 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
       const fresh = Rules.freshState();
       saved.snapshot = Rules.snapshotOf(fresh);
     }
-    return { session: { id: saved.sessionId, seq: saved.seq, startedAt: saved.startedAt }, snapshot: safeSnapshot(saved.snapshot), budget: oreBudget(saved, at) };
+    return {
+      session: { id: saved.sessionId, seq: saved.seq, collectSeq: int(saved.lastCollectSeq, 0), startedAt: saved.startedAt },
+      snapshot: safeSnapshot(saved.snapshot),
+      budget: oreBudget(saved, at),
+    };
   });
 
   // ---------------------------------------------------------------- start / resume
@@ -177,7 +181,7 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
     const existing = sessionOf(user, at);
     if (existing) {
       return {
-        session: { id: existing.sessionId, seq: existing.seq, startedAt: existing.startedAt },
+        session: { id: existing.sessionId, seq: existing.seq, collectSeq: int(existing.lastCollectSeq, 0), startedAt: existing.startedAt },
         snapshot: safeSnapshot(existing.snapshot) || Rules.snapshotOf(Rules.freshState()),
         resumed: true,
         budget: oreBudget(existing, at),
@@ -198,7 +202,7 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
     user.updatedAt = at;
     await store.putUser(user);
     return {
-      session: { id: session.sessionId, seq: 0, startedAt: session.startedAt },
+      session: { id: session.sessionId, seq: 0, collectSeq: 0, startedAt: session.startedAt },
       snapshot: session.snapshot,
       resumed: false,
       budget: oreBudget(session, at),

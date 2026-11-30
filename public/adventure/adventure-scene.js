@@ -429,6 +429,7 @@
       setText('adv-ore', rules.bagTotal(state) + state.warehouse.total);
       setText('adv-level', opts.levelText ? opts.levelText() : 'المستوى 1');
       const pct = opts.xpPercent ? Math.max(0, Math.min(100, Math.round(opts.xpPercent()))) : 0;
+      setText('adv-xp', `${pct}%`);
       const fill = $('adv-xp-fill');
       if (fill && fill.style.width !== `${pct}%`) fill.style.width = `${pct}%`;
       const track = fill && fill.parentElement;
@@ -470,6 +471,7 @@
       const btnMachine = $('adv-btn-machine');
       const btnLift = $('adv-btn-lift');
       const btnUnload = $('adv-btn-unload');
+      const btnCollect = $('adv-btn-collect');
       const btnInspect = $('adv-btn-inspect');
       const mark = (el, active) => {
         if (!el) return;
@@ -479,6 +481,7 @@
       mark(btnMachine, Boolean(c.machine));
       mark(btnLift, c.atLift);
       mark(btnUnload, c.atWarehouse && rules.bagTotal(state) > 0);
+      mark(btnCollect, state.warehouse.total > 0);
       mark(btnInspect, Boolean(c.secret));
       if (btnInspect) btnInspect.classList.toggle('adv-round--hidden', !c.secret);
       if (btnAssign) {
@@ -714,6 +717,10 @@
     bind('adv-btn-machine', 'click', toggleMachine);
     bind('adv-btn-lift', 'click', callLift);
     bind('adv-btn-unload', 'click', unload);
+    bind('adv-btn-collect', 'click', () => {
+      if (state.warehouse.total <= 0) { toast('المخزن فارغ — أوصل الخام للمخزن أولاً', 'warn'); return; }
+      if (opts.onCollect) opts.onCollect();
+    });
     bind('adv-btn-inspect', 'click', () => issue('inspect'));
     bind('adv-btn-assign', 'click', openCrewSheet);
     bind('adv-crew-close', 'click', closeCrewSheet);
@@ -755,6 +762,8 @@
       redraw() { renderFrame(now()); },
       takeBatch,
       adoptAuthoritative,
+      toast,
+      refreshHud() { hudDirty = true; paintHud(); },
       get pendingOps() { return ops.length; },
       flush() { const batch = takeBatch(); if (batch && opts.onBatch) opts.onBatch(batch); },
     };

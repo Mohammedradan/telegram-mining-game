@@ -363,3 +363,36 @@ test('toggleMachine repairs a broken machine instead of asking it to start', () 
     'one press repaired it rather than trying to start a broken machine');
   scene.destroy();
 });
+
+test('HUD hooks render real gold/energy/XP and collect button gates on warehouse stock', () => {
+  let collected = 0;
+  const { scene, h } = makeScene({
+    gold: () => '8,250',
+    energy: () => '950',
+    xpPercent: () => 65,
+    levelText: () => 'المستوى 12',
+    onCollect: () => { collected += 1; },
+  });
+  start(h, scene);
+  scene.refreshHud();
+  assert.equal(h.nodeFor('adv-gold').textContent, '8,250');
+  assert.equal(h.nodeFor('adv-energy').textContent, '950');
+  assert.equal(h.nodeFor('adv-level').textContent, 'المستوى 12');
+  assert.equal(h.nodeFor('adv-xp').textContent, '65%');
+  assert.equal(h.nodeFor('adv-btn-collect').dataset.on, 'false');
+
+  // Pressing collect while the warehouse is empty warns locally without hitting the network.
+  h.fire(h.nodeFor('adv-btn-collect'), 'click');
+  assert.equal(collected, 0);
+  assert.match(h.nodeFor('adv-status').textContent, /المخزن فارغ/);
+
+  // Once ore reaches the warehouse, the button lights up and dispatches onCollect.
+  scene.state.warehouse.stored.copper = 4;
+  scene.state.warehouse.total = 4;
+  scene.refreshHud();
+  assert.equal(h.nodeFor('adv-btn-collect').dataset.on, 'true');
+  h.fire(h.nodeFor('adv-btn-collect'), 'click');
+  assert.equal(collected, 1);
+  scene.destroy();
+});
+
