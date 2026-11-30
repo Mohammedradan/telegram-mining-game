@@ -58,6 +58,17 @@
   const REPAIR_PARTS_COST = 1;
   const CRAFT_PART_COPPER = 2;               // 2 copper from bag or warehouse -> 1 spare part
   const MECHANIC_REPAIR_TICKS = 180;         // 3s once the mechanic arrives at the machine
+  const CREW_MINE_TICKS = 180;               // one shelf-vein piece every 3s
+  const CREW_HAUL_TICKS = 150;               // one piece into the cart every 2.5s
+  // Workshop recipes. Every route costs ~4 ore units of the tier it consumes, so there is
+  // no arbitrage — the copper line is just the cheapest source, not a different price.
+  // `output` is spare parts; the cap is enforced against the whole batch.
+  const CRAFT_RECIPES = Object.freeze([
+    Object.freeze({ id: 'part-copper', label: 'قطعة نحاسية', inputs: Object.freeze({ copper: 2 }), output: 1, inputsLabel: '٢ نحاس' }),
+    Object.freeze({ id: 'part-iron', label: 'قطعة حديدية', inputs: Object.freeze({ iron: 2 }), output: 1, inputsLabel: '٢ حديد' }),
+    Object.freeze({ id: 'part-gold', label: 'قطعة ذهبية', inputs: Object.freeze({ gold: 1 }), output: 2, inputsLabel: '١ ذهب' }),
+  ]);
+  const craftRecipeById = (id) => CRAFT_RECIPES.find((recipe) => recipe.id === id) || null;
   // The colliery's scripted repair beat. "رافعة معطّلة" is a deliberate first-draft set
   // piece, not a random failure: the drill seizes once the player has mined enough copper
   // to care, teaching the repair loop before the mission asks for machines.
@@ -631,7 +642,7 @@
       if (worker.task === 'mine' && site.deposit) {
         const deposit = s.deposits[site.deposit];
         if (!deposit || deposit.remaining <= 0) { worker.status = 'blocked'; worker.reason = 'depleted'; continue; }
-        if (worker.progress >= 180) {
+        if (worker.progress >= CREW_MINE_TICKS) {
           worker.progress = 0;
           deposit.remaining -= 1;
           deposit.mined += 1;
@@ -643,7 +654,7 @@
         }
       } else if (worker.task === 'haul') {
         const cart = s.machines['cart-1'];
-        if (worker.progress >= 150 && cart && cart.cargo < CARRY_CAPACITY) {
+        if (worker.progress >= CREW_HAUL_TICKS && cart && cart.cargo < CARRY_CAPACITY) {
           worker.progress = 0;
           cart.cargo = Math.min(CARRY_CAPACITY, cart.cargo + 1);
           s.lastEvents.push({ type: 'worker_haul', workerId: worker.id, cart: cart.cargo });
@@ -691,27 +702,42 @@
 
   // ---------------------------------------------------------------- machines & spare parts
 
-  function craftSparePart(s) {
+  /**
+   * Workshop crafting. `recipeId` selects one of CRAFT_RECIPES (defaults to the copper
+   * line so older clients keep working). Inputs are drawn from the bag first, then the
+   * warehouse — the same order the copper recipe always used. An unknown recipe is a
+   * rejection, never a silent no-op.
+   */
+  function craftSparePart(s, recipeId) {
+    const recipe = craftRecipeById(recipeId || 'part-copper');
+    if (!recipe) return { ok: false, reason: 'unknown-recipe' };
     const current = clamp(int(s.parts, 0), 0, SPARE_PARTS_CAP);
-    if (current >= SPARE_PARTS_CAP) return { ok: false, reason: 'parts-full' };
-    const bagCopper = Math.max(0, int(s.bag && s.bag.copper, 0));
-    const siloCopper = Math.max(0, int(s.warehouse && s.warehouse.stored && s.warehouse.stored.copper, 0));
-    if (bagCopper + siloCopper < CRAFT_PART_COPPER) return { ok: false, reason: 'no-copper' };
-    let need = CRAFT_PART_COPPER;
-    if (bagCopper > 0) {
-      const fromBag = Math.min(bagCopper, need);
-      s.bag.copper = bagCopper - fromBag;
-      need -= fromBag;
-      s.player.carrying = bagTotal(s);
+    if (current + recipe.output > SPARE_PARTS_CAP) return { ok: false, reason: 'parts-full' };
+    const bag = s.bag || {};
+    const stored = (s.warehouse && s.warehouse.stored) || {};
+    for (const [ore, count] of Object.entries(recipe.inputs)) {
+      const available = Math.max(0, int(bag[ore], 0)) + Math.max(0, int(stored[ore], 0));
+      if (available < count) return { ok: false, reason: `no-${ore}` };
     }
-    if (need > 0) {
-      s.warehouse.stored.copper = siloCopper - need;
-      s.warehouse.total = Math.max(0, int(s.warehouse.total, 0) - need);
+    for (const [ore, count] of Object.entries(recipe.inputs)) {
+      let need = count;
+      const bagHave = Math.max(0, int(bag[ore], 0));
+      const fromBag = Math.min(bagHave, need);
+      if (fromBag > 0) {
+        s.bag[ore] = bagHave - fromBag;
+        need -= fromBag;
+      }
+      if (need > 0) {
+        const siloHave = Math.max(0, int(stored[ore], 0));
+        s.warehouse.stored[ore] = siloHave - need;
+        s.warehouse.total = Math.max(0, int(s.warehouse.total, 0) - need);
+      }
     }
-    s.parts = current + 1;
-    s.stats.craftedParts = (s.stats.craftedParts || 0) + 1;
-    s.lastEvents.push({ type: 'part_crafted', parts: s.parts });
-    return { ok: true, parts: s.parts };
+    s.player.carrying = bagTotal(s);
+    s.parts = current + recipe.output;
+    s.stats.craftedParts = (s.stats.craftedParts || 0) + recipe.output;
+    s.lastEvents.push({ type: 'part_crafted', recipe: recipe.id, output: recipe.output, parts: s.parts });
+    return { ok: true, parts: s.parts, recipe: recipe.id };
   }
 
   function machineCommand(s, machineId, action) {
@@ -1014,7 +1040,7 @@
       case 'assign_worker': result = assignWorker(s, String(command.workerId || ''), String(command.siteId || '')); break;
       case 'recall_worker': result = recallWorker(s, String(command.workerId || '')); break;
       case 'machine': result = machineCommand(s, String(command.machineId || ''), String(command.action || '')); break;
-      case 'craft_part': result = craftSparePart(s); break;
+      case 'craft_part': result = craftSparePart(s, typeof command.recipe === 'string' ? command.recipe : undefined); break;
       case 'lift': result = callLift(s); break;
       case 'unload': result = unloadBag(s); break;
       case 'inspect': result = inspectSecret(s); break;
@@ -1058,6 +1084,7 @@
     BAG_CAPACITY_TOTAL: BAG_CAPACITY, COMMANDS, MAX_COMMANDS_PER_CHECKPOINT,
     DRILL_WEAR_LIMIT, MACHINE_WEAR_LIMIT,
     SPARE_PARTS_START, SPARE_PARTS_CAP, REPAIR_PARTS_COST, CRAFT_PART_COPPER, MECHANIC_REPAIR_TICKS,
+    CREW_MINE_TICKS, CREW_HAUL_TICKS, CRAFT_RECIPES,
     freshState, spawnPlayer, hydrate, snapshotOf, step, applyCommand, replay, levelOf,
     onLift, callLift, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
     craftSparePart, wearLimitOf, durabilityPct, powerStats,

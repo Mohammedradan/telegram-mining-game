@@ -128,7 +128,7 @@
       incident: (e) => [e.title || 'عطل في المنجم', 'warn'],
       machine_broke: (e) => (e.scripted ? null : ['تعطّلت آلة — اقترب منها للإصلاح', 'warn']),
       machine_repaired: () => ['أُصلحت الآلة ✓', 'ok'],
-      part_crafted: (e) => [`صُنعت قطعة غيار ✓ (${e.parts})`, 'ok'],
+      part_crafted: (e) => [`صُنعت ${(e && e.output) || 1} قطعة غيار ✓ (${e && e.parts})`, 'ok'],
       vein_depleted: () => ['نفد العرق', 'warn'],
       gate_open: (e) => ['انفتح ' + (e.name || 'ممر جديد') + ' ✓', 'ok'],
       mission_complete: () => ['اكتملت المهمة! ✓', 'ok'],
@@ -224,6 +224,9 @@
         case 'no-parts': return 'لا توجد قطع غيار — صنّع قطعة من النحاس';
         case 'parts-full': return 'مخزون قطع الغيار ممتلئ';
         case 'no-copper': return 'تحتاج خامتي نحاس لتصنيع قطعة غيار';
+        case 'no-iron': return 'تحتاج خامتين حديد لتصنيع قطعة غيار';
+        case 'no-gold': return 'تحتاج خام ذهب لتصنيع هذه الوصفة';
+        case 'unknown-recipe': return 'وصفة غير معروفة';
         case 'wrong-role': return 'هذه المهمة تتطلب فني الصيانة';
         case 'machine-broken': return 'الآلة معطلة — أصلحها قبل تكليف المشغّل';
         case 'busy': return 'العامل يؤدي مهمة حالياً';
@@ -462,10 +465,33 @@
 
     function crewStatusText(worker) {
       if (worker.status === 'walking') return 'في الطريق…';
-      if (worker.status === 'working') return `يعمل ${Math.round((worker.progress || 0) * 100)}%`;
+      if (worker.status === 'working') {
+        const need = worker.task === 'mine' ? (rules.CREW_MINE_TICKS || 180)
+          : worker.task === 'haul' ? (rules.CREW_HAUL_TICKS || 150)
+          : worker.task === 'repair' ? (rules.MECHANIC_REPAIR_TICKS || 180)
+          : 1;
+        return `يعمل ${Math.min(100, Math.round(((worker.progress || 0) / need) * 100))}%`;
+      }
       if (worker.status === 'returning') return 'عائد';
-      if (worker.status === 'blocked') return 'متعطل';
+      if (worker.status === 'blocked') return `متعطل — ${blockedReasonText(worker.reason)}`;
       return 'جاهز';
+    }
+
+    /** Short Arabic cause for a `blocked`/`broken` machine or worker, from authoritative state. */
+    function blockedReasonText(reason) {
+      switch (reason) {
+        case 'no-energy': return 'الطاقة غير كافية';
+        case 'buffer-full': return 'العازل ممتلئ';
+        case 'conveyor-full': return 'السير ممتلئ';
+        case 'cart-full': return 'العربة ممتلئة';
+        case 'warehouse-full': return 'المخزن ممتلئ';
+        case 'seized': return 'انحشار بسبب التآكل';
+        case 'no-path': return 'لا يوجد مسار للوصول';
+        case 'depleted': return 'نفاد العرق';
+        case 'no-parts': return 'لا توجد قطع غيار';
+        case 'machine-broken': return 'الآلة معطلة';
+        default: return reason ? String(reason) : 'سبب غير معروف';
+      }
     }
 
     function productionPerMin() {
@@ -486,7 +512,7 @@
     function machineStatusInfo(spec, m) {
       if (!m) return { label: 'غير متاح', tone: 'idle' };
       if (m.broken) return { label: 'معطل — يحتاج صيانة', tone: 'broken' };
-      if (m.status === 'blocked') return { label: 'مكتظ — الخط ممتلئ', tone: 'blocked' };
+      if (m.status === 'blocked') return { label: `متوقفة — ${blockedReasonText(m.reason)}`, tone: 'blocked' };
       if (m.status === 'working' || m.status === 'starting') return { label: 'قيد التشغيل', tone: 'working' };
       return { label: 'متوقف', tone: 'idle' };
     }
@@ -515,18 +541,30 @@
       const alertEl = $('adv-ctrl-alert');
       if (alertEl) {
         const brokenSpec = machSpecs.find((sp) => state.machines[sp.id] && state.machines[sp.id].broken);
+        const drainedSpec = machSpecs.find((sp) => {
+          const m = state.machines[sp.id];
+          return m && m.status === 'blocked' && m.reason === 'no-energy';
+        });
         const whFull = state.warehouse.total >= state.warehouse.capacity;
         if (brokenSpec) {
           alertEl.hidden = false;
+          alertEl.dataset.tone = 'danger';
           alertEl.textContent = `تنبيه عاجل: ${brokenSpec.label || labelOf(brokenSpec)} متوقفة عن العمل وتحتاج صيانة`;
+        } else if (drainedSpec) {
+          alertEl.hidden = false;
+          alertEl.dataset.tone = 'warn';
+          alertEl.textContent = `تنبيه الطاقة: ${drainedSpec.label || labelOf(drainedSpec)} متوقفة لنفاذ الطاقة — أوقف آلات أخرى أو انتظر امتلاءها`;
         } else if (whFull) {
           alertEl.hidden = false;
+          alertEl.dataset.tone = 'warn';
           alertEl.textContent = 'تنبيه المخزن: الصومعة ممتلئة بالكامل — اشحن الخام لحسابك لإخلاء السعة';
         } else if ((state.parts || 0) === 0) {
           alertEl.hidden = false;
-          alertEl.textContent = 'تنبيه الصيانة: نفدت قطع الغيار الاحتياطية — صنّع قطعة من النحاس';
+          alertEl.dataset.tone = 'warn';
+          alertEl.textContent = 'تنبيه الصيانة: نفدت قطع الغيار الاحتياطية — صنّع قطعة من الخام';
         } else {
           alertEl.hidden = true;
+          alertEl.dataset.tone = 'ok';
         }
       }
 
@@ -536,6 +574,7 @@
         for (const spec of machSpecs) {
           const m = state.machines[spec.id];
           const dur = rules.durabilityPct ? rules.durabilityPct(m) : 100;
+          const energy = m ? Math.max(0, Math.min(100, Math.round(m.energy == null ? 100 : m.energy))) : 100;
           const info = machineStatusInfo(spec, m);
           const row = doc.createElement('div');
           row.className = `adv-ctrl-row adv-ctrl-row--${info.tone}`;
@@ -545,7 +584,7 @@
           const b = doc.createElement('b');
           b.textContent = spec.label || labelOf(spec);
           const small = doc.createElement('small');
-          small.textContent = `${info.label} · المتانة ${dur}%`;
+          small.textContent = `${info.label} · المتانة ${dur}% · الطاقة ${energy}%`;
           title.append(b, small);
 
           const actionBtn = doc.createElement('button');
@@ -628,12 +667,21 @@
       const partsCap = rules.SPARE_PARTS_CAP || 12;
       setText('adv-repair-parts-count', `${parts} / ${partsCap} قطع`);
 
-      const copperAvail = (state.bag.copper || 0) + ((state.warehouse.stored && state.warehouse.stored.copper) || 0);
-      const craftCost = rules.CRAFT_PART_COPPER || 2;
-      const craftBtn = $('adv-craft-part');
-      if (craftBtn) {
-        craftBtn.disabled = parts >= partsCap || copperAvail < craftCost;
-        craftBtn.textContent = `تصنيع قطعة (${craftCost} نحاس · متاح ${copperAvail})`;
+      const craftButtons = { 'part-copper': 'adv-craft-part', 'part-iron': 'adv-craft-part-iron', 'part-gold': 'adv-craft-part-gold' };
+      const recipes = (rules.CRAFT_RECIPES && rules.CRAFT_RECIPES.length)
+        ? rules.CRAFT_RECIPES
+        : [{ id: 'part-copper', label: 'قطعة نحاسية', inputs: { copper: rules.CRAFT_PART_COPPER || 2 }, output: 1, inputsLabel: `${rules.CRAFT_PART_COPPER || 2} نحاس` }];
+      for (const recipe of recipes) {
+        const btn = $(craftButtons[recipe.id]);
+        if (!btn) continue;
+        const enough = Object.entries(recipe.inputs).every(([ore, count]) => {
+          const have = (Number(state.bag[ore]) || 0) + ((state.warehouse.stored && Number(state.warehouse.stored[ore])) || 0);
+          return have >= count;
+        });
+        const haveFor = (ore) => (Number(state.bag[ore]) || 0) + ((state.warehouse.stored && Number(state.warehouse.stored[ore])) || 0);
+        const availableText = Object.keys(recipe.inputs).map((ore) => haveFor(ore)).join('/');
+        btn.disabled = parts + recipe.output > partsCap || !enough;
+        btn.textContent = `${recipe.label} (${recipe.inputsLabel} · متاح ${availableText})`;
       }
 
       const c = contextOf();
@@ -1069,10 +1117,12 @@
 
     bind('adv-repair-close', 'click', closeRepairSheet);
     bind('adv-repair-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-repair-sheet') closeRepairSheet(); });
-    bind('adv-craft-part', 'click', () => {
-      const result = issue('craft_part');
-      if (result && result.ok) renderRepairSheet();
-    });
+    for (const [recipeId, buttonId] of Object.entries({ 'part-copper': 'adv-craft-part', 'part-iron': 'adv-craft-part-iron', 'part-gold': 'adv-craft-part-gold' })) {
+      bind(buttonId, 'click', () => {
+        const result = issue('craft_part', { recipe: recipeId });
+        if (result && result.ok) renderRepairSheet();
+      });
+    }
     bind('adv-repair-now', 'click', () => {
       const result = issue('machine', { machineId: selectedRepairMachineId, action: 'repair' });
       if (result && result.ok) {

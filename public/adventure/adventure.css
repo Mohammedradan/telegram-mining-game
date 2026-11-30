@@ -601,6 +601,16 @@
   font-weight: 800;
 }
 .adv-ctrl-alert[hidden] { display: none; }
+.adv-ctrl-alert[data-tone="warn"] {
+  border-color: rgba(251, 191, 36, .75);
+  background: rgba(120, 72, 12, .38);
+  color: #fde68a;
+}
+.adv-ctrl-alert[data-tone="ok"] {
+  border-color: rgba(74, 222, 128, .6);
+  background: rgba(12, 72, 40, .38);
+  color: #bbf7d0;
+}
 
 .adv-ctrl-machines {
   display: flex;
@@ -884,4 +894,23 @@
   .adv-status { transition: none !important; }
   .adv-action,
   .adv-round { transition: none !important; }
+}
+
+/* ---------- ورشة الصيانة (P3-B: وصفات التصنيع) ---------- */
+.adv-craft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.adv-craft-list .adv-cta {
+  min-height: 40px;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+}
+.adv-craft-list .adv-cta[disabled] {
+  opacity: .45;
+  cursor: default;
 }

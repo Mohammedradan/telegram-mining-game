@@ -87,6 +87,12 @@ function sanitizeCommand(command) {
     if (!MACHINE_ACTIONS.includes(command.action)) return null;
     clean.action = command.action;
   }
+  if (command.recipe !== undefined) {
+    // Shape only: existence is the simulation's decision (an unknown recipe is a rejected
+    // command, not a malformed batch). Tight charset keeps this from becoming a free string.
+    if (typeof command.recipe !== 'string' || command.recipe.length > 32 || !/^[a-z0-9-]+$/.test(command.recipe)) return null;
+    clean.recipe = command.recipe;
+  }
   return clean;
 }
 
@@ -246,12 +252,30 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
 
     const state = Rules.hydrate(base);
     const outcomes = [];
+    // Production-control commands are the ones whose outcome is worth a permanent audit
+    // row (machine start/stop/repair, workshop crafting, crew assignment/recall). Ore
+    // movement (unload/collect) is audited through the warehouse and the collect ledger;
+    // locomotion (mine_start/mine_stop/lift/inspect) is not a control action.
+    const CONTROL_TYPES = new Set(['machine', 'craft_part', 'assign_worker', 'recall_worker']);
+    const controlActions = [];
     for (const op of parsed.ops) {
       if (state.status !== 'playing') break;
       if (op.t === 'i') {
         for (let i = 0; i < op.ticks && state.status === 'playing'; i++) Rules.step(state, op.mask);
       } else {
-        outcomes.push(Rules.applyCommand(state, op.command));
+        const outcome = Rules.applyCommand(state, op.command);
+        outcomes.push(outcome);
+        if (CONTROL_TYPES.has(op.command.type)) {
+          const detail = {
+            type: op.command.type,
+            ok: Boolean(outcome && outcome.ok),
+            reason: (outcome && outcome.reason) || null,
+          };
+          for (const key of ['machineId', 'workerId', 'siteId', 'action', 'recipe']) {
+            if (op.command[key] !== undefined) detail[key] = op.command[key];
+          }
+          controlActions.push(detail);
+        }
       }
     }
 
@@ -270,7 +294,21 @@ function mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, pr
     user.revision += 1;
     user.updatedAt = at;
     await store.putUser(user);
-    if (outcomes.some((o) => o && !o.ok)) {
+    if (controlActions.length) {
+      // One row per checkpoint covers every control command in the batch — applied or not —
+      // so the audit trail shows what the player tried and what the server allowed. This
+      // supersedes the rejection-only row for checkpoints that carry control commands.
+      // (op_ledger's primary key is (user, session, seq): a second insert for the same
+      // checkpoint would be silently dropped, so the evidence must live in one row.)
+      await store.appendLedger(user.id, [{
+        session: `adv-mine:${saved.sessionId}`,
+        seq,
+        kind: 'adv_mine_ops',
+        goldDelta: 0,
+        at,
+        detail: { seq, commands: controlActions },
+      }]);
+    } else if (outcomes.some((o) => o && !o.ok)) {
       await store.appendLedger(user.id, [{
         session: `adv-mine:${saved.sessionId}`,
         seq,
