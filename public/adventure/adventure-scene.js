@@ -128,6 +128,7 @@
       incident: (e) => [e.title || 'عطل في المنجم', 'warn'],
       machine_broke: (e) => (e.scripted ? null : ['تعطّلت آلة — اقترب منها للإصلاح', 'warn']),
       machine_repaired: () => ['أُصلحت الآلة ✓', 'ok'],
+      part_crafted: (e) => [`صُنعت قطعة غيار ✓ (${e.parts})`, 'ok'],
       vein_depleted: () => ['نفد العرق', 'warn'],
       gate_open: (e) => ['انفتح ' + (e.name || 'ممر جديد') + ' ✓', 'ok'],
       mission_complete: () => ['اكتملت المهمة! ✓', 'ok'],
@@ -215,9 +216,17 @@
         case 'warehouse-full': return 'المخزن ممتلئ';
         case 'no-ore': return 'الحقيبة فارغة';
         case 'not-near-warehouse': return 'اقترب من المخزن لتفريغ الحقيبة';
+        case 'not-here': return 'اقترب من لوحة المخزن لتفريغ الحقيبة';
         case 'unknown-machine': return 'لا توجد آلة بهذا المعرف';
         case 'unknown-action': return 'أمر غير معروف';
-        case 'broken': return 'الآلة معطلة';
+        case 'broken': return 'الآلة معطلة — أصلحها أولاً';
+        case 'not-broken': return 'الآلة سليمة ولا تحتاج إصلاحاً';
+        case 'no-parts': return 'لا توجد قطع غيار — صنّع قطعة من النحاس';
+        case 'parts-full': return 'مخزون قطع الغيار ممتلئ';
+        case 'no-copper': return 'تحتاج خامتي نحاس لتصنيع قطعة غيار';
+        case 'wrong-role': return 'هذه المهمة تتطلب فني الصيانة';
+        case 'machine-broken': return 'الآلة معطلة — أصلحها قبل تكليف المشغّل';
+        case 'busy': return 'العامل يؤدي مهمة حالياً';
         case 'not-idle': return 'العامل مشغول';
         case 'unknown-worker': return 'عامل غير معروف';
         case 'unknown-site': return 'موقع غير معروف';
@@ -252,6 +261,7 @@
       if (cam) cameraPos = cam.jumpTo(cameraView());
       hudDirty = true;
       lastCommandTick = state.tick;
+      refreshOpenSheet();
     }
 
     // ------------------------------------------------------------------ interaction context
@@ -353,22 +363,61 @@
       toast('لا شيء قريب للتفاعل معه', 'warn');
     }
 
-    // ------------------------------------------------------------------ crew sheet
-    function openCrewSheet() {
-      const sheet = $('adv-crew-sheet');
+    // ------------------------------------------------------------------ operational sheets
+    const SHEET_IDS = ['adv-crew-sheet', 'adv-control-sheet', 'adv-repair-sheet', 'adv-warehouse-sheet'];
+    let selectedWorker = null;
+    let selectedRepairMachineId = 'drill-1';
+
+    function closeAllSheets(keepPaused) {
+      let closedAny = false;
+      for (const id of SHEET_IDS) {
+        const el = $(id);
+        if (el && !el.hidden) {
+          el.hidden = true;
+          closedAny = true;
+        }
+      }
+      if (closedAny && !keepPaused) {
+        if (running) resume();
+        canvas.focus && canvas.focus({ preventScroll: true });
+      }
+      return closedAny;
+    }
+
+    function openSheetById(id, renderFn, focusId) {
+      const sheet = $(id);
       if (!sheet) return;
+      closeAllSheets(true);
       sheet.hidden = false;
       paused = true;
       releaseAll();
-      renderCrewSheet();
-      $('adv-crew-close') && $('adv-crew-close').focus();
+      if (renderFn) renderFn();
+      if (focusId && $(focusId)) $(focusId).focus();
+    }
+
+    function refreshOpenSheet() {
+      const crew = $('adv-crew-sheet');
+      if (crew && !crew.hidden) renderCrewSheet();
+      const ctrl = $('adv-control-sheet');
+      if (ctrl && !ctrl.hidden) renderControlSheet();
+      const rep = $('adv-repair-sheet');
+      if (rep && !rep.hidden) renderRepairSheet();
+      const wh = $('adv-warehouse-sheet');
+      if (wh && !wh.hidden) renderWarehouseSheet();
+    }
+
+    function crewRoleText(role) {
+      if (role === 'miner') return 'عامل حفر';
+      if (role === 'hauler') return 'عامل نقل';
+      if (role === 'mechanic') return 'فني صيانة';
+      return 'مشغّل آلات';
+    }
+
+    function openCrewSheet() {
+      openSheetById('adv-crew-sheet', renderCrewSheet, 'adv-crew-close');
     }
     function closeCrewSheet() {
-      const sheet = $('adv-crew-sheet');
-      if (!sheet || sheet.hidden) return;
-      sheet.hidden = true;
-      if (running) resume();
-      canvas.focus && canvas.focus({ preventScroll: true });
+      closeAllSheets(false);
     }
     function renderCrewSheet() {
       const list = $('adv-crew-list');
@@ -385,7 +434,7 @@
         const dot = doc.createElement('i');
         dot.className = `adv-dot adv-dot--${worker.status}`;
         const name = doc.createElement('b');
-        name.textContent = worker.role === 'miner' ? 'عامل حفر' : worker.role === 'hauler' ? 'عامل نقل' : 'مشغّل';
+        name.textContent = crewRoleText(worker.role);
         const info = doc.createElement('small');
         info.textContent = crewStatusText(worker);
         row.append(dot, name, info);
@@ -398,7 +447,9 @@
         btn.className = 'adv-site-row';
         btn.textContent = site.label || site.id;
         const busy = Object.values(state.crew).some((w) => w.site === site.id);
-        btn.disabled = !selectedWorker || busy;
+        const workerObj = selectedWorker ? state.crew[selectedWorker] : null;
+        const wrongRole = Boolean(site.task === 'repair' && workerObj && workerObj.role !== 'mechanic');
+        btn.disabled = !selectedWorker || busy || wrongRole;
         btn.addEventListener('click', () => {
           if (!selectedWorker) return;
           const result = issue('assign_worker', { workerId: selectedWorker, siteId: site.id });
@@ -408,7 +459,6 @@
       }
       $('adv-crew-badge') && ($('adv-crew-badge').hidden = false);
     }
-    let selectedWorker = null;
 
     function crewStatusText(worker) {
       if (worker.status === 'walking') return 'في الطريق…';
@@ -416,6 +466,281 @@
       if (worker.status === 'returning') return 'عائد';
       if (worker.status === 'blocked') return 'متعطل';
       return 'جاهز';
+    }
+
+    function productionPerMin() {
+      let rate = 0;
+      const drill = state.machines['drill-1'];
+      if (drill && !drill.broken && drill.status === 'working') {
+        rate += Math.round((60 * rules.FPS) / (rules.DRILL_PERIOD || 150));
+      }
+      for (const worker of Object.values(state.crew)) {
+        if (worker.site && (worker.status === 'working' || worker.status === 'walking')) {
+          const site = map.MAP.crewSites.find((cs) => cs.id === worker.site);
+          if (site && site.task === 'mine') rate += 12;
+        }
+      }
+      return rate;
+    }
+
+    function machineStatusInfo(spec, m) {
+      if (!m) return { label: 'غير متاح', tone: 'idle' };
+      if (m.broken) return { label: 'معطل — يحتاج صيانة', tone: 'broken' };
+      if (m.status === 'blocked') return { label: 'مكتظ — الخط ممتلئ', tone: 'blocked' };
+      if (m.status === 'working' || m.status === 'starting') return { label: 'قيد التشغيل', tone: 'working' };
+      return { label: 'متوقف', tone: 'idle' };
+    }
+
+    function openControlSheet() {
+      openSheetById('adv-control-sheet', renderControlSheet, 'adv-control-close');
+    }
+    function closeControlSheet() {
+      closeAllSheets(false);
+    }
+    function renderControlSheet() {
+      const pwr = rules.powerStats ? rules.powerStats(state) : { percent: 100, workingCount: 0, brokenCount: 0 };
+      setText('adv-ctrl-power', `${pwr.percent}%`);
+      const pwrBar = $('adv-ctrl-power-bar');
+      if (pwrBar) pwrBar.style.width = `${pwr.percent}%`;
+      setText('adv-ctrl-rate', `${productionPerMin()} خام/د`);
+
+      const crewArr = Object.values(state.crew);
+      const activeCrew = crewArr.filter((w) => w.site && w.status !== 'idle').length;
+      setText('adv-ctrl-crew', `${activeCrew}/${crewArr.length} نشط`);
+
+      const machSpecs = map.MAP.machines.filter((m) => m.kind !== 'warehouse');
+      const okCount = machSpecs.filter((sp) => state.machines[sp.id] && !state.machines[sp.id].broken).length;
+      setText('adv-ctrl-machines', `${okCount}/${machSpecs.length} سليمة`);
+
+      const alertEl = $('adv-ctrl-alert');
+      if (alertEl) {
+        const brokenSpec = machSpecs.find((sp) => state.machines[sp.id] && state.machines[sp.id].broken);
+        const whFull = state.warehouse.total >= state.warehouse.capacity;
+        if (brokenSpec) {
+          alertEl.hidden = false;
+          alertEl.textContent = `تنبيه عاجل: ${brokenSpec.label || labelOf(brokenSpec)} متوقفة عن العمل وتحتاج صيانة`;
+        } else if (whFull) {
+          alertEl.hidden = false;
+          alertEl.textContent = 'تنبيه المخزن: الصومعة ممتلئة بالكامل — اشحن الخام لحسابك لإخلاء السعة';
+        } else if ((state.parts || 0) === 0) {
+          alertEl.hidden = false;
+          alertEl.textContent = 'تنبيه الصيانة: نفدت قطع الغيار الاحتياطية — صنّع قطعة من النحاس';
+        } else {
+          alertEl.hidden = true;
+        }
+      }
+
+      const listEl = $('adv-ctrl-machine-list');
+      if (listEl) {
+        listEl.textContent = '';
+        for (const spec of machSpecs) {
+          const m = state.machines[spec.id];
+          const dur = rules.durabilityPct ? rules.durabilityPct(m) : 100;
+          const info = machineStatusInfo(spec, m);
+          const row = doc.createElement('div');
+          row.className = `adv-ctrl-row adv-ctrl-row--${info.tone}`;
+
+          const title = doc.createElement('div');
+          title.className = 'adv-ctrl-row-main';
+          const b = doc.createElement('b');
+          b.textContent = spec.label || labelOf(spec);
+          const small = doc.createElement('small');
+          small.textContent = `${info.label} · المتانة ${dur}%`;
+          title.append(b, small);
+
+          const actionBtn = doc.createElement('button');
+          actionBtn.type = 'button';
+          actionBtn.className = m && m.broken ? 'adv-chip-btn adv-chip-btn--warn' : 'adv-chip-btn';
+          actionBtn.textContent = m && m.broken ? 'صيانة' : 'فحص';
+          actionBtn.addEventListener('click', () => {
+            selectedRepairMachineId = spec.id;
+            openRepairSheet(spec.id);
+          });
+
+          row.append(title, actionBtn);
+          listEl.append(row);
+        }
+      }
+    }
+
+    function pickDefaultRepairTarget() {
+      const machSpecs = map.MAP.machines.filter((m) => m.kind !== 'warehouse');
+      const broken = machSpecs.find((sp) => state.machines[sp.id] && state.machines[sp.id].broken);
+      if (broken) return broken.id;
+      const worn = machSpecs
+        .slice()
+        .sort((a, b) => ((state.machines[b.id] && state.machines[b.id].wear) || 0) - ((state.machines[a.id] && state.machines[a.id].wear) || 0))[0];
+      return (worn && worn.id) || 'drill-1';
+    }
+
+    function openRepairSheet(machineId) {
+      selectedRepairMachineId = machineId || pickDefaultRepairTarget();
+      openSheetById('adv-repair-sheet', renderRepairSheet, 'adv-repair-close');
+    }
+    function closeRepairSheet() {
+      closeAllSheets(false);
+    }
+    function renderRepairSheet() {
+      const machSpecs = map.MAP.machines.filter((m) => m.kind !== 'warehouse');
+      if (!state.machines[selectedRepairMachineId]) {
+        selectedRepairMachineId = pickDefaultRepairTarget();
+      }
+      const spec = machSpecs.find((sp) => sp.id === selectedRepairMachineId) || machSpecs[0];
+      const m = spec ? state.machines[spec.id] : null;
+      const dur = rules.durabilityPct ? rules.durabilityPct(m) : 100;
+
+      const targetsEl = $('adv-repair-targets');
+      if (targetsEl) {
+        targetsEl.textContent = '';
+        for (const sp of machSpecs) {
+          const st = state.machines[sp.id];
+          const chip = doc.createElement('button');
+          chip.type = 'button';
+          chip.className = 'adv-target-chip' + (st && st.broken ? ' is-broken' : '');
+          chip.setAttribute('aria-pressed', String(sp.id === selectedRepairMachineId));
+          chip.textContent = (sp.label || labelOf(sp)) + (st && st.broken ? ' ⚠' : '');
+          chip.addEventListener('click', () => {
+            selectedRepairMachineId = sp.id;
+            renderRepairSheet();
+          });
+          targetsEl.append(chip);
+        }
+      }
+
+      setText('adv-repair-machine-name', spec ? (spec.label || labelOf(spec)) : '—');
+      let reason = 'المعدّة بحالة تشغيلية ممتازة ولا تعاني من تآكل.';
+      if (m && m.broken) {
+        reason = spec.kind === 'drill'
+          ? 'انحشار رأس الحفر وتآكل التروس بسبب ضغط الصخور.'
+          : 'توقف ميكانيكي طارئ يستدعي استبدال قطعة غيار.';
+      } else if (m && m.wear > 0) {
+        reason = `تآكل تشغيلي بنسبة ${100 - dur}% — يمكن إجراء صيانة وقائية.`;
+      }
+      setText('adv-repair-reason', reason);
+      setText('adv-repair-durability-pct', `${dur}%`);
+      const durBar = $('adv-repair-durability-bar');
+      if (durBar) {
+        durBar.style.width = `${dur}%`;
+        durBar.dataset.tone = dur <= 25 ? 'danger' : dur <= 65 ? 'warn' : 'ok';
+      }
+
+      const parts = state.parts || 0;
+      const partsCap = rules.SPARE_PARTS_CAP || 12;
+      setText('adv-repair-parts-count', `${parts} / ${partsCap} قطع`);
+
+      const copperAvail = (state.bag.copper || 0) + ((state.warehouse.stored && state.warehouse.stored.copper) || 0);
+      const craftCost = rules.CRAFT_PART_COPPER || 2;
+      const craftBtn = $('adv-craft-part');
+      if (craftBtn) {
+        craftBtn.disabled = parts >= partsCap || copperAvail < craftCost;
+        craftBtn.textContent = `تصنيع قطعة (${craftCost} نحاس · متاح ${copperAvail})`;
+      }
+
+      const c = contextOf();
+      const nearSelected = Boolean(c.machine && spec && c.machine.id === spec.id);
+      const needsFix = Boolean(m && (m.broken || m.wear > 0));
+      const repairNowBtn = $('adv-repair-now');
+      if (repairNowBtn) {
+        repairNowBtn.disabled = !m || !m.broken || parts < 1 || !nearSelected;
+        if (!m || !m.broken) repairNowBtn.textContent = 'الآلة غير معطلة حالياً';
+        else if (parts < 1) repairNowBtn.textContent = 'يلزم قطعة غيار للإصلاح';
+        else if (!nearSelected) repairNowBtn.textContent = 'اقترب من الآلة للإصلاح المباشر';
+        else repairNowBtn.textContent = 'إصلاح فوري (يستهلك 1 قطعة غيار)';
+      }
+
+      const dispatchBtn = $('adv-repair-dispatch');
+      if (dispatchBtn) {
+        const repairSite = map.MAP.crewSites.find((cs) => cs.task === 'repair' && cs.machine === (spec && spec.id));
+        const mechanic = Object.values(state.crew).find((w) => w.role === 'mechanic');
+        if (!repairSite || !mechanic) {
+          dispatchBtn.disabled = true;
+          dispatchBtn.textContent = 'الإصلاح الآلي متاح للحفارة فقط';
+        } else if (mechanic.site === repairSite.id) {
+          dispatchBtn.disabled = true;
+          dispatchBtn.textContent = 'فني الصيانة في طريقه / يصلح حالياً…';
+        } else if (!needsFix || parts < 1 || mechanic.status !== 'idle') {
+          dispatchBtn.disabled = true;
+          dispatchBtn.textContent = parts < 1 ? 'وفّر قطعة غيار لإرسال الفني' : !needsFix ? 'لا توجد صيانة مطلوبة' : 'فني الصيانة مشغول حالياً';
+        } else {
+          dispatchBtn.disabled = false;
+          dispatchBtn.textContent = 'إرسال فني الصيانة (1 قطعة غيار)';
+        }
+      }
+    }
+
+    function openWarehouseSheet() {
+      openSheetById('adv-warehouse-sheet', renderWarehouseSheet, 'adv-warehouse-close');
+    }
+    function closeWarehouseSheet() {
+      closeAllSheets(false);
+    }
+    function renderWarehouseSheet() {
+      const cap = state.warehouse.capacity || 50;
+      const tot = state.warehouse.total || 0;
+      const pct = Math.max(0, Math.min(100, Math.round((tot / cap) * 100)));
+      setText('adv-silo-cap-text', `${tot} / ${cap}`);
+      const capBar = $('adv-silo-cap-bar');
+      if (capBar) capBar.style.width = `${pct}%`;
+
+      const inTransit = ((state.machines['drill-1'] && state.machines['drill-1'].buffer) || 0)
+        + ((state.machines['conveyor-1'] && state.machines['conveyor-1'].cargo) || 0)
+        + ((state.machines['cart-1'] && state.machines['cart-1'].cargo) || 0);
+      setText('adv-silo-transit', `قيد النقل على الخط والعربة: ${inTransit} خامة · في الحقيبة: ${rules.bagTotal(state)}/${rules.BAG_CAPACITY}`);
+
+      const oresEl = $('adv-silo-ores');
+      if (oresEl) {
+        oresEl.textContent = '';
+        const items = [
+          ['copper', 'نحاس خام', '#d98a4e'],
+          ['iron', 'حديد صلب', '#9fb3c8'],
+          ['gold', 'ذهب نقي', '#f5c451'],
+          ['crystal', 'بلور نادر', '#6ee7f9'],
+        ];
+        for (const [key, label, color] of items) {
+          const card = doc.createElement('div');
+          card.className = 'adv-silo-ore';
+          card.dataset.ore = key;
+          const swatch = doc.createElement('span');
+          swatch.className = 'adv-ore-dot';
+          swatch.style.background = color;
+          const title = doc.createElement('small');
+          title.textContent = label;
+          const val = doc.createElement('strong');
+          val.textContent = String((state.warehouse.stored && state.warehouse.stored.copper !== undefined ? state.warehouse.stored[key] : 0) || 0);
+          card.append(swatch, title, val);
+          oresEl.append(card);
+        }
+      }
+
+      const bud = opts.budget ? opts.budget() : null;
+      if (bud && typeof bud.limit === 'number') {
+        setText('adv-silo-budget', `حصة الشحن اليومية: متبقٍ ${bud.remaining} من ${bud.limit} خامة`);
+      } else {
+        setText('adv-silo-budget', 'حصة الشحن اليومية: متاحة بالكامل');
+      }
+
+      const c = contextOf();
+      const bagCount = rules.bagTotal(state);
+      const unloadBtn = $('adv-silo-unload-bag');
+      if (unloadBtn) {
+        unloadBtn.disabled = !c.atWarehouse || bagCount <= 0 || tot >= cap;
+        unloadBtn.textContent = bagCount <= 0
+          ? 'الحقيبة فارغة'
+          : !c.atWarehouse
+            ? `اقترب من المخزن لتفريغ (${bagCount})`
+            : `تفريغ الحقيبة في المخزن (${bagCount})`;
+      }
+
+      const shipBtn = $('adv-silo-ship');
+      if (shipBtn) {
+        const noBudget = Boolean(bud && typeof bud.remaining === 'number' && bud.remaining <= 0);
+        shipBtn.disabled = tot <= 0 || noBudget;
+        shipBtn.textContent = noBudget
+          ? 'اكتملت حصة الشحن اليومية'
+          : tot <= 0
+            ? 'المخزن فارغ حالياً'
+            : `شحن ${tot} خامة لحسابك ⬆`;
+      }
     }
 
     // ------------------------------------------------------------------ HUD
@@ -467,10 +792,13 @@
 
       // Context buttons: enabled only where the action is genuinely possible.
       const c = contextOf();
+      const btnControl = $('adv-btn-control');
+      const ctrlBadge = $('adv-control-badge');
       const btnAssign = $('adv-btn-assign');
       const btnMachine = $('adv-btn-machine');
       const btnLift = $('adv-btn-lift');
       const btnUnload = $('adv-btn-unload');
+      const btnWarehouse = $('adv-btn-warehouse');
       const btnCollect = $('adv-btn-collect');
       const btnInspect = $('adv-btn-inspect');
       const mark = (el, active) => {
@@ -478,9 +806,14 @@
         const wanted = active ? 'true' : 'false';
         if (el.dataset.on !== wanted) { el.dataset.on = wanted; el.classList.toggle('is-on', active); }
       };
+      const anyBroken = Object.values(state.machines).some((m) => m && m.broken);
+      const whFull = state.warehouse.total >= state.warehouse.capacity;
+      mark(btnControl, anyBroken || whFull);
+      if (ctrlBadge) ctrlBadge.hidden = !(anyBroken || whFull);
       mark(btnMachine, Boolean(c.machine));
       mark(btnLift, c.atLift);
       mark(btnUnload, c.atWarehouse && rules.bagTotal(state) > 0);
+      mark(btnWarehouse, state.warehouse.total > 0);
       mark(btnCollect, state.warehouse.total > 0);
       mark(btnInspect, Boolean(c.secret));
       if (btnInspect) btnInspect.classList.toggle('adv-round--hidden', !c.secret);
@@ -488,6 +821,7 @@
         const working = Object.values(state.crew).filter((w) => w.site).length;
         btnAssign.dataset.busy = working ? 'true' : 'false';
       }
+      refreshOpenSheet();
       // Mining bar: a lossless mirror of the authoritative swing progress.
       const bar = $('adv-minebar');
       const fillEl = $('adv-minebar-fill');
@@ -611,10 +945,13 @@
 
     // ------------------------------------------------------------------ keyboard
     function onKeyDown(event) {
-      if (!running || paused || rootEl.hidden) return;
+      if (rootEl.hidden) return;
+      if (event.code === 'Escape') {
+        if (closeAllSheets(false)) { event.preventDefault(); return; }
+      }
+      if (!running || paused) return;
       const tag = event.target && event.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (event.code === 'Escape') { closeCrewSheet(); return; }
       if (event.code === 'KeyE' && !event.repeat) {
         event.preventDefault();
         interact();
@@ -717,11 +1054,53 @@
     bind('adv-btn-machine', 'click', toggleMachine);
     bind('adv-btn-lift', 'click', callLift);
     bind('adv-btn-unload', 'click', unload);
+    bind('adv-btn-warehouse', 'click', openWarehouseSheet);
     bind('adv-btn-collect', 'click', () => {
       if (state.warehouse.total <= 0) { toast('المخزن فارغ — أوصل الخام للمخزن أولاً', 'warn'); return; }
       if (opts.onCollect) opts.onCollect();
     });
     bind('adv-btn-inspect', 'click', () => issue('inspect'));
+    bind('adv-btn-control', 'click', openControlSheet);
+    bind('adv-control-close', 'click', closeControlSheet);
+    bind('adv-control-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-control-sheet') closeControlSheet(); });
+    bind('adv-ctrl-open-repair', 'click', () => openRepairSheet());
+    bind('adv-ctrl-open-warehouse', 'click', () => openWarehouseSheet());
+    bind('adv-ctrl-open-crew', 'click', () => openCrewSheet());
+
+    bind('adv-repair-close', 'click', closeRepairSheet);
+    bind('adv-repair-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-repair-sheet') closeRepairSheet(); });
+    bind('adv-craft-part', 'click', () => {
+      const result = issue('craft_part');
+      if (result && result.ok) renderRepairSheet();
+    });
+    bind('adv-repair-now', 'click', () => {
+      const result = issue('machine', { machineId: selectedRepairMachineId, action: 'repair' });
+      if (result && result.ok) {
+        renderRepairSheet();
+      }
+    });
+    bind('adv-repair-dispatch', 'click', () => {
+      const repairSite = map.MAP.crewSites.find((cs) => cs.task === 'repair' && cs.machine === selectedRepairMachineId);
+      const mechanic = Object.values(state.crew).find((w) => w.role === 'mechanic');
+      if (!repairSite || !mechanic) return;
+      const result = issue('assign_worker', { workerId: mechanic.id, siteId: repairSite.id });
+      if (result && result.ok) {
+        toast('فني الصيانة في طريقه لإصلاح الآلة ✓', 'ok');
+        closeRepairSheet();
+      }
+    });
+
+    bind('adv-warehouse-close', 'click', closeWarehouseSheet);
+    bind('adv-warehouse-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-warehouse-sheet') closeWarehouseSheet(); });
+    bind('adv-silo-unload-bag', 'click', () => {
+      unload();
+      renderWarehouseSheet();
+    });
+    bind('adv-silo-ship', 'click', () => {
+      if (state.warehouse.total <= 0) { toast('المخزن فارغ — أوصل الخام للمخزن أولاً', 'warn'); return; }
+      if (opts.onCollect) opts.onCollect();
+    });
+
     bind('adv-btn-assign', 'click', openCrewSheet);
     bind('adv-crew-close', 'click', closeCrewSheet);
     bind('adv-crew-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-crew-sheet') closeCrewSheet(); });
@@ -753,6 +1132,7 @@
       get running() { return running; },
       get paused() { return paused; },
       resize, resume, pause, destroy,
+      openControlSheet, openRepairSheet, openWarehouseSheet, openCrewSheet, closeAllSheets,
       /** Called by the host page when the mining tab becomes visible. */
       show() { resize(); resume(); },
       hide() { pause(); },

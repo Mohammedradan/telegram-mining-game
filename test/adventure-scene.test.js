@@ -396,3 +396,61 @@ test('HUD hooks render real gold/energy/XP and collect button gates on warehouse
   scene.destroy();
 });
 
+test('P3-A operational sheets: Control Room, Repair Sheet (craft + dispatch), and Warehouse Sheet reflect live state', () => {
+  let shipped = 0;
+  const { scene, h } = makeScene({
+    budget: () => ({ limit: 80, used: 12, remaining: 68 }),
+    onCollect: () => { shipped += 1; },
+  });
+  start(h, scene);
+
+  // Break the drill and verify Control Room alert + telemetry.
+  scene.state.machines['drill-1'].broken = true;
+  scene.state.machines['drill-1'].wear = R.DRILL_WEAR_LIMIT;
+  scene.refreshHud();
+  assert.equal(h.nodeFor('adv-control-badge').hidden, false);
+
+  h.fire(h.nodeFor('adv-btn-control'), 'click');
+  assert.equal(h.nodeFor('adv-control-sheet').hidden, false);
+  assert.equal(scene.paused, true);
+  assert.match(h.nodeFor('adv-ctrl-machines').textContent, /2\/3/);
+  assert.equal(h.nodeFor('adv-ctrl-alert').hidden, false);
+
+  // Switch from Control Room to Repair Sheet, craft a spare part, and dispatch the mechanic.
+  h.fire(h.nodeFor('adv-ctrl-open-repair'), 'click');
+  assert.equal(h.nodeFor('adv-control-sheet').hidden, true);
+  assert.equal(h.nodeFor('adv-repair-sheet').hidden, false);
+  assert.match(h.nodeFor('adv-repair-durability-pct').textContent, /^0%$/);
+
+  scene.state.parts = 0;
+  scene.state.bag.copper = 2;
+  scene.state.tick += 20;
+  scene.openRepairSheet('drill-1');
+  assert.equal(h.nodeFor('adv-craft-part').disabled, false);
+  h.fire(h.nodeFor('adv-craft-part'), 'click');
+  assert.equal(scene.state.parts, 1);
+  assert.equal(scene.state.bag.copper, 0);
+
+  scene.state.tick += 20;
+  scene.openRepairSheet('drill-1');
+  assert.equal(h.nodeFor('adv-repair-dispatch').disabled, false);
+  h.fire(h.nodeFor('adv-repair-dispatch'), 'click');
+  assert.equal(scene.state.crew['worker-4'].site, 'site-repair-drill');
+  assert.equal(h.nodeFor('adv-repair-sheet').hidden, true);
+
+  // Open Warehouse Sheet, check budget + stored ores, and ship.
+  scene.state.warehouse.stored.copper = 6;
+  scene.state.warehouse.stored.gold = 2;
+  scene.state.warehouse.total = 8;
+  h.fire(h.nodeFor('adv-btn-warehouse'), 'click');
+  assert.equal(h.nodeFor('adv-warehouse-sheet').hidden, false);
+  assert.equal(h.nodeFor('adv-silo-cap-text').textContent, `8 / ${scene.state.warehouse.capacity}`);
+  assert.match(h.nodeFor('adv-silo-budget').textContent, /68/);
+  assert.equal(h.nodeFor('adv-silo-ship').disabled, false);
+  h.fire(h.nodeFor('adv-silo-ship'), 'click');
+  assert.equal(shipped, 1);
+
+  scene.destroy();
+});
+
+

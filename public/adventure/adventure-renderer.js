@@ -597,7 +597,18 @@
         ctx.fillRect(x + spec.w - 16, y - 12 - gaugeH * ratio, 8, gaugeH * ratio);
       }
     }
-    if (status === 'blocked') {
+    if (machine && machine.broken) {
+      ctx.fillStyle = 'rgba(235, 68, 68, .95)';
+      ctx.beginPath();
+      ctx.arc(x + spec.w / 2, y - spec.h - 18, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x + spec.w / 2 - 1.5, y - spec.h - 23, 3, 6);
+      ctx.fillRect(x + spec.w / 2 - 1.5, y - spec.h - 15, 3, 2.5);
+    } else if (status === 'blocked') {
       ctx.fillStyle = 'rgba(255, 96, 96, .9)';
       ctx.beginPath();
       ctx.arc(x + spec.w / 2, y - spec.h - 16, 7, 0, Math.PI * 2);

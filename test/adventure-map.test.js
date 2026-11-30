@@ -111,7 +111,7 @@ test('crew work sites reference existing deposits and machines', () => {
   for (const site of MAP.crewSites) {
     if (site.deposit) assert.ok(MapModule.depositById(MAP, site.deposit), `${site.id} deposit exists`);
     if (site.machine) assert.ok(MapModule.machineById(MAP, site.machine), `${site.id} machine exists`);
-    assert.ok(['mine', 'haul', 'operate'].includes(site.task));
+    assert.ok(['mine', 'haul', 'operate', 'repair'].includes(site.task));
   }
 });
 

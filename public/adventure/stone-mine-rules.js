@@ -53,6 +53,11 @@
   // repair loop the incident exists to teach never came up. 720 working ticks is ~12s.
   const DRILL_WEAR_LIMIT = 720;
   const MACHINE_WEAR_LIMIT = 2160;           // conveyor / cart / warehouse: three times the drill
+  const SPARE_PARTS_START = 3;
+  const SPARE_PARTS_CAP = 12;
+  const REPAIR_PARTS_COST = 1;
+  const CRAFT_PART_COPPER = 2;               // 2 copper from bag or warehouse -> 1 spare part
+  const MECHANIC_REPAIR_TICKS = 180;         // 3s once the mechanic arrives at the machine
   // The colliery's scripted repair beat. "رافعة معطّلة" is a deliberate first-draft set
   // piece, not a random failure: the drill seizes once the player has mined enough copper
   // to care, teaching the repair loop before the mission asks for machines.
@@ -67,6 +72,36 @@
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
   const int = (value, fallback = 0) => Math.floor(num(value, fallback));
+
+  const wearLimitOf = (machine) => (machine && machine.kind === 'drill' ? DRILL_WEAR_LIMIT : MACHINE_WEAR_LIMIT);
+  const durabilityPct = (machine) => {
+    if (!machine) return 0;
+    if (machine.broken) return 0;
+    const limit = wearLimitOf(machine);
+    return clamp(Math.round(((limit - (machine.wear || 0)) / limit) * 100), 0, 100);
+  };
+
+  /** Mine-wide power telemetry derived deterministically from authoritative machine states. */
+  function powerStats(s) {
+    const machines = Object.values((s && s.machines) || {});
+    let totalEnergy = 0;
+    let totalCap = 0;
+    let drawPerSec = 0;
+    let workingCount = 0;
+    let brokenCount = 0;
+    for (const m of machines) {
+      const spec = MAP.machines.find((x) => x.id === m.id);
+      if (spec && spec.energy) {
+        totalEnergy += clamp(num(m.energy, MACHINE_ENERGY_CAP), 0, MACHINE_ENERGY_CAP);
+        totalCap += MACHINE_ENERGY_CAP;
+        if (m.status === 'working') drawPerSec += Number(spec.energy) || 0;
+      }
+      if (m.status === 'working') workingCount += 1;
+      if (m.broken) brokenCount += 1;
+    }
+    const percent = totalCap > 0 ? clamp(Math.round((totalEnergy / totalCap) * 100), 0, 100) : 100;
+    return { percent, drawPerSec, workingCount, brokenCount };
+  }
 
   // ---------------------------------------------------------------- state
 
@@ -97,10 +132,11 @@
       deposits[vein.id] = { id: vein.id, remaining: vein.amount, mined: 0, state: 'intact' };
     }
     const crew = {};
+    const CREW_ROLES = ['miner', 'hauler', 'operator', 'mechanic'];
     MAP.crewSites.forEach((site, index) => {
       crew[`worker-${index + 1}`] = {
         id: `worker-${index + 1}`,
-        role: index === 0 ? 'miner' : index === 1 ? 'hauler' : 'operator',
+        role: CREW_ROLES[index] || 'miner',
         status: 'idle',           // idle | walking | working | blocked | returning
         x: site.x - 60,
         y: site.y,
@@ -124,6 +160,7 @@
       rocks: [],
       player: spawnPlayer(),
       bag: {},                    // ore carried by the miner
+      parts: SPARE_PARTS_START,   // authoritative spare-parts inventory for repairs
       warehouse: machines[MAP.machines.find((m) => m.kind === 'warehouse').id],
       deposits,
       machines,
@@ -132,7 +169,7 @@
       openGates: [],
       secrets: [],
       mission: { id: MAP.mission.id, counters: { copper: 0, iron: 0, gold: 0, crystal: 0, assigned: 0, machinesOn: 0, delivered: 0 }, completed: false, claimed: false },
-      stats: { mined: 0, commands: 0, rejected: 0 },
+      stats: { mined: 0, commands: 0, rejected: 0, repairs: 0, craftedParts: 0 },
       // Scripted beats. `fired` is one-way: an incident never re-fires for this world.
       // NOTE: this is `script`, not `events` — `s.events` is the motion kernel's per-tick
       // output list and is cleared at the top of every step. Storing state there (an earlier
@@ -217,7 +254,10 @@
       w.x = clamp(num(saved.x, w.x), 0, MAP.width);
       w.y = clamp(num(saved.y, w.y), 0, MAP.height);
       w.site = typeof saved.site === 'string' ? saved.site.slice(0, 32) : null;
-      w.task = typeof saved.task === 'string' && ['mine', 'haul', 'operate'].includes(saved.task) ? saved.task : null;
+      w.task = typeof saved.task === 'string' && ['mine', 'haul', 'operate', 'repair'].includes(saved.task) ? saved.task : null;
+      w.target = w.site && MapModule.siteById(MAP, w.site)
+        ? { x: MapModule.siteById(MAP, w.site).x, y: MapModule.siteById(MAP, w.site).y }
+        : null;
       w.progress = clamp(int(saved.progress), 0, 10_000);
       w.reason = typeof saved.reason === 'string' ? saved.reason.slice(0, 40) : null;
     }
@@ -225,6 +265,7 @@
     out.bag = {};
     for (const ore of ['copper', 'iron', 'gold', 'crystal']) out.bag[ore] = clamp(int(snapshot.bag && snapshot.bag[ore]), 0, BAG_CAPACITY);
     out.player.carrying = Object.values(out.bag).reduce((a, b) => a + b, 0);
+    out.parts = snapshot.parts === undefined ? SPARE_PARTS_START : clamp(int(snapshot.parts, SPARE_PARTS_START), 0, SPARE_PARTS_CAP);
     const store = out.machines[MAP.machines.find((m) => m.kind === 'warehouse').id];
     out.warehouse = store;
     store.stored = {};
@@ -261,6 +302,7 @@
       status: s.status,
       player: { x: Math.round(s.player.x), y: Math.round(s.player.y), facing: s.player.facing, grounded: s.player.grounded, upperRouteY: s.player.upperRouteY },
       bag: { ...s.bag },
+      parts: clamp(int(s.parts, 0), 0, SPARE_PARTS_CAP),
       warehouse: { stored: { ...s.warehouse.stored }, total: s.warehouse.total, capacity: s.warehouse.capacity },
       deposits: Object.fromEntries(Object.entries(s.deposits).map(([id, d]) => [id, { remaining: d.remaining, mined: d.mined, state: d.state }])),
       machines: Object.fromEntries(Object.entries(s.machines).map(([id, m]) => [id, { status: m.status, energy: Math.round(m.energy), progress: m.progress, buffer: m.buffer, cargo: m.cargo, broken: m.broken, wear: Math.round(m.wear || 0), reason: m.reason }])),
@@ -511,7 +553,15 @@
       const deposit = s.deposits[site.deposit];
       if (!deposit || deposit.remaining <= 0) return { ok: false, reason: 'depleted' };
     }
-    if (site.machine && s.machines[site.machine].broken) return { ok: false, reason: 'machine-broken' };
+    if (site.task === 'repair') {
+      if (worker.role !== 'mechanic') return { ok: false, reason: 'wrong-role' };
+      const targetMachine = site.machine && s.machines[site.machine];
+      if (!targetMachine) return { ok: false, reason: 'unknown-machine' };
+      if (!targetMachine.broken && (targetMachine.wear || 0) === 0) return { ok: false, reason: 'not-broken' };
+      if ((s.parts || 0) < REPAIR_PARTS_COST) return { ok: false, reason: 'no-parts' };
+    } else if (site.machine && s.machines[site.machine].broken) {
+      return { ok: false, reason: 'machine-broken' };
+    }
     worker.site = site.id;
     worker.task = site.task;
     worker.target = { x: site.x, y: site.y };
@@ -602,11 +652,67 @@
         // The operator keeps the drill running while it has input and energy.
         const drill = s.machines['drill-1'];
         if (drill && drill.status === 'broken') { worker.status = 'blocked'; worker.reason = 'machine-broken'; }
+      } else if (worker.task === 'repair' && site.machine) {
+        const machine = s.machines[site.machine];
+        if (!machine || (!machine.broken && (machine.wear || 0) === 0)) {
+          worker.status = 'idle';
+          worker.site = null;
+          worker.task = null;
+          worker.target = null;
+          worker.progress = 0;
+          continue;
+        }
+        if ((s.parts || 0) < REPAIR_PARTS_COST) {
+          worker.status = 'blocked';
+          worker.reason = 'no-parts';
+          continue;
+        }
+        if (worker.progress >= MECHANIC_REPAIR_TICKS) {
+          worker.progress = 0;
+          s.parts = Math.max(0, (s.parts || 0) - REPAIR_PARTS_COST);
+          machine.broken = false;
+          machine.wear = 0;
+          machine.status = 'off';
+          machine.reason = null;
+          machine.progress = 0;
+          s.stats.repairs = (s.stats.repairs || 0) + 1;
+          if (s.script && s.script.seize && site.machine === INCIDENT.machineId && s.script.seize.fired) {
+            s.script.seize.resolved = true;
+          }
+          worker.status = 'idle';
+          worker.site = null;
+          worker.task = null;
+          worker.target = null;
+          s.lastEvents.push({ type: 'machine_repaired', machineId: site.machine, by: worker.id, parts: s.parts });
+        }
       }
     }
   }
 
-  // ---------------------------------------------------------------- machines
+  // ---------------------------------------------------------------- machines & spare parts
+
+  function craftSparePart(s) {
+    const current = clamp(int(s.parts, 0), 0, SPARE_PARTS_CAP);
+    if (current >= SPARE_PARTS_CAP) return { ok: false, reason: 'parts-full' };
+    const bagCopper = Math.max(0, int(s.bag && s.bag.copper, 0));
+    const siloCopper = Math.max(0, int(s.warehouse && s.warehouse.stored && s.warehouse.stored.copper, 0));
+    if (bagCopper + siloCopper < CRAFT_PART_COPPER) return { ok: false, reason: 'no-copper' };
+    let need = CRAFT_PART_COPPER;
+    if (bagCopper > 0) {
+      const fromBag = Math.min(bagCopper, need);
+      s.bag.copper = bagCopper - fromBag;
+      need -= fromBag;
+      s.player.carrying = bagTotal(s);
+    }
+    if (need > 0) {
+      s.warehouse.stored.copper = siloCopper - need;
+      s.warehouse.total = Math.max(0, int(s.warehouse.total, 0) - need);
+    }
+    s.parts = current + 1;
+    s.stats.craftedParts = (s.stats.craftedParts || 0) + 1;
+    s.lastEvents.push({ type: 'part_crafted', parts: s.parts });
+    return { ok: true, parts: s.parts };
+  }
 
   function machineCommand(s, machineId, action) {
     const machine = s.machines[machineId];
@@ -625,6 +731,8 @@
       s.lastEvents.push({ type: 'machine_stopped', machineId });
     } else if (action === 'repair') {
       if (!machine.broken) return { ok: false, reason: 'not-broken' };
+      if ((s.parts || 0) < REPAIR_PARTS_COST) return { ok: false, reason: 'no-parts' };
+      s.parts = Math.max(0, (s.parts || 0) - REPAIR_PARTS_COST);
       machine.broken = false;
       // A repair is a rebuild, not a patch: the wear gauge resets, or the machine would
       // simply seize again on its next tick and the loop would read as broken.
@@ -632,15 +740,16 @@
       machine.status = 'off';
       machine.reason = null;
       machine.progress = 0;
+      s.stats.repairs = (s.stats.repairs || 0) + 1;
       if (s.script && s.script.seize && machineId === INCIDENT.machineId && s.script.seize.fired) {
         s.script.seize.resolved = true;
       }
-      s.lastEvents.push({ type: 'machine_repaired', machineId });
+      s.lastEvents.push({ type: 'machine_repaired', machineId, parts: s.parts });
     } else {
       return { ok: false, reason: 'unknown-action' };
     }
     s.mission.counters.machinesOn = Object.values(s.machines).filter((m) => m.status === 'working').length;
-    return { ok: true, machineId, status: machine.status };
+    return { ok: true, machineId, status: machine.status, parts: s.parts };
   }
 
   function stepMachines(s) {
@@ -882,7 +991,10 @@
 
   // ---------------------------------------------------------------- commands
 
-  const COMMANDS = Object.freeze(['mine_start', 'mine_stop', 'assign_worker', 'recall_worker', 'machine', 'lift', 'unload', 'inspect']);
+  const COMMANDS = Object.freeze([
+    'mine_start', 'mine_stop', 'assign_worker', 'recall_worker',
+    'machine', 'craft_part', 'lift', 'unload', 'inspect',
+  ]);
 
   /**
    * Apply one discrete player command. The server calls this during replay with the
@@ -902,6 +1014,7 @@
       case 'assign_worker': result = assignWorker(s, String(command.workerId || ''), String(command.siteId || '')); break;
       case 'recall_worker': result = recallWorker(s, String(command.workerId || '')); break;
       case 'machine': result = machineCommand(s, String(command.machineId || ''), String(command.action || '')); break;
+      case 'craft_part': result = craftSparePart(s); break;
       case 'lift': result = callLift(s); break;
       case 'unload': result = unloadBag(s); break;
       case 'inspect': result = inspectSecret(s); break;
@@ -943,7 +1056,10 @@
   return Object.freeze({
     VERSION, FPS, DT, MAX_TICKS, INPUT, MASK, REACH, BAG_CAPACITY, CARRY_CAPACITY, MINE_TICKS,
     BAG_CAPACITY_TOTAL: BAG_CAPACITY, COMMANDS, MAX_COMMANDS_PER_CHECKPOINT,
+    DRILL_WEAR_LIMIT, MACHINE_WEAR_LIMIT,
+    SPARE_PARTS_START, SPARE_PARTS_CAP, REPAIR_PARTS_COST, CRAFT_PART_COPPER, MECHANIC_REPAIR_TICKS,
     freshState, spawnPlayer, hydrate, snapshotOf, step, applyCommand, replay, levelOf,
     onLift, callLift, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
+    craftSparePart, wearLimitOf, durabilityPct, powerStats,
   });
 });

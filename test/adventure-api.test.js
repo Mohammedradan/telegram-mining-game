@@ -363,6 +363,7 @@ test('every command the simulation implements is accepted by the sanitizer', () 
     lift: { type: 'lift' },
     unload: { type: 'unload' },
     inspect: { type: 'inspect' },
+    craft_part: { type: 'craft_part' },
   };
   for (const type of R.COMMANDS) {
     assert.ok(samples[type], `add a sample for the new command "${type}" to this test`);
@@ -464,4 +465,22 @@ test('machine wear and the scripted failure survive the server replay unchanged'
   assert.equal(repaired.status, 200, 'repair: ' + JSON.stringify(repaired.body).slice(0, 160));
   assert.equal(repaired.body.snapshot.machines['drill-1'].broken, false);
   assert.equal(repaired.body.snapshot.machines['drill-1'].wear, 0, 'a repair resets wear server-side too');
+  assert.equal(repaired.body.snapshot.parts, R.SPARE_PARTS_START - 1, 'a repair consumes 1 spare part server-side');
 });
+
+test('craft_part over HTTP consumes copper deterministically and refuses client-invented parts', async () => {
+  const { body } = await post('parts-craft', 'start', {});
+  const id = body.session.id;
+  assert.equal(body.snapshot.parts, R.SPARE_PARTS_START);
+
+  // Crafting with zero copper is rejected inside the authoritative replay without altering parts.
+  const noCopper = await post('parts-craft', 'checkpoint', {
+    id,
+    seq: 1,
+    ops: [{ t: 'c', command: { type: 'craft_part', tick: 0 } }],
+  });
+  assert.equal(noCopper.status, 200);
+  assert.equal(noCopper.body.rejected, 1);
+  assert.equal(noCopper.body.snapshot.parts, R.SPARE_PARTS_START);
+});
+
