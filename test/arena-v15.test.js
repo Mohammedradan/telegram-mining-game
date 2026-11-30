@@ -6,20 +6,20 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
+const appShell = fs.readFileSync(path.join(ROOT, 'public/app-shell.js'), 'utf8');
 const shellCss = fs.readFileSync(path.join(ROOT, 'public/app-shell.css'), 'utf8');
 
 test('ارتفاع التطبيق يتبع الحجم الفعلي (لا مساحة ميتة بعد التدوير أو تغيير النافذة)', () => {
-  const block = html.slice(html.indexOf('// V16: قِس الارتفاع المرئي الحالي'), html.indexOf('// --- DOM Elements ---'));
-  assert.match(block, /window\.visualViewport\?\.height \|\| window\.innerHeight/, 'reads the live viewport, not a cached number');
-  assert.match(block, /setProperty\('--app-height'/, 'and writes the CSS variable the body height reads');
-  assert.match(block, /const stable = Math\.round\(Number\(tg\?\.viewportStableHeight\) \|\| 0\)/, 'reads Telegram stable height as a fallback');
-  assert.match(block, /const h = live > 0 \? live : stable/, 'the live viewport wins whenever it can be measured');
-  assert.doesNotMatch(block, /Math\.abs\(stable - live\)/, 'a larger cached Telegram height cannot override the visible viewport');
-  assert.match(block, /addEventListener\('resize', syncAppHeight/, 'updates on resize');
-  assert.match(block, /addEventListener\('orientationchange'/, 'and on rotation');
-  assert.match(block, /visualViewport\?\.addEventListener\?\.\('resize'/, 'and when the visual viewport changes');
-  assert.match(block, /tg\.onEvent\?\.\('viewportChanged'/, 'the Telegram event path is kept');
-  assert.match(block, /tg\.disableVerticalSwipes/, 'swipe guard untouched');
+  assert.match(appShell, /win\.visualViewport\?\.height \|\| win\.innerHeight/, 'reads the live viewport, not a cached number');
+  assert.match(appShell, /setProperty\('--app-height'/, 'writes the CSS variable the body height reads');
+  assert.match(appShell, /const stable = Math\.round\(Number\(tg\?\.viewportStableHeight\) \|\| 0\)/, 'reads Telegram stable height as a fallback');
+  assert.match(appShell, /const height = live > 0 \? live : stable/, 'the live viewport wins whenever it can be measured');
+  assert.doesNotMatch(appShell, /Math\.abs\(stable - live\)/, 'a larger cached Telegram height cannot override the visible viewport');
+  assert.match(appShell, /addEventListener\('resize', syncAppHeight/, 'updates on resize');
+  assert.match(appShell, /addEventListener\('orientationchange'/, 'and on rotation');
+  assert.match(appShell, /visualViewport\?\.addEventListener\?\.\('resize'/, 'and when the visual viewport changes');
+  assert.match(html, /tg\.onEvent\?\.\('viewportChanged'/, 'the Telegram event path is kept in the bootstrap');
+  assert.match(html, /tg\.disableVerticalSwipes/, 'swipe guard remains in the bootstrap');
 });
 
 test('شاشة عريضة: عمود للمسرح وعمود للوحة بدل عمود هاتف طويل', () => {
