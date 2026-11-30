@@ -666,11 +666,13 @@
       <!-- الجانب الأيمن: أزرار سياقية + حالة الآلات -->
       <div class="adv-hud adv-hud--right">
         <div class="adv-stack">
+          <button id="adv-btn-control" class="adv-round adv-round--blue" type="button" aria-label="غرفة التحكم المركزية"><svg class="adv-icon" aria-hidden="true"><use href="#i-gear"/></svg><span class="adv-badge adv-badge--alert" id="adv-control-badge" hidden></span></button>
           <button id="adv-btn-assign" class="adv-round adv-round--gold" type="button" aria-label="تكليف العامل"><svg class="adv-icon" aria-hidden="true"><use href="#i-users"/></svg><span class="adv-badge" id="adv-crew-badge" hidden></span></button>
           <button id="adv-btn-machine" class="adv-round" type="button" aria-label="تشغيل الآلة"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></button>
           <button id="adv-btn-lift" class="adv-round" type="button" aria-label="نداء المصعد"><svg class="adv-icon" aria-hidden="true"><use href="#i-dive"/></svg></button>
           <button id="adv-btn-unload" class="adv-round" type="button" aria-label="تفريغ الحمولة"><svg class="adv-icon" aria-hidden="true"><use href="#i-bag"/></svg></button>
-          <button id="adv-btn-collect" class="adv-round" type="button" aria-label="شحن خام المخزن للحساب"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
+          <button id="adv-btn-warehouse" class="adv-round" type="button" aria-label="مخزن الموارد"><svg class="adv-icon" aria-hidden="true"><use href="#i-chest"/></svg></button>
+          <button id="adv-btn-collect" class="adv-round" type="button" aria-label="شحن الخام لحسابك"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
           <button id="adv-btn-inspect" class="adv-round adv-round--hidden" type="button" aria-label="فحص الاكتشاف"><svg class="adv-icon" aria-hidden="true"><use href="#i-gem"/></svg></button>
         </div>
       </div>
@@ -700,12 +702,112 @@
 
       <!-- لوحة العمال (تُفتح من الزر الجانبي، وتُغلق بـEscape) -->
       <div id="adv-crew-sheet" class="adv-sheet" hidden>
-        <div class="adv-sheet-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-crew-title">
-          <button id="adv-crew-close" class="adv-sheet-x" type="button" aria-label="إغلاق"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-          <h3 id="adv-crew-title">العمال</h3>
-          <p class="adv-sheet-lead">اختر عاملًا ثم موقع عمل. العامل ينتقل فعلياً أولاً، ولا يعمل إلا بعد وصوله.</p>
+        <div class="adv-sheet-card adv-royal-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-crew-title">
+          <header class="adv-sheet-head">
+            <h3 id="adv-crew-title">إدارة العمال والمهام</h3>
+            <button id="adv-crew-close" class="adv-sheet-x" type="button" aria-label="إغلاق"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <p class="adv-sheet-lead">اختر عاملًا ثم موقع عمل مناسب لدوره. العامل ينتقل فعلياً أولاً، ولا ينتج إلا بعد وصوله.</p>
           <div id="adv-crew-list" class="adv-crew-list"></div>
           <div id="adv-site-list" class="adv-site-list"></div>
+        </div>
+      </div>
+
+      <!-- 1) غرفة التحكم المركزية (الشاشة المرجعية 1) -->
+      <div id="adv-control-sheet" class="adv-sheet" hidden>
+        <div class="adv-sheet-card adv-royal-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-control-title">
+          <header class="adv-sheet-head">
+            <h3 id="adv-control-title">غرفة التحكم المركزية</h3>
+            <button id="adv-control-close" class="adv-sheet-x" type="button" aria-label="إغلاق"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <div class="adv-ctrl-grid">
+            <div class="adv-ctrl-stat adv-ctrl-stat--power">
+              <div class="adv-ctrl-stat-head"><svg class="adv-icon" aria-hidden="true"><use href="#i-bolt"/></svg><span>الطاقة</span><b id="adv-ctrl-power-pct">100%</b></div>
+              <i class="adv-bar"><i id="adv-ctrl-power-bar" style="width:100%"></i></i>
+              <small id="adv-ctrl-power-draw">استهلاك الآلات: 0/ث</small>
+            </div>
+            <div class="adv-ctrl-stat">
+              <div class="adv-ctrl-stat-head"><svg class="adv-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg><span>الإنتاج</span><b id="adv-ctrl-rate">0/د</b></div>
+              <small id="adv-ctrl-mined">المستخرج في الجولة: 0</small>
+            </div>
+            <div class="adv-ctrl-stat">
+              <div class="adv-ctrl-stat-head"><svg class="adv-icon" aria-hidden="true"><use href="#i-users"/></svg><span>العمال</span><b id="adv-ctrl-crew">0/4</b></div>
+              <small id="adv-ctrl-parts">قطع الغيار المتاحة: 3</small>
+            </div>
+            <div class="adv-ctrl-stat">
+              <div class="adv-ctrl-stat-head"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg><span>الآلات</span><b id="adv-ctrl-machines">0/4</b></div>
+              <small id="adv-ctrl-silo">المخزن: 0/240</small>
+            </div>
+          </div>
+          <div id="adv-ctrl-alert" class="adv-ctrl-alert" data-tone="ok">
+            <span id="adv-ctrl-alert-text">جميع الأنظمة مستقرة وجاهزة للتشغيل</span>
+          </div>
+          <div id="adv-ctrl-machine-list" class="adv-ctrl-machines"></div>
+          <div class="adv-ctrl-actions">
+            <button id="adv-ctrl-open-repair" class="adv-cta adv-cta--amber" type="button">صيانة وإصلاح الأعطال</button>
+            <button id="adv-ctrl-open-warehouse" class="adv-cta adv-cta--green" type="button">مخزن الموارد والشحن</button>
+            <button id="adv-ctrl-open-crew" class="adv-cta adv-cta--blue" type="button">توزيع مهام العمال</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2) لوحة إصلاح الأعطال وتصنيع قطع الغيار (الشاشة المرجعية 2) -->
+      <div id="adv-repair-sheet" class="adv-sheet" hidden>
+        <div class="adv-sheet-card adv-royal-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-repair-title">
+          <header class="adv-sheet-head">
+            <button id="adv-repair-back" class="adv-sheet-back" type="button" aria-label="رجوع لغرفة التحكم"><svg class="adv-icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+            <h3 id="adv-repair-title">إصلاح الأعطال والصيانة</h3>
+            <button id="adv-repair-close" class="adv-sheet-x" type="button" aria-label="إغلاق"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <div class="adv-repair-hero">
+            <div class="adv-repair-machine">
+              <b id="adv-repair-machine-name">الحفارة الرئيسية</b>
+              <p id="adv-repair-reason">حالة الآلة سليمة</p>
+              <div class="adv-repair-gauge">
+                <span>المتانة</span>
+                <i class="adv-bar adv-bar--green"><i id="adv-repair-durability-bar" style="width:100%"></i></i>
+                <b id="adv-repair-durability-pct">100%</b>
+              </div>
+            </div>
+            <div class="adv-parts-row">
+              <div class="adv-part-pill">
+                <svg class="adv-icon" aria-hidden="true"><use href="#i-gear"/></svg>
+                <span>قطع الغيار</span>
+                <b id="adv-repair-parts-count">3</b>
+              </div>
+              <button id="adv-craft-part" class="adv-cta adv-cta--blue" type="button">تصنيع قطعة (2 نحاس)</button>
+            </div>
+          </div>
+          <div id="adv-repair-targets" class="adv-repair-targets"></div>
+          <div class="adv-ctrl-actions">
+            <button id="adv-repair-now" class="adv-cta adv-cta--green" type="button">إصلاح فوري (1 قطعة غيار)</button>
+            <button id="adv-repair-dispatch" class="adv-cta adv-cta--amber" type="button">إرسال فني الصيانة</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6) لوحة مخزن الموارد والشحن (الشاشة المرجعية 6) -->
+      <div id="adv-warehouse-sheet" class="adv-sheet" hidden>
+        <div class="adv-sheet-card adv-royal-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-warehouse-title">
+          <header class="adv-sheet-head">
+            <button id="adv-warehouse-back" class="adv-sheet-back" type="button" aria-label="رجوع لغرفة التحكم"><svg class="adv-icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+            <h3 id="adv-warehouse-title">مخزن الموارد والشحن</h3>
+            <button id="adv-warehouse-close" class="adv-sheet-x" type="button" aria-label="إغلاق"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <div class="adv-silo-cap">
+            <div class="adv-silo-cap-head">
+              <span>سعة المستودع</span>
+              <b id="adv-silo-cap-text">0 / 240 (0%)</b>
+            </div>
+            <i class="adv-bar adv-bar--green"><i id="adv-silo-cap-bar" style="width:0%"></i></i>
+            <small id="adv-silo-transit">قيد النقل (الحقيبة / السير / العربة): 0</small>
+          </div>
+          <div id="adv-silo-ores" class="adv-silo-ores"></div>
+          <p id="adv-silo-budget" class="adv-sheet-lead">سقف الشحن اليومي المتبقي يُحتسب خادمياً عند التسليم.</p>
+          <div class="adv-ctrl-actions">
+            <button id="adv-silo-unload-bag" class="adv-cta adv-cta--blue" type="button">تفريغ الحقيبة للمخزن</button>
+            <button id="adv-silo-ship" class="adv-cta adv-cta--green" type="button">شحن الموارد للحساب</button>
+          </div>
         </div>
       </div>
 
@@ -3001,7 +3103,7 @@
       const sceneEl = document.getElementById('adv-scene');
       const classicEl = document.getElementById('ck-stage');
       const noteEl = document.getElementById('adv-overlay-note');
-      const adv = { scene: null, session: null };
+      const adv = { scene: null, session: null, budget: null };
       window.AdvMine = adv;
 
       const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
@@ -3026,6 +3128,7 @@
           try {
             const receipt = await post('checkpoint', { id: adv.session.id, seq: adv.session.seq + 1, ops: batch.ops });
             adv.session.seq = receipt.session.seq;
+            if (receipt.budget) adv.budget = receipt.budget;
             adv.scene?.adoptAuthoritative(receipt.snapshot);
             note(receipt.rejected ? `${receipt.rejected} أمر رُفض من الخادم — الحالة اتبعتها كما هي` : '');
             return receipt;
@@ -3053,6 +3156,7 @@
             const nextSeq = (adv.session.collectSeq || 0) + 1;
             const receipt = await post('collect', { id: adv.session.id, seq: nextSeq });
             adv.session.collectSeq = nextSeq;
+            if (receipt.budget) adv.budget = receipt.budget;
             adv.scene?.adoptAuthoritative(receipt.snapshot);
             if (receipt.collected && typeof state !== 'undefined' && state.ores) {
               for (const [ore, n] of Object.entries(receipt.collected)) {
@@ -3082,6 +3186,7 @@
       window.AdventureScene.init({
         gold: () => (typeof state !== 'undefined' ? money(state.gold) : '0'),
         energy: () => (typeof state !== 'undefined' ? money(state.energy) : '0'),
+        budget: () => adv.budget,
         xpPercent: () => {
           const p = progView();
           return p && p.needed > 0 ? (p.current / p.needed) * 100 : 0;
@@ -3119,6 +3224,7 @@
             seq: payload.session.seq,
             collectSeq: payload.session.collectSeq || 0,
           };
+          if (payload.budget) adv.budget = payload.budget;
           const nameEl = document.getElementById('adv-name');
           const uname = document.getElementById('username')?.textContent?.trim();
           if (nameEl && uname) nameEl.textContent = uname;

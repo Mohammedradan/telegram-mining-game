@@ -509,3 +509,80 @@ test('wear and its break tick are identical after a save/restore', () => {
   while (!reloaded.machines['drill-1'].broken && b < 4000) { Sim.step(reloaded, 0); b++; }
   assert.equal(a, b, 'the drill seizes on exactly the same tick in both worlds');
 });
+
+test('spare parts: repairing consumes 1 part, refuses when parts=0, and craft_part converts 2 copper -> 1 part', () => {
+  const s = Sim.freshState();
+  assert.equal(s.parts, Sim.SPARE_PARTS_START);
+  // Put player next to drill-1 so repair is in physical reach.
+  const drillSpec = M.MAP.machines.find((m) => m.id === 'drill-1');
+  s.player.x = drillSpec.x;
+  s.player.y = drillSpec.y - s.player.h;
+
+  s.machines['drill-1'].broken = true;
+  s.machines['drill-1'].wear = Sim.DRILL_WEAR_LIMIT;
+  s.parts = 0;
+
+  const noParts = Sim.applyCommand(s, { type: 'machine', machineId: 'drill-1', action: 'repair' });
+  assert.equal(noParts.ok, false);
+  assert.equal(noParts.reason, 'no-parts');
+  assert.equal(s.machines['drill-1'].broken, true);
+
+  // Crafting fails without copper, succeeds with 1 bag + 1 warehouse copper.
+  assert.equal(Sim.applyCommand(s, { type: 'craft_part' }).reason, 'no-copper');
+  s.bag.copper = 1;
+  s.warehouse.stored.copper = 2;
+  s.warehouse.total = 2;
+  const crafted = Sim.applyCommand(s, { type: 'craft_part' });
+  assert.equal(crafted.ok, true);
+  assert.equal(s.parts, 1);
+  assert.equal(s.bag.copper, 0);
+  assert.equal(s.warehouse.stored.copper, 1);
+  assert.equal(s.warehouse.total, 1);
+
+  const repaired = Sim.applyCommand(s, { type: 'machine', machineId: 'drill-1', action: 'repair' });
+  assert.equal(repaired.ok, true);
+  assert.equal(s.parts, 0);
+  assert.equal(s.machines['drill-1'].broken, false);
+  assert.equal(s.machines['drill-1'].wear, 0);
+});
+
+test('mechanic crew assignment: walks to broken drill, consumes 1 part on completion, and rejects non-mechanic roles', () => {
+  const s = Sim.freshState();
+  s.machines['drill-1'].broken = true;
+  s.machines['drill-1'].wear = Sim.DRILL_WEAR_LIMIT;
+
+  // Miner cannot take a repair task.
+  const wrongRole = Sim.applyCommand(s, { type: 'assign_worker', workerId: 'worker-1', siteId: 'site-repair-drill' });
+  assert.equal(wrongRole.ok, false);
+  assert.equal(wrongRole.reason, 'wrong-role');
+
+  // Mechanic (worker-4) walks to site-repair-drill and repairs it using 1 part.
+  const partsBefore = s.parts;
+  const assigned = Sim.applyCommand(s, { type: 'assign_worker', workerId: 'worker-4', siteId: 'site-repair-drill' });
+  assert.equal(assigned.ok, true);
+  for (let i = 0; i < 600 && s.machines['drill-1'].broken; i++) {
+    Sim.step(s, 0);
+  }
+  assert.equal(s.machines['drill-1'].broken, false);
+  assert.equal(s.machines['drill-1'].wear, 0);
+  assert.equal(s.parts, partsBefore - 1);
+  assert.equal(s.crew['worker-4'].status, 'idle');
+});
+
+test('powerStats and durabilityPct reflect active and broken machinery accurately', () => {
+  const s = Sim.freshState();
+  assert.equal(Sim.powerStats(s).percent, 100);
+  assert.equal(Sim.durabilityPct(s.machines['drill-1']), 100);
+
+  Sim.applyCommand(s, { type: 'machine', machineId: 'drill-1', action: 'start' });
+  Sim.applyCommand(s, { type: 'machine', machineId: 'conveyor-1', action: 'start' });
+  for (let i = 0; i < 40; i++) Sim.step(s, 0);
+  const runningPower = Sim.powerStats(s);
+  assert.ok(runningPower.percent < 100 && runningPower.percent > 0);
+  assert.equal(runningPower.workingCount, 2);
+
+  s.machines['drill-1'].broken = true;
+  assert.equal(Sim.durabilityPct(s.machines['drill-1']), 0);
+  assert.equal(Sim.powerStats(s).brokenCount, 1);
+});
+

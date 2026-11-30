@@ -133,6 +133,7 @@
     { id: 'site-mine-a', x: 2130, y: SURFACE, task: 'mine', deposit: 'shelf-crew-1', label: 'رفّ الخام الشرقي' },
     { id: 'site-haul-a', x: 1880, y: SERVICE, task: 'haul', deposit: 'vein-iron-2', label: 'نقل الخام إلى العربة' },
     { id: 'site-operator', x: 1226, y: SERVICE, task: 'operate', machine: 'drill-1', label: 'تشغيل الحفارة' },
+    { id: 'site-repair-drill', x: 1252, y: SERVICE, task: 'repair', machine: 'drill-1', label: 'ورشة صيانة الحفارة' },
   ];
 
   // Sealed passages: world objects that block movement until the gate opens.
