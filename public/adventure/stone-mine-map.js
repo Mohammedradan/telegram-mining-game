@@ -62,6 +62,10 @@
     { x: 180, y: 150, w: 700, h: 16, kind: 'ledge', route: 'upper' },
     { x: 1500, y: 150, w: 560, h: 16, kind: 'ledge', route: 'upper' },
     { x: 2760, y: 150, w: 420, h: 16, kind: 'ledge', route: 'upper' },
+    // Slice C — the walkway becomes one continuous high route end to end (two timber
+    // bridges over the shaft and the crane zone). Walking it is the mine's best seat.
+    { x: 880, y: 150, w: 620, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 2060, y: 150, w: 700, h: 16, kind: 'ledge', route: 'upper' },
 
     // ---- lower service deck: the 60px gap at 2530 is a real hole down to the vault ----
     { x: 0, y: SERVICE, w: 2530, h: 90, kind: 'floor' },
@@ -195,10 +199,14 @@
     { id: 'drill-panel', kind: 'machine', x: 1228, y: SERVICE, label: 'لوحة الحفارة' },
   ];
 
-  // Optional discovery: found by walking up to it and pressing interact. It grants
-  // no resources; it records a discovery flag the server persists.
+  // Optional discoveries: found by walking up to them and pressing interact. They grant
+  // no resources; they record a discovery flag the server persists.
   const SECRETS = [
     { id: 'cache-side', name: 'المخبأ الجانبي', x: 3170, y: 236, label: 'شقّ في الجدار الشرقي', radius: 90 },
+    // Slice C — three new finds along the new high route and down in the vault.
+    { id: 'cache-west', name: 'صندوق العوارض', x: 500, y: 150, label: 'بين العوارض القديمة', radius: 80 },
+    { id: 'cache-east', name: 'كيس الحبال', x: 2970, y: 150, label: 'نسيه عمّال السقف', radius: 80 },
+    { id: 'map-vault', name: 'خريطة المنجم', x: 620, y: VAULT, label: 'لوحة القبو المفقودة', radius: 90 },
   ];
 
   const MISSION = {
