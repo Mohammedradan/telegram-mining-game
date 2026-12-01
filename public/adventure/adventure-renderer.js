@@ -227,6 +227,13 @@
       drawGate(ctx, gate, open, t, reduced);
     }
 
+    // ---- checkpoints ----
+    for (const cp of P.MAP.checkpoints) {
+      if (!visible({ x: cp.x - 20, y: cp.y - 78, w: 40, h: 78 }, cam, w, h)) continue;
+      const active = Boolean(state && state.checkpoints && state.checkpoints.includes(cp.id));
+      drawCheckpoint(ctx, cp, active, t, reduced);
+    }
+
     // ---- secrets ----
     for (const secret of P.MAP.secrets) {
       if (!visible({ x: secret.x - 30, y: secret.y - 40, w: 60, h: 80 }, cam, w, h)) continue;
@@ -665,6 +672,33 @@
     ctx.globalAlpha = pulse;
     ctx.fillRect(x + gate.w / 2 - 4, y + gate.h / 2 - 4, 8, 8);
     ctx.globalAlpha = 1;
+  }
+
+  function drawCheckpoint(ctx, cp, active, t, reduced) {
+    const base = cp.y;
+    // Pole with a pennant: brass when armed, cold iron while dormant.
+    ctx.strokeStyle = active ? PALETTE.gold : 'rgba(150, 158, 175, .55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cp.x, base);
+    ctx.lineTo(cp.x, base - 62);
+    ctx.stroke();
+    ctx.fillStyle = active ? PALETTE.gold : 'rgba(120, 128, 145, .35)';
+    ctx.beginPath();
+    ctx.moveTo(cp.x, base - 60);
+    ctx.lineTo(cp.x + (reduced ? 26 : 26 + Math.sin(t / 600) * 2), base - 51);
+    ctx.lineTo(cp.x, base - 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(20, 14, 26, .9)';
+    ctx.fillRect(cp.x - 9, base - 4, 18, 5);
+    if (active && !reduced) {
+      const a = 0.16 + Math.sin(t / 900) * 0.08;
+      ctx.fillStyle = `rgba(255, 207, 107, ${a})`;
+      ctx.beginPath();
+      ctx.ellipse(cp.x, base - 2, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawSecret(ctx, secret, found, t, reduced) {
