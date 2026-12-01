@@ -137,18 +137,23 @@
       robot_maintenance: () => ['تعطّل روبوت من فرط التآكل — يحتاج صيانة', 'warn'],
       robot_blocked: (e) => [(e && e.reason === 'depleted') ? 'توقّف الروبوت — نفاد العرق' : 'تعذّر وصول الروبوت إلى موقعه', 'warn'],
       robot_repaired: () => ['أُصلح الروبوت ✓', 'ok'],
-      rubble_chip: () => null,   // ambient swing feedback — the cracking rock says it
+      rubble_chip: () => map.MAP.rockfall?.hazardType === 'guardian' ? ['تصدّع درع الحارس — واصل الضربات', 'warn'] : null,   // ambient feedback
       rescue_done: (e) => map.MAP.rockfall?.hazardType === 'steam'
         ? [`أُنقذ ${(e && e.name) || 'العامل'} ✓ — أُعيد فتح الممر`, 'ok']
         : [`أُنقذ ${(e && e.name) || 'العامل'} ✓ — شكرك وفتح الممر`, 'ok'],
+      guardian_defeated: (e) => [`هُزم ${(e && e.name) || 'حارس النجم'} ✓ — انفتح باب النواة`, 'ok'],
       emergency_shutdown: () => ['أُغلق صمام الطوارئ — خفّ ضغط البخار', 'ok'],
       steam_restart: () => ['عاد الضغط — أوقف الحفارة قبل دخول الممر', 'warn'],
       dust_overcome: () => map.MAP.rockfall?.hazardType === 'steam'
         ? ['أحرقك البخار — عدت إلى آخر نقطة حفظ', 'warn']
-        : ['خنقك الغبار — عدت إلى آخر نقطة حفظ', 'warn'],
+        : map.MAP.rockfall?.hazardType === 'guardian'
+          ? ['أصابتك نبضة الحارس — عدت إلى آخر نقطة حفظ', 'warn']
+          : ['خنقك الغبار — عدت إلى آخر نقطة حفظ', 'warn'],
       dust_warning: () => map.MAP.rockfall?.hazardType === 'steam'
         ? ['البخار يشتد — أوقف الحفارة فورًا', 'warn']
-        : ['الغبار يزداد كثافة — اخرج من خط الانهيار', 'warn'],
+        : map.MAP.rockfall?.hazardType === 'guardian'
+          ? ['الحارس يشحن نبضته — ابتعد عن الممر أو واجهه', 'warn']
+          : ['الغبار يزداد كثافة — اخرج من خط الانهيار', 'warn'],
 
       checkpoint_reached: (e) => [`نقطة حفظ: ${(e && e.name) || ''} ✓ — سنعيدك إلى هنا إن سقطت`, 'ok'],
     };
@@ -1356,6 +1361,10 @@
     });
     bind('adv-world-lava', 'click', () => {
       if (opts.onSelectMine) opts.onSelectMine('lava');
+      else closeWorldSheet();
+    });
+    bind('adv-world-legendary', 'click', () => {
+      if (opts.onSelectMine) opts.onSelectMine('legendary');
       else closeWorldSheet();
     });
     bind('adv-classic', 'click', () => {

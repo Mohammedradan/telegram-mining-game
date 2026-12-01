@@ -1,7 +1,7 @@
 # World Progression — Mining Adventure
 
 ## First release scope
-Stone, Iron and Gold Mines are content-complete and playable. Crystal is the current rollout slice; Lava and Legendary remain locked until their gameplay systems are migrated and tested.
+Stone, Iron, Gold, Crystal, Lava and Legendary are implemented on the rebuild branch; each later zone unlocks from the preceding server-stored mission. Lava and Legendary still need visual browser acceptance before Phase 6 sign-off.
 
 ## Stone Mine map grammar
 A connected world with:
@@ -34,7 +34,7 @@ The first map should be large enough for a following camera to matter, but small
 - Gold Mine: higher value deposits, energy budgeting and worker scheduling trade-offs. Implemented as a 3,800 × 1,180 world with three floors, a continuous upper gallery, gold and iron production, a gated crystal spur, a crusher→conveyor→cart→warehouse line, worker/robot sites, and a scripted crusher-seize incident. Gold-1 completion unlocks it only from the server-stored Iron-1 snapshot. Its own machine tuning and single-spare manifest make scheduling and repair materially different from Iron; see `P5-GOLD-ZONE.md`.
 - Crystal Mine: navigation puzzle, robot scouting and hidden chambers. Implemented in `P5-CRYSTAL-ZONE.md`: a three-level prism maze with two collision-backed gates, a crew-only crystal shelf that requires robot mining, and three proximity-inspected chambers saved in the account snapshot. Unlock is server-owned after stored Gold-1 completion; PR #117's CI checks passed.
 - Lava Mine: implemented in `P5-LAVA-ZONE.md`: a three-level fissure/pressure mine with Lava-specific deposits and production, server-owned unlock after stored Crystal-1 completion, persisted steam shutdown, scripted drill seizure, repair and trapped-worker rescue. Full automated Node suite passes on the active branch; visual browser acceptance remains to be performed.
-- Legendary Mine: pending; endgame route combining logistics, hazards, multi-worker coordination and boss/guardian encounter.
+- Legendary Mine: implemented in `P5-LEGENDARY-ZONE.md`: a three-deck archive/logistics circuit, a two-worker gate plus stored-delivery prerequisite, a repairable resonance incident, paired-machine shield, pulse corridor and mineable guardian encounter. Unlock is server-owned after stored Lava-1 completion.
 Unlock requirements must be server-owned and tied to completed milestones, not localStorage flags.
 
 ## Vertical traversal

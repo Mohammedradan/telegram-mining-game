@@ -862,6 +862,11 @@
               <span class="adv-world-option-copy"><b>منجم الحمم</b><small id="adv-world-lava-status">جارٍ التحقق من الخادم…</small></span>
               <span id="adv-world-lava-state" class="adv-world-option-status">جارٍ التحقق</span>
             </button>
+            <button id="adv-world-legendary" class="adv-world-option" type="button" data-mine-choice="legendary" aria-pressed="false" disabled>
+              <span class="adv-world-option-icon adv-world-option-icon--legendary"><svg class="adv-icon" aria-hidden="true"><use href="#i-trophy"/></svg></span>
+              <span class="adv-world-option-copy"><b>منجم الأسطورة</b><small id="adv-world-legendary-status">جارٍ التحقق من الخادم…</small></span>
+              <span id="adv-world-legendary-state" class="adv-world-option-status">جارٍ التحقق</span>
+            </button>
           </div>
           <p id="adv-world-picker-note" class="adv-overlay-note" role="status" aria-live="polite"></p>
         </div>
@@ -1668,12 +1673,14 @@
   <script src="/adventure/gold-mine-map.js?v=1"></script>
   <script src="/adventure/crystal-mine-map.js?v=1"></script>
   <script src="/adventure/lava-mine-map.js?v=1"></script>
+  <script src="/adventure/legendary-mine-map.js?v=1"></script>
   <script src="/adventure/adventure-camera.js?v=1"></script>
   <script src="/adventure/stone-mine-rules.js?v=1"></script>
   <script src="/adventure/iron-mine-rules.js?v=1"></script>
   <script src="/adventure/gold-mine-rules.js?v=1"></script>
   <script src="/adventure/crystal-mine-rules.js?v=1"></script>
   <script src="/adventure/lava-mine-rules.js?v=1"></script>
+  <script src="/adventure/legendary-mine-rules.js?v=1"></script>
   <script src="/adventure/adventure-renderer.js?v=1"></script>
   <script src="/adventure/adventure-scene.js?v=2"></script>
   <script src="/mine-world.js?v=5"></script>
@@ -3159,7 +3166,7 @@
     // موقع الحفر: كل ضربة للمعدّن تمرّ من handleMine نفسه (طاقة + ذهب + عملية mine)؛ يعيد false حين ترفضها قلة الطاقة
     window.DigSite?.init({ swing: (x, y) => handleMine({ clientX: x, clientY: y, dig: true }), haptic });
     window.DigSite?.setRefresh?.(() => bootstrap());
-    // ===== عوالم المغامرة (الحجر + الحديد + الذهب + البلور + الحمم) =====
+    // ===== عوالم المغامرة (الحجر + الحديد + الذهب + البلور + الحمم + الأسطورة) =====
     // لكل طبقة قواعد وخريطة وجلسة خادمية مستقلّة. التبديل يعيد تركيب المشهد نفسه
     // بالاعتماديات الجديدة، بينما يبقى الخادم مصدر الحقيقة لكل لقطة ومكافأة.
     (function mountAdventureMine() {
@@ -3217,12 +3224,20 @@
           map: window.LavaMineMap, rules: window.LavaMineRules,
           availability: 'checking', accessMessage: '',
         }),
+        legendary: makeWorld({
+          id: 'legendary', endpoint: 'legendary',
+          label: 'منجم الأسطورة', title: 'منجم الأسطورة — عرش النجم الساقط',
+          lead: 'نسّق فريقك وخط الإمداد، أصلح قاطع النواة، ثم اكشف درع الحارس وواجهه.',
+          map: window.LegendaryMineMap, rules: window.LegendaryMineRules,
+          availability: 'checking', accessMessage: '',
+        }),
       };
       let activeMine = 'stone';
       let ironAccessRequest = null;
       let goldAccessRequest = null;
       let crystalAccessRequest = null;
       let lavaAccessRequest = null;
+      let legendaryAccessRequest = null;
       const currentWorld = () => worlds[activeMine];
       const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
       const noteFor = (world, message) => { if (world === currentWorld()) note(message); };
@@ -3233,7 +3248,7 @@
         get session() { return currentWorld().session; },
         get budget() { return currentWorld().budget; },
         get currentMine() { return activeMine; },
-        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess(), refreshLavaAccess()]).then(([ironOk]) => ironOk),
+        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess(), refreshLavaAccess(), refreshLegendaryAccess()]).then(([ironOk]) => ironOk),
         openMine: (id) => openMine(id || activeMine),
       };
       window.AdvMine = adv;
@@ -3346,6 +3361,28 @@
             if (lavaStatus) lavaStatus.textContent = 'الطبقة الخامسة · بخار وإنقاذ طارئ';
           }
         }
+        const legendaryButton = document.getElementById('adv-world-legendary');
+        const legendaryStatus = document.getElementById('adv-world-legendary-status');
+        const legendaryState = document.getElementById('adv-world-legendary-state');
+        if (legendaryButton) {
+          const legendary = worlds.legendary;
+          const unlocked = legendary.availability === 'unlocked';
+          legendaryButton.disabled = !unlocked;
+          legendaryButton.setAttribute('aria-pressed', String(activeMine === 'legendary'));
+          if (legendary.availability === 'checking') {
+            if (legendaryState) legendaryState.textContent = 'جارٍ التحقق';
+            if (legendaryStatus) legendaryStatus.textContent = 'يتحقق الخادم من إكمال مهمة «إيقاف ثوران الممر»…';
+          } else if (legendary.availability === 'locked') {
+            if (legendaryState) legendaryState.textContent = activeMine === 'legendary' ? 'المحدد' : 'مقفل';
+            if (legendaryStatus) legendaryStatus.textContent = legendary.accessMessage || 'أكمل منجم الحمم لفتح منجم الأسطورة.';
+          } else if (legendary.availability === 'error') {
+            if (legendaryState) legendaryState.textContent = 'غير متاح';
+            if (legendaryStatus) legendaryStatus.textContent = legendary.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
+          } else {
+            if (legendaryState) legendaryState.textContent = activeMine === 'legendary' ? 'المحدد' : 'متاح';
+            if (legendaryStatus) legendaryStatus.textContent = 'الطبقة السادسة · تنسيق فريق وحارس النواة';
+          }
+        }
       }
 
       function updateWorldChrome(world) {
@@ -3454,6 +3491,30 @@
         return lavaAccessRequest;
       }
 
+      function refreshLegendaryAccess() {
+        if (legendaryAccessRequest) return legendaryAccessRequest;
+        const legendary = worlds.legendary;
+        legendary.availability = 'checking';
+        legendary.accessMessage = '';
+        updateWorldPicker();
+        legendaryAccessRequest = (async () => {
+          try {
+            const payload = await post(legendary, 'state', {});
+            legendary.availability = payload.unlocked === true ? 'unlocked' : 'locked';
+            legendary.accessMessage = payload.unlockReason || '';
+            if (payload.budget) legendary.budget = payload.budget;
+            updateWorldPicker();
+            return legendary.availability === 'unlocked';
+          } catch (_) {
+            legendary.availability = 'error';
+            legendary.accessMessage = 'تعذّر التحقق من الخادم. تأكد من الاتصال ثم أعد المحاولة.';
+            updateWorldPicker();
+            return false;
+          }
+        })().finally(() => { legendaryAccessRequest = null; });
+        return legendaryAccessRequest;
+      }
+
       // Serialize every checkpoint/collect for each world. Failed input batches remain queued
       // in memory and can be retried when that world is visited again; no zone can consume
       // another zone's session id or sequence number.
@@ -3548,7 +3609,7 @@
           onBatch: (batch) => { void send(world, batch); },
           onCollect: () => { void collect(world); },
           renderWorldPicker: updateWorldPicker,
-          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess(), refreshLavaAccess()]); },
+          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess(), refreshLavaAccess(), refreshLegendaryAccess()]); },
           onSelectMine: (id) => { void switchMine(id); },
           onClassic: () => {
             // The clicker remains reachable; returning to the selected world restores its own
@@ -3613,6 +3674,10 @@
           pickerNote(worlds.lava.accessMessage || 'أكمل مهمة «استطلاع متاهة البلور» لفتح منجم الحمم.');
           return false;
         }
+        if (id === 'legendary' && !(await refreshLegendaryAccess())) {
+          pickerNote(worlds.legendary.accessMessage || 'أكمل مهمة منجم الحمم لفتح منجم الأسطورة.');
+          return false;
+        }
         pickerNote('');
         if (id === activeMine) {
           currentWorld().scene?.closeAllSheets(false);
@@ -3662,6 +3727,10 @@
         }
         if (target.id === 'lava' && !(await refreshLavaAccess())) {
           note(target.accessMessage || 'أكمل مهمة «استطلاع متاهة البلور» لفتح منجم الحمم.');
+          return false;
+        }
+        if (target.id === 'legendary' && !(await refreshLegendaryAccess())) {
+          note(target.accessMessage || 'أكمل مهمة منجم الحمم لفتح منجم الأسطورة.');
           return false;
         }
         if (target.id !== activeMine) return switchMine(target.id);
