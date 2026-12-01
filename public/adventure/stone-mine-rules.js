@@ -211,12 +211,15 @@
       openGates: [],
       secrets: [],
       mission: { id: MAP.mission.id, counters: { copper: 0, iron: 0, gold: 0, crystal: 0, assigned: 0, machinesOn: 0, delivered: 0 }, completed: false, claimed: false },
-      stats: { mined: 0, commands: 0, rejected: 0, repairs: 0, craftedParts: 0 },
+      stats: { mined: 0, commands: 0, rejected: 0, repairs: 0, craftedParts: 0, rescues: 0, dustDowns: 0 },
       // Scripted beats. `fired` is one-way: an incident never re-fires for this world.
       // NOTE: this is `script`, not `events` — `s.events` is the motion kernel's per-tick
       // output list and is cleared at the top of every step. Storing state there (an earlier
       // version kept deliveries in it) makes it vanish on the next tick.
-      script: { seize: { fired: false, resolved: false, at: 0 } },
+      script: {
+        seize: { fired: false, resolved: false, at: 0 },
+        rockfall: { fired: false, resolved: false, at: 0, hp: MAP.rockfall.rubble.hp, dust: 0, warned: false },
+      },
       lastEvents: [],
     };
   }
@@ -373,6 +376,17 @@
       out.script.seize.resolved = seen.resolved === true;
       out.script.seize.at = clamp(int(seen.at), 0, 10_000_000);
     }
+    // The collapse restores too: hp and dust exposure must survive a reload exactly, or a
+    // replayed op log lands the rescue on a different tick than the live session.
+    const seenRockfall = snapshot.script && snapshot.script.rockfall;
+    if (seenRockfall && typeof seenRockfall === 'object') {
+      out.script.rockfall.fired = seenRockfall.fired === true;
+      out.script.rockfall.resolved = seenRockfall.resolved === true;
+      out.script.rockfall.at = clamp(int(seenRockfall.at), 0, 10_000_000);
+      out.script.rockfall.hp = clamp(int(seenRockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp);
+      out.script.rockfall.dust = clamp(int(seenRockfall.dust), 0, MAP.rockfall.dust.grace);
+      out.script.rockfall.warned = seenRockfall.warned === true;
+    }
     return out;
   }
 
@@ -397,7 +411,10 @@
       openGates: [...s.openGates],
       secrets: [...s.secrets],
       mission: { id: s.mission.id, counters: { ...s.mission.counters }, completed: s.mission.completed, claimed: s.mission.claimed },
-      script: { seize: { fired: !!s.script?.seize?.fired, resolved: !!s.script?.seize?.resolved, at: s.script?.seize?.at || 0 } },
+      script: {
+        seize: { fired: !!s.script?.seize?.fired, resolved: !!s.script?.seize?.resolved, at: s.script?.seize?.at || 0 },
+        rockfall: { fired: !!s.script?.rockfall?.fired, resolved: !!s.script?.rockfall?.resolved, at: s.script?.rockfall?.at || 0, hp: clamp(int(s.script?.rockfall?.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp), dust: clamp(int(s.script?.rockfall?.dust), 0, MAP.rockfall.dust.grace), warned: !!s.script?.rockfall?.warned },
+      },
       stats: { ...s.stats },
     };
   }
@@ -429,6 +446,13 @@
     // A zero-height docked marker keeps `collisionFor` shape-stable without ever blocking a
     // walk through the doorway; the moving body is a real platform for the rider.
     const platforms = level.platforms.concat([cabin]);
+    // The rubble plug: a real body blocking the gallery while the collapse is pending.
+    // It clears only when it is mined through — never by walking, never by reloading.
+    const rf = s.script && s.script.rockfall;
+    if (rf && rf.fired && !rf.resolved) {
+      const rub = MAP.rockfall.rubble;
+      platforms.push({ x: rub.x, y: rub.y - rub.h, w: rub.w, h: rub.h, kind: 'rubble', rockfall: true });
+    }
     // `downMask` is what teaches the shared kernel how to climb *down* a ladder. It was
     // never set here, so every ladder in the mine was one-way. Task requirement: ladders
     // go both ways.
@@ -642,6 +666,77 @@
     if (p.x < 4 && p.vx < 0) p.x = 4;
   }
 
+  // -------------------------------------------------- the rockfall rescue beat
+  //
+  // The east gallery is the tour's end: the gold vein and the cache sit behind the
+  // collapse line. One scripted beat, ordered after the drill seize: while the seize is
+  // unresolved the collapse waits its turn ("one incident at a time"). Everything here is
+  // a pure function of state, so a replayed op log lands the rescue on the same tick.
+
+  function rockfallPending(s) {
+    const r = s.script && s.script.rockfall;
+    return !!r && r.fired && !r.resolved;
+  }
+
+  /** The rubble plug, when the miner stands close enough on the deck line to swing at it. */
+  function rockfallInReach(s) {
+    if (!rockfallPending(s)) return null;
+    const rub = MAP.rockfall.rubble;
+    const p = s.player;
+    const feet = p.y + p.h;
+    if (Math.abs(feet - rub.y) > 8) return null;
+    const center = p.x + p.w / 2;
+    return Math.abs(center - (rub.x + rub.w / 2)) <= REACH + rub.w / 2 + 8 ? rub : null;
+  }
+
+  function doRockfallMining(s) {
+    const p = s.player;
+    const rub = MAP.rockfall.rubble;
+    if (!rockfallPending(s)) { p.mining = null; return; }
+    const feet = p.y + p.h;
+    const center = p.x + p.w / 2;
+    if (Math.abs(feet - rub.y) > 8 || Math.abs(center - (rub.x + rub.w / 2)) > REACH + rub.w + 24) { p.mining = null; return; }
+    p.mining.ticks += 1;
+    if (p.mining.ticks < rub.ticksPerHit) return;
+    p.mining.ticks = 0;
+    s.script.rockfall.hp -= 1;
+    if (s.script.rockfall.hp > 0) { s.lastEvents.push({ type: 'rubble_chip', hp: s.script.rockfall.hp }); return; }
+    // The plug is down: the gallery is open, the dust settles, the scout walks free.
+    s.script.rockfall.resolved = true;
+    s.script.rockfall.dust = 0;
+    s.stats.rescues = (s.stats.rescues || 0) + 1;
+    s.lastEvents.push({ type: 'rescue_done', id: MAP.rockfall.id, name: MAP.rockfall.worker.name });
+  }
+
+  // The dust is the hazard the collapse leaves behind: lingering inside the line while the
+  // plug is up overcomes the miner. Exposure accrues per tick on the deck and decays faster
+  // than it builds outside, so stepping out is always a valid answer. Crossing half the
+  // budget earns one fair warning — the overtake must never come as a surprise.
+  function stepDust(s) {
+    const rockfall = s.script && s.script.rockfall;
+    if (!rockfallPending(s)) { if (rockfall && rockfall.dust) { rockfall.dust = 0; rockfall.warned = false; } return; }
+    const p = s.player;
+    const feet = p.y + p.h;
+    const inside = p.grounded && Math.abs(feet - MAP.levels.surface) < 8 &&
+      (p.x + p.w / 2) >= MAP.rockfall.dust.x;
+    if (inside) {
+      rockfall.dust += 1;
+      if (!rockfall.warned && rockfall.dust >= MAP.rockfall.dust.grace / 2) {
+        rockfall.warned = true;
+        s.lastEvents.push({ type: 'dust_warning', id: MAP.rockfall.id });
+      }
+    } else {
+      rockfall.dust = Math.max(0, rockfall.dust - MAP.rockfall.dust.decay);
+      if (rockfall.dust === 0 && rockfall.warned) rockfall.warned = false;
+    }
+    if (rockfall.dust >= MAP.rockfall.dust.grace) {
+      rockfall.dust = 0;
+      s.stats.dustDowns = (s.stats.dustDowns || 0) + 1;
+      s.lastEvents.push({ type: 'dust_overcome', id: MAP.rockfall.id });
+      respawn(s);
+    }
+  }
+
   function respawn(s) {
     const p = s.player;
     p.x = MAP.spawn.x;
@@ -663,6 +758,9 @@
   /** Begin (or continue) mining the vein in reach. Server validates this command. */
   function startMining(s) {
     const p = s.player;
+    // The plug takes the pickaxe before any vein does — and never cares about the bag:
+    // a full sack must not make the mine unrescueable.
+    if (rockfallInReach(s)) { p.mining = { rockfall: true, ticks: 0 }; return { ok: true, rockfall: true }; }
     if (bagTotal(s) >= BAG_CAPACITY) return { ok: false, reason: 'bag-full' };
     const vein = MapModule.depositInReach(MAP, p, REACH);
     if (!vein) return { ok: false, reason: 'no-vein' };
@@ -681,6 +779,7 @@
   function tickMining(s) {
     const p = s.player;
     if (!p.mining) return;
+    if (p.mining.rockfall) { doRockfallMining(s); return; }
     const vein = MAP.deposits.find((v) => v.id === p.mining.depositId);
     const deposit = s.deposits[p.mining.depositId];
     if (!vein || !deposit || deposit.remaining <= 0) { p.mining = null; return; }
@@ -1385,6 +1484,21 @@
     s.lastEvents.push({ type: 'machine_broke', machineId: INCIDENT.machineId, scripted: true });
   }
 
+  function evaluateRockfall(s) {
+    const rockfall = s.script && s.script.rockfall;
+    if (!rockfall || rockfall.fired) return;
+    const seize = s.script.seize;
+    // One incident at a time: while the drill is down, the collapse waits its turn.
+    if (seize && seize.fired && !seize.resolved) return;
+    if (!s.openGates.includes('gate-east')) return;
+    rockfall.fired = true;
+    rockfall.at = s.tick;
+    rockfall.hp = MAP.rockfall.rubble.hp;
+    rockfall.dust = 0;
+    s.lastEvents.push({ type: 'incident', id: MAP.rockfall.id, title: MAP.rockfall.title + ' — ' + MAP.rockfall.worker.name + ' عالق' });
+    s.lastEvents.push({ type: 'rockfall', id: MAP.rockfall.id });
+  }
+
   function evaluateMission(s) {
     if (s.mission.completed) return;
     const done = MAP.mission.steps.every((step) => (s.mission.counters[step.counter] || 0) >= step.target);
@@ -1423,6 +1537,7 @@
       }
     }
     stepPlayer(s, bits);
+    stepDust(s);
     tickMining(s);
     stepCrew(s);
     stepWorkerProduction(s);
@@ -1430,6 +1545,7 @@
     stepMachines(s);
     evaluateGates(s);
     evaluateIncidents(s);
+    evaluateRockfall(s);
     evaluateMission(s);
 
     s.player.pose = s.player.mining ? 'mine'
@@ -1518,6 +1634,7 @@
     ROBOT_LEVEL_MAX, ROBOT_LEVEL_TICKS, ROBOT_RADIUS_PER_LEVEL,
     freshState, spawnPlayer, hydrate, snapshotOf, step, applyCommand, replay, levelOf,
     onLift, callLift, onCart, callCart, syncCartRider, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
+    rockfallPending, rockfallInReach,
     craftSparePart, wearLimitOf, durabilityPct, powerStats,
     assignRobot, recallRobot, repairRobot, robotWaypoint, robotLevel, robotRadius,
   });

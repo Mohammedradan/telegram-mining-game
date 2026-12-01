@@ -136,6 +136,10 @@
       robot_maintenance: () => ['تعطّل روبوت من فرط التآكل — يحتاج صيانة', 'warn'],
       robot_blocked: (e) => [(e && e.reason === 'depleted') ? 'توقّف الروبوت — نفاد العرق' : 'تعذّر وصول الروبوت إلى موقعه', 'warn'],
       robot_repaired: () => ['أُصلح الروبوت ✓', 'ok'],
+      rubble_chip: () => null,   // ambient swing feedback — the cracking rock says it
+      rescue_done: (e) => [`أُنقذ ${(e && e.name) || 'العامل'} ✓ — شكرك وفتح الممر`, 'ok'],
+      dust_overcome: () => ['خنقك الغبار — عدت إلى نقطة البداية', 'warn'],
+      dust_warning: () => ['الغبار يزداد كثافة — اخرج من خط الانهيار', 'warn'],
     };
 
     /** Turn per-tick simulation events into at most one toast per frame. */
@@ -999,12 +1003,21 @@
       if (bar && fillEl) {
         const mining = state.player.mining;
         if (mining) {
-          const spec = map.MAP.deposits.find((v) => v.id === mining.depositId);
-          const ticks = rules.MINE_TICKS[mining.ore] || rules.MINE_TICKS.copper;
-          const pctMine = Math.max(0, Math.min(100, Math.round(((mining.ticks || 0) / ticks) * 100)));
-          bar.hidden = false;
-          fillEl.style.width = `${pctMine}%`;
-          setText('adv-minebar-label', spec ? `${oreName(mining.ore)} ${pctMine}%` : `جارٍ التعدين ${pctMine}%`);
+          if (mining.rockfall && map.MAP.rockfall) {
+            const rub = map.MAP.rockfall.rubble;
+            const hp = (state.script && state.script.rockfall && state.script.rockfall.hp) || rub.hp;
+            const pctMine = Math.max(0, Math.min(100, Math.round(((mining.ticks || 0) / rub.ticksPerHit) * 100)));
+            bar.hidden = false;
+            fillEl.style.width = `${pctMine}%`;
+            setText('adv-minebar-label', `إزاحة الركام — ${hp} ضربات متبقية`);
+          } else {
+            const spec = map.MAP.deposits.find((v) => v.id === mining.depositId);
+            const ticks = rules.MINE_TICKS[mining.ore] || rules.MINE_TICKS.copper;
+            const pctMine = Math.max(0, Math.min(100, Math.round(((mining.ticks || 0) / ticks) * 100)));
+            bar.hidden = false;
+            fillEl.style.width = `${pctMine}%`;
+            setText('adv-minebar-label', spec ? `${oreName(mining.ore)} ${pctMine}%` : `جارٍ التعدين ${pctMine}%`);
+          }
         } else if (!bar.hidden) {
           bar.hidden = true;
         }

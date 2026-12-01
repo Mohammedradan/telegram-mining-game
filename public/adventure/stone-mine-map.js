@@ -87,6 +87,20 @@
   // Three stops: the entrance, the lift plaza (east of the cabin, doorway stays clear),
   // and the eastern end before the sealed gate. The cart is a flatbed the miner stands
   // on; it has no cargo duty of its own (the ore cart owns that).
+  // ---- Phase 4 Slice B: the east-gallery collapse («انهيار المعرض») ----
+  // Scripted beat, deterministic like the drill seize: once the east gate opens (6 copper)
+  // the gallery ceiling gives way and a scout goes down behind a rubble plug. The rubble is
+  // a real world body (blocks the gallery until mined through) and the dust beyond it is a
+  // real hazard (lingering exposure overcomes the miner). One incident at a time: while the
+  // seize is unresolved, the collapse waits.
+  const ROCKFALL = {
+    id: 'rockfall-1',
+    title: 'انهيار صخري',
+    rubble: { x: 3010, y: SURFACE, w: 70, h: 96, hp: 4, ticksPerHit: 20 },
+    dust: { x: 2880, grace: 240, decay: 3 },   // exposure ticks (4s at 60Hz) tolerated while pending
+    worker: { id: 'stranded-scout', name: 'فواز', x: 3120, y: SURFACE },
+  };
+
   const RAIL = {
     id: 'gallery-rail',
     x: 140,
@@ -305,6 +319,7 @@
     ladders: Object.freeze(LADDERS.map(Object.freeze)),
     lift: Object.freeze(LIFT),
     rail: Object.freeze(RAIL),
+    rockfall: Object.freeze(ROCKFALL),
     rooms: Object.freeze(ROOMS.map(Object.freeze)),
     deposits: Object.freeze(DEPOSITS.map(Object.freeze)),
     machines: Object.freeze(MACHINES.map(Object.freeze)),
