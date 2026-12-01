@@ -192,6 +192,9 @@
     // ---- the lift shaft and cabin ----
     drawLift(ctx, P, state, cam, w, h, t, reduced);
 
+    // ---- the gallery rail and its rideable cart ----
+    drawRail(ctx, P, state, cam, w, h, t, reduced);
+
     // ---- the robot dock pad ----
     if (P.MAP.robotDock) {
       const dock = P.MAP.robotDock;
@@ -423,6 +426,63 @@
       const pulse = 0.22 + Math.sin(t / 700) * 0.06;
       ctx.fillStyle = `rgba(94, 231, 255, ${pulse})`;
       ctx.fillRect(lift.x + 6, cabinY - 96, 4, 96);
+    }
+  }
+
+  // A single deck-mounted rail with three stops: entrance, lift plaza and the east end.
+  // The cart is the same vehicle contract as the cabin — rails are static, the flatbed
+  // moves. Stop pads pulse gently so the rail reads as rideable instead of decorative.
+  function drawRail(ctx, P, state, cam, w, h, t, reduced) {
+    const rail = P.MAP.rail;
+    if (!rail) return;
+    const cartX = state && state.cart ? state.cart.x : rail.start;
+    if (!visible({ x: rail.x, y: rail.y - 26, w: rail.w, h: 40 }, cam, w, h)) return;
+    // Rail beam and sleepers.
+    ctx.strokeStyle = PALETTE.steelLight;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(rail.x, rail.y);
+    ctx.lineTo(rail.x + rail.w, rail.y);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(150, 190, 220, .4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = rail.x + 14; x < rail.x + rail.w; x += 34) {
+      ctx.moveTo(x, rail.y);
+      ctx.lineTo(x, rail.y + 7);
+    }
+    ctx.stroke();
+    // Stop pads.
+    for (const stop of rail.stops) {
+      ctx.fillStyle = 'rgba(94, 231, 255, .25)';
+      ctx.fillRect(stop - 12, rail.y - 3, 24, 3);
+    }
+    // The cart: a flatbed with a small ore hopper and two wheels.
+    const deckY = rail.y - 12;
+    ctx.fillStyle = PALETTE.steel;
+    ctx.fillRect(cartX - 36, deckY - 14, 72, 14);
+    ctx.fillStyle = PALETTE.steelLight;
+    ctx.fillRect(cartX - 36, deckY - 14, 72, 3);
+    ctx.beginPath();
+    ctx.moveTo(cartX - 24, deckY - 14);
+    ctx.lineTo(cartX + 24, deckY - 14);
+    ctx.lineTo(cartX + 16, deckY - 26);
+    ctx.lineTo(cartX - 16, deckY - 26);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(64, 132, 210, .5)';
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.steelLight;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#22303f';
+    ctx.beginPath();
+    ctx.arc(cartX - 22, rail.y, 6, 0, Math.PI * 2);
+    ctx.arc(cartX + 22, rail.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    if (!reduced) {
+      const pulse = 0.18 + Math.sin(t / 600) * 0.05;
+      ctx.fillStyle = `rgba(94, 231, 255, ${pulse})`;
+      ctx.fillRect(cartX - 1.5, deckY - 40, 3, 12);
     }
   }
 

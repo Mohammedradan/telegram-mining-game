@@ -83,6 +83,20 @@
     start: SURFACE,
   };
 
+  // Passenger cart rail on the gallery deck — the horizontal counterpart of the lift.
+  // Three stops: the entrance, the lift plaza (east of the cabin, doorway stays clear),
+  // and the eastern end before the sealed gate. The cart is a flatbed the miner stands
+  // on; it has no cargo duty of its own (the ore cart owns that).
+  const RAIL = {
+    id: 'gallery-rail',
+    x: 140,
+    w: 3100,
+    y: SURFACE,
+    stops: [160, 1500, 3230],
+    start: 160,
+    speed: 240,          // px/s — quicker than running, never a teleport
+  };
+
   // Ladder rails. x is the rail's left edge; the shared motion kernel aligns the
   // player's centre to rail.x + 14, and the climb ends at `y` (the ledge top).
   const LADDERS = [
@@ -162,6 +176,7 @@
 
   const INTERACTABLES = [
     { id: 'lift-call', kind: 'lift', x: LIFT.x + LIFT.w / 2, y: SURFACE, label: 'نداء المصعد' },
+    { id: 'cart-call', kind: 'cart', x: RAIL.stops[1], y: SURFACE, label: 'نداء العربة' },
     { id: 'warehouse-panel', kind: 'warehouse', x: 2255, y: SERVICE, label: 'لوحة المخزن' },
     { id: 'drill-panel', kind: 'machine', x: 1228, y: SERVICE, label: 'لوحة الحفارة' },
   ];
@@ -289,6 +304,7 @@
     platforms: Object.freeze(PLATFORMS.map(Object.freeze)),
     ladders: Object.freeze(LADDERS.map(Object.freeze)),
     lift: Object.freeze(LIFT),
+    rail: Object.freeze(RAIL),
     rooms: Object.freeze(ROOMS.map(Object.freeze)),
     deposits: Object.freeze(DEPOSITS.map(Object.freeze)),
     machines: Object.freeze(MACHINES.map(Object.freeze)),
