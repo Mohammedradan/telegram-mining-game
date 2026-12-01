@@ -127,6 +127,11 @@ jobs:
         run: bash scripts/ci-run-e2e.sh "Iron Mine E2E" test:iron
         env:
           TEST_APP_URL: http://127.0.0.1:3000
+      - name: Run Gold Mine browser end-to-end test
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci-run-e2e.sh "Gold Mine E2E" test:gold
+        env:
+          TEST_APP_URL: http://127.0.0.1:3000
       - name: Run prestige browser end-to-end test
         if: ${{ !cancelled() }}
         run: bash scripts/ci-run-e2e.sh "Prestige E2E" test:prestige

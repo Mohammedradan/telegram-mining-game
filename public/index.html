@@ -847,6 +847,11 @@
               <span class="adv-world-option-copy"><b>منجم الحديد</b><small id="adv-world-iron-status">جارٍ التحقق من الخادم…</small></span>
               <span id="adv-world-iron-state" class="adv-world-option-status">جارٍ التحقق</span>
             </button>
+            <button id="adv-world-gold" class="adv-world-option" type="button" data-mine-choice="gold" aria-pressed="false" disabled>
+              <span class="adv-world-option-icon adv-world-option-icon--gold"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></span>
+              <span class="adv-world-option-copy"><b>منجم الذهب</b><small id="adv-world-gold-status">جارٍ التحقق من الخادم…</small></span>
+              <span id="adv-world-gold-state" class="adv-world-option-status">جارٍ التحقق</span>
+            </button>
           </div>
           <p id="adv-world-picker-note" class="adv-overlay-note" role="status" aria-live="polite"></p>
         </div>
@@ -1650,9 +1655,11 @@
   <script src="/clicker-fx.js?v=6"></script>
   <script src="/adventure/stone-mine-map.js?v=1"></script>
   <script src="/adventure/iron-mine-map.js?v=1"></script>
+  <script src="/adventure/gold-mine-map.js?v=1"></script>
   <script src="/adventure/adventure-camera.js?v=1"></script>
   <script src="/adventure/stone-mine-rules.js?v=1"></script>
   <script src="/adventure/iron-mine-rules.js?v=1"></script>
+  <script src="/adventure/gold-mine-rules.js?v=1"></script>
   <script src="/adventure/adventure-renderer.js?v=1"></script>
   <script src="/adventure/adventure-scene.js?v=2"></script>
   <script src="/mine-world.js?v=5"></script>
@@ -3138,7 +3145,7 @@
     // موقع الحفر: كل ضربة للمعدّن تمرّ من handleMine نفسه (طاقة + ذهب + عملية mine)؛ يعيد false حين ترفضها قلة الطاقة
     window.DigSite?.init({ swing: (x, y) => handleMine({ clientX: x, clientY: y, dig: true }), haptic });
     window.DigSite?.setRefresh?.(() => bootstrap());
-    // ===== عوالم المغامرة (منجم الحجر + منجم الحديد) =====
+    // ===== عوالم المغامرة (منجم الحجر + منجم الحديد + منجم الذهب) =====
     // لكل طبقة قواعد وخريطة وجلسة خادمية مستقلّة. التبديل يعيد تركيب المشهد نفسه
     // بالاعتماديات الجديدة، بينما يبقى الخادم مصدر الحقيقة لكل لقطة ومكافأة.
     (function mountAdventureMine() {
@@ -3175,9 +3182,17 @@
           map: window.IronMineMap, rules: window.IronMineRules,
           availability: 'checking', accessMessage: '',
         }),
+        gold: makeWorld({
+          id: 'gold', endpoint: 'gold',
+          label: 'منجم الذهب', title: 'منجم الذهب — الطبقة الثالثة',
+          lead: 'استخرج الذهب، كلّف العاملين، وشغّل الكسارة والسير الناقل حتى تصل الحمولة إلى المخزن.',
+          map: window.GoldMineMap, rules: window.GoldMineRules,
+          availability: 'checking', accessMessage: '',
+        }),
       };
       let activeMine = 'stone';
       let ironAccessRequest = null;
+      let goldAccessRequest = null;
       const currentWorld = () => worlds[activeMine];
       const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
       const noteFor = (world, message) => { if (world === currentWorld()) note(message); };
@@ -3188,7 +3203,7 @@
         get session() { return currentWorld().session; },
         get budget() { return currentWorld().budget; },
         get currentMine() { return activeMine; },
-        refreshWorlds: () => refreshIronAccess(),
+        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess()]).then(([ironOk]) => ironOk),
         openMine: (id) => openMine(id || activeMine),
       };
       window.AdvMine = adv;
@@ -3216,23 +3231,46 @@
         const ironButton = document.getElementById('adv-world-iron');
         const ironStatus = document.getElementById('adv-world-iron-status');
         const ironState = document.getElementById('adv-world-iron-state');
-        if (!ironButton) return;
-        const iron = worlds.iron;
-        const unlocked = iron.availability === 'unlocked';
-        ironButton.disabled = !unlocked;
-        ironButton.setAttribute('aria-pressed', String(activeMine === 'iron'));
-        if (iron.availability === 'checking') {
-          if (ironState) ironState.textContent = 'جارٍ التحقق';
-          if (ironStatus) ironStatus.textContent = 'يتحقق الخادم من إكمال مهمة «أول حمولة»…';
-        } else if (iron.availability === 'locked') {
-          if (ironState) ironState.textContent = activeMine === 'iron' ? 'المحدد' : 'مقفل';
-          if (ironStatus) ironStatus.textContent = iron.accessMessage || 'أكمل «أول حمولة» في منجم الحجر لفتح هذه الطبقة.';
-        } else if (iron.availability === 'error') {
-          if (ironState) ironState.textContent = 'غير متاح';
-          if (ironStatus) ironStatus.textContent = iron.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
-        } else {
-          if (ironState) ironState.textContent = activeMine === 'iron' ? 'المحدد' : 'متاح';
-          if (ironStatus) ironStatus.textContent = 'الطبقة الثانية · حديد وآلات أثقل';
+        if (ironButton) {
+          const iron = worlds.iron;
+          const unlocked = iron.availability === 'unlocked';
+          ironButton.disabled = !unlocked;
+          ironButton.setAttribute('aria-pressed', String(activeMine === 'iron'));
+          if (iron.availability === 'checking') {
+            if (ironState) ironState.textContent = 'جارٍ التحقق';
+            if (ironStatus) ironStatus.textContent = 'يتحقق الخادم من إكمال مهمة «أول حمولة»…';
+          } else if (iron.availability === 'locked') {
+            if (ironState) ironState.textContent = activeMine === 'iron' ? 'المحدد' : 'مقفل';
+            if (ironStatus) ironStatus.textContent = iron.accessMessage || 'أكمل «أول حمولة» في منجم الحجر لفتح هذه الطبقة.';
+          } else if (iron.availability === 'error') {
+            if (ironState) ironState.textContent = 'غير متاح';
+            if (ironStatus) ironStatus.textContent = iron.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
+          } else {
+            if (ironState) ironState.textContent = activeMine === 'iron' ? 'المحدد' : 'متاح';
+            if (ironStatus) ironStatus.textContent = 'الطبقة الثانية · حديد وآلات أثقل';
+          }
+        }
+        const goldButton = document.getElementById('adv-world-gold');
+        const goldStatus = document.getElementById('adv-world-gold-status');
+        const goldState = document.getElementById('adv-world-gold-state');
+        if (goldButton) {
+          const gold = worlds.gold;
+          const unlocked = gold.availability === 'unlocked';
+          goldButton.disabled = !unlocked;
+          goldButton.setAttribute('aria-pressed', String(activeMine === 'gold'));
+          if (gold.availability === 'checking') {
+            if (goldState) goldState.textContent = 'جارٍ التحقق';
+            if (goldStatus) goldStatus.textContent = 'يتحقق الخادم من إكمال مهمة «ثاني حمولة»…';
+          } else if (gold.availability === 'locked') {
+            if (goldState) goldState.textContent = activeMine === 'gold' ? 'المحدد' : 'مقفل';
+            if (goldStatus) goldStatus.textContent = gold.accessMessage || 'أكمل «ثاني حمولة» في منجم الحديد لفتح هذه الطبقة.';
+          } else if (gold.availability === 'error') {
+            if (goldState) goldState.textContent = 'غير متاح';
+            if (goldStatus) goldStatus.textContent = gold.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
+          } else {
+            if (goldState) goldState.textContent = activeMine === 'gold' ? 'المحدد' : 'متاح';
+            if (goldStatus) goldStatus.textContent = 'الطبقة الثالثة · ذهب وآلات جائعة';
+          }
         }
       }
 
@@ -3268,6 +3306,30 @@
           }
         })().finally(() => { ironAccessRequest = null; });
         return ironAccessRequest;
+      }
+
+      function refreshGoldAccess() {
+        if (goldAccessRequest) return goldAccessRequest;
+        const gold = worlds.gold;
+        gold.availability = 'checking';
+        gold.accessMessage = '';
+        updateWorldPicker();
+        goldAccessRequest = (async () => {
+          try {
+            const payload = await post(gold, 'state', {});
+            gold.availability = payload.unlocked === true ? 'unlocked' : 'locked';
+            gold.accessMessage = payload.unlockReason || '';
+            if (payload.budget) gold.budget = payload.budget;
+            updateWorldPicker();
+            return gold.availability === 'unlocked';
+          } catch (_) {
+            gold.availability = 'error';
+            gold.accessMessage = 'تعذّر التحقق من الخادم. تأكد من الاتصال ثم أعد المحاولة.';
+            updateWorldPicker();
+            return false;
+          }
+        })().finally(() => { goldAccessRequest = null; });
+        return goldAccessRequest;
       }
 
       // Serialize every checkpoint/collect for each world. Failed input batches remain queued
@@ -3364,7 +3426,7 @@
           onBatch: (batch) => { void send(world, batch); },
           onCollect: () => { void collect(world); },
           renderWorldPicker: updateWorldPicker,
-          onWorldPickerOpen: () => { void refreshIronAccess(); },
+          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess()]); },
           onSelectMine: (id) => { void switchMine(id); },
           onClassic: () => {
             // The clicker remains reachable; returning to the selected world restores its own
@@ -3417,6 +3479,10 @@
           pickerNote(worlds.iron.accessMessage || 'أكمل مهمة «أول حمولة» في منجم الحجر لفتح الطبقة الحديدية.');
           return false;
         }
+        if (id === 'gold' && !(await refreshGoldAccess())) {
+          pickerNote(worlds.gold.accessMessage || 'أكمل مهمة «ثاني حمولة» في منجم الحديد لفتح الطبقة الذهبية.');
+          return false;
+        }
         pickerNote('');
         if (id === activeMine) {
           currentWorld().scene?.closeAllSheets(false);
@@ -3454,6 +3520,10 @@
         if (!target || !target.map || !target.rules) return false;
         if (target.id === 'iron' && !(await refreshIronAccess())) {
           note(target.accessMessage || 'أكمل مهمة «أول حمولة» في منجم الحجر لفتح الطبقة الحديدية.');
+          return false;
+        }
+        if (target.id === 'gold' && !(await refreshGoldAccess())) {
+          note(target.accessMessage || 'أكمل مهمة «ثاني حمولة» في منجم الحديد لفتح الطبقة الذهبية.');
           return false;
         }
         if (target.id !== activeMine) return switchMine(target.id);

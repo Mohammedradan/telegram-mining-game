@@ -1,7 +1,7 @@
 # World Progression — Mining Adventure
 
 ## First release scope
-Only Stone Mine is content-complete for the first playable slice. Other zones remain locked or legacy until their gameplay systems are migrated and tested.
+Stone Mine and Iron Mine are content-complete and playable. Gold Mine is the current rollout slice; Crystal, Lava and Legendary remain locked until their gameplay systems are migrated and tested.
 
 ## Stone Mine map grammar
 A connected world with:
@@ -31,7 +31,7 @@ The first map should be large enough for a following camera to matter, but small
 
 ## Later zone progression
 - Iron Mine: heavier machinery, metal ore, first machine upgrade and spare-parts dependency.
-- Gold Mine: higher value deposits, energy budgeting and worker scheduling trade-offs.
+- Gold Mine: higher value deposits, energy budgeting and worker scheduling trade-offs. Implemented as a 3,800 × 1,180 world with three floors, a continuous upper gallery, gold and iron production, a gated crystal spur, a crusher→conveyor→cart→warehouse line, worker/robot sites, and a scripted crusher-seize incident. Gold-1 completion unlocks it only from the server-stored Iron-1 snapshot. Its own machine tuning and single-spare manifest make scheduling and repair materially different from Iron; see `P5-GOLD-ZONE.md`.
 - Crystal Mine: navigation puzzle, robot scouting and hidden chambers.
 - Lava Mine: heat/steam hazards, emergency shutdown and rescue/repair chain.
 - Legendary Mine: endgame route combining logistics, hazards, multi-worker coordination and boss/guardian encounter.

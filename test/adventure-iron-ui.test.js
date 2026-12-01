@@ -11,7 +11,7 @@ const PlatformRules = require('../public/platform-rules');
 const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 const scene = fs.readFileSync(path.join(root, 'public/adventure/adventure-scene.js'), 'utf8');
-const hostStart = page.indexOf('// ===== عوالم المغامرة (منجم الحجر + منجم الحديد) =====');
+const hostStart = page.indexOf('// ===== عوالم المغامرة (منجم الحجر + منجم الحديد + منجم الذهب) =====');
 const hostEnd = page.indexOf('// المرشد (عرض فقط)', hostStart);
 const host = page.slice(hostStart, hostEnd);
 
