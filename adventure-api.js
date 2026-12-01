@@ -173,19 +173,33 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
 
     // ---------------------------------------------------------------- restore
     route('state', 120, async (user, _body, at) => {
+      // The selection UI needs a server-owned answer before it offers a locked zone. Keep
+      // the gate here as well as in `start`: a client flag must never be enough to expose
+      // or open the Iron Mine. Locked callers learn the reason, but receive no mine save.
+      const unlocked = !unlock || Boolean(unlock(user));
+      const access = unlock ? { unlocked, ...(unlocked ? {} : { unlockReason: unlock.message || 'لم تنفتح هذه المنطقة بعد' }) } : {};
+      if (!unlocked) {
+        return {
+          ...access,
+          session: null,
+          snapshot: null,
+          budget: oreBudget({ oreDay: '', oreCollected: 0 }, at),
+        };
+      }
       const saved = sessionOf(user, at);
       if (!saved) {
         // No live session: nothing is running, but the last checkpoint is still readable so
         // a returning player sees the mine where they left it.
         const leftover = user.sync && user.sync[STATE_KEY] && user.sync[STATE_KEY].snapshot;
         const snapshot = safeSnapshot(leftover);
-        return { session: null, snapshot, budget: oreBudget(user.sync && user.sync[STATE_KEY] ? user.sync[STATE_KEY] : { oreDay: '', oreCollected: 0 }, at) };
+        return { ...access, session: null, snapshot, budget: oreBudget(user.sync && user.sync[STATE_KEY] ? user.sync[STATE_KEY] : { oreDay: '', oreCollected: 0 }, at) };
       }
       if (!saved.snapshot) {
         const fresh = Rules.freshState();
         saved.snapshot = Rules.snapshotOf(fresh);
       }
       return {
+        ...access,
         session: { id: saved.sessionId, seq: saved.seq, collectSeq: int(saved.lastCollectSeq, 0), startedAt: saved.startedAt },
         snapshot: safeSnapshot(saved.snapshot),
         budget: oreBudget(saved, at),
@@ -194,6 +208,11 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
 
     // ---------------------------------------------------------------- start / resume
     route('start', 30, async (user, body, at) => {
+      // Check before the resume path too; a stale or hand-written session in sync_json must
+      // not bypass the world gate simply because it already has a session id.
+      if (unlock && !unlock(user)) {
+        return { status: 403, error: unlock.message || 'لم تنفتح هذه المنطقة بعد' };
+      }
       const existing = sessionOf(user, at);
       if (existing) {
         return {
@@ -202,10 +221,6 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
           resumed: true,
           budget: oreBudget(existing, at),
         };
-      }
-      // Zone gate: the unlock is decided from the stored snapshots, never from the request.
-      if (unlock && !unlock(user)) {
-        return { status: 403, error: unlock.message || 'لم تنفتح هذه المنطقة بعد' };
       }
       // A stale checkpoint is kept as the starting point: the world persists across visits.
       // Starting over is an explicit act, so `restart` must be sent by the player.
@@ -231,6 +246,7 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
 
     // ---------------------------------------------------------------- checkpoint
     route('checkpoint', 180, async (user, body, at) => {
+      if (unlock && !unlock(user)) return { status: 403, error: unlock.message || 'لم تنفتح هذه المنطقة بعد' };
       const saved = sessionOf(user, at);
       if (!saved) return { status: 409, error: 'انتهت جلسة المنجم؛ أعد فتح المنجم' };
       const id = typeof body.id === 'string' ? body.id : '';
@@ -337,6 +353,7 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
 
     // ---------------------------------------------------------------- collect (the only place ore is minted)
     route('collect', 30, async (user, body, at) => {
+      if (unlock && !unlock(user)) return { status: 403, error: unlock.message || 'لم تنفتح هذه المنطقة بعد' };
       const saved = sessionOf(user, at);
       if (!saved) return { status: 409, error: 'انتهت جلسة المنجم؛ أعد فتح المنجم' };
       const id = typeof body.id === 'string' ? body.id : '';

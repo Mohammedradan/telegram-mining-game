@@ -546,7 +546,7 @@ test('wiring: markup, styles, script order and the hooks in the page', () => {
   assert.doesNotMatch(html, /guide-chip/, 'no extra strip: the round overlay of a 390x844 phone has no spare line');
   assert.match(html, /<symbol id="i-book" viewBox="0 0 24 24">/);
   assert.match(html, /window\.Guide\?\.init\(\{[\s\S]*?getState: \(\) => state[\s\S]*?\}\);/);
-  assert.match(html, /window\.platformReady\.then\(\(\) => window\.Guide\?\.start\?\.\(\)\);/, 'starts only after the server state was adopted, so a veteran never looks new');
+  assert.match(html, /window\.platformReady\.then\(\(\) => \{[\s\S]*?window\.Guide\?\.start\?\.\(\);[\s\S]*?window\.AdvMine\?\.refreshWorlds\?\.\(\);[\s\S]*?\}\);/, 'starts the guide and checks the server-owned Iron Mine gate only after the profile bootstrap settles');
   assert.match(html, /window\.Guide\?\.refresh\?\.\(\);\s*\n\s*\}/, 'updateUI keeps it current');
   // a corner icon of the round overlay, outside the button row: in the row its width squeezed the two big buttons, and with the wider
   // font of the CI runner the line "الصخرة: ضربة واحدة" wrapped and the overlay grew by 13px (measured, run 41929548510)
