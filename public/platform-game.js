@@ -168,11 +168,8 @@
   //   auto  = تظهر على الجوال والتابلت (مؤشر خشن) وتختفي على الكمبيوتر (مؤشر دقيق) — الافتراضي
   //   show  = تظهر دائمًا (لمن يريد اللمس على شاشة كبيرة)
   //   hide  = تختفي دائمًا (لوحة المفاتيح فقط)
-  // Virtual Joystick State
-  let joystickActive = false;
-  let joystickX = 0; // -1 to 1
-  let joystickY = 0; // -1 to 1
-  let joystickPointerId = null;
+  // Pointer capture and analog state are owned by platform-game-joystick.js.
+  let joystickController = null;
   let controlUi = null;
 
   // وصف مكافأة المبارزة يُبنى من القواعد نفسها فلا ينحرف النص عن الحساب الخادمي
@@ -193,11 +190,8 @@
   function clearInput() {
     keys.clear(); pointers.clear(); pulses.clear();
     document.querySelectorAll('[data-platform-input]').forEach(b => { b.dataset.down = 'false'; });
-    // Reset analog input whenever the game pauses or resumes. A hidden tab can
-    // miss pointerup, otherwise leaving the player walking after returning.
-    joystickActive = false; joystickX = 0; joystickY = 0; joystickPointerId = null;
-    const handle = el('virtual-joystick')?.querySelector('.joystick-handle');
-    if (handle) handle.style.transform = 'translate(-50%, -50%)';
+    // A hidden tab can miss pointerup; reset the controller before resuming. 
+    joystickController?.reset();
   }
 
   const platformAudio = window.PlatformAudio.create({ isMuted: () => muted, getVolume: () => volume });
@@ -793,12 +787,13 @@
       for (const v of pulses.values()) mask |= v; // quick taps survive until one physics step
       pulses.clear();
 
-      // العصا التناظرية: منطقة ميتة تمنع الحركة غير المقصودة، ودفعٌ جزئي = مشي (SOFT) ودفعٌ كامل = جري.
-      if (joystickActive) {
-        const ax = Math.abs(joystickX), dead = controlUi.joystickDeadZone();
+      // Analog movement is sampled once per fixed simulation step, preserving the SOFT-walk threshold.
+      const stick = joystickController?.state();
+      if (stick?.active) {
+        const ax = Math.abs(stick.x), dead = controlUi.joystickDeadZone();
         if (ax > dead) {
-          mask |= joystickX < 0 ? 1 : 2; // LEFT / RIGHT
-          if (ax < 0.62) mask |= 512;    // SOFT: 55% من سرعة الجري
+          mask |= stick.x < 0 ? 1 : 2; // LEFT / RIGHT
+          if (ax < 0.62) mask |= 512;   // SOFT: 55% of running speed
         }
       }
 
@@ -1090,74 +1085,15 @@
     button.addEventListener('touchend', e => e.preventDefault(), { passive: false });
   }
 
-  // --- Virtual Joystick Logic ---
+  // --- Virtual joystick controller (pointer capture + normalized analog state) ---
   const joystick = el('virtual-joystick');
-  const joystickHandle = joystick?.querySelector('.joystick-handle');
-  if (joystick && joystickHandle) {
-    // نصف قطر الحركة يتبع حجم القاعدة الفعلي (يتغيّر مع إعداد الحجم)، فلا يخرج المقبض عن قاعدته.
-    const maxRadiusOf = () => Math.max(22, joystick.getBoundingClientRect().width * 0.34);
-
-    const updateJoystick = (clientX, clientY) => {
-      const rect = joystick.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-
-      const maxRadius = maxRadiusOf();
-      let dx = clientX - centerX;
-      let dy = clientY - centerY;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      // Clamp to max radius
-      if (distance > maxRadius) {
-        dx = (dx / distance) * maxRadius;
-        dy = (dy / distance) * maxRadius;
-      }
-
-      // Update handle position
-      joystickHandle.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-
-      // Normalize to -1 to 1
-      joystickX = dx / maxRadius;
-      joystickY = dy / maxRadius;
-    };
-
-    const resetJoystick = () => {
-      if (joystickHandle) joystickHandle.style.transform = 'translate(-50%, -50%)';
-      joystickX = 0;
-      joystickY = 0;
-      joystickActive = false;
-      joystickPointerId = null;
-    };
-
-    joystick.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      if (controlUi.layoutEditing() || !running || paused) return;
-      audioUnlock();
-      joystickActive = true;
-      joystickPointerId = e.pointerId;
-      joystick.setPointerCapture(e.pointerId);
-      updateJoystick(e.clientX, e.clientY);
-    });
-
-    joystick.addEventListener('pointermove', e => {
-      if (!joystickActive || e.pointerId !== joystickPointerId) return;
-      e.preventDefault();
-      updateJoystick(e.clientX, e.clientY);
-    });
-
-    joystick.addEventListener('pointerup', e => {
-      if (e.pointerId !== joystickPointerId) return;
-      resetJoystick();
-    });
-
-    joystick.addEventListener('pointercancel', e => {
-      if (e.pointerId !== joystickPointerId) return;
-      resetJoystick();
-    });
-
-    joystick.addEventListener('lostpointercapture', resetJoystick);
-    joystick.addEventListener('contextmenu', e => e.preventDefault());
-  }
+  joystickController = window.PlatformGameJoystick.create({
+    joystick,
+    handle: joystick?.querySelector('.joystick-handle'),
+    canInteract: () => !controlUi?.layoutEditing?.() && running && !paused,
+    onUnlock: audioUnlock,
+  });
+  joystickController.bind();
 
   controlUi = window.PlatformControlSettings.create({
     el, joystick, clearInput, pause, say, haptic,
@@ -1181,7 +1117,7 @@
     }
   });
   window.addEventListener('keyup', e => { keys.delete(e.code); });
-  window.addEventListener('blur', () => { keys.clear(); pause(); if (joystickActive) { joystickActive = false; joystickX = 0; joystickY = 0; joystickPointerId = null; if (joystickHandle) joystickHandle.style.transform = 'translate(-50%, -50%)'; } });
+  window.addEventListener('blur', () => { keys.clear(); pause(); joystickController?.reset(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('pagehide', () => { save(Boolean(pending)); pause(); });
   window.addEventListener('online', () => { if (pending) submit(); });
