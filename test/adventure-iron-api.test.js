@@ -47,8 +47,28 @@ async function post(name, route, body = {}) {
   return { status: response.status, body: await response.json() };
 }
 
-/** Write an adventure session into the user's sync_json (as the server stores it). */
-function seedSession(name, stateKey, session) {
+/**
+ * Write an adventure session into the user's sync_json (as the server stores it).
+ * Two backends exist in CI and both must work: the default temp SQLite file, and
+ * TEST_DATABASE_URL (PostgreSQL). Whichever the spawned server is using gets the write.
+ */
+async function seedSession(name, stateKey, session) {
+  const dbUrl = process.env.TEST_DATABASE_URL;
+  if (dbUrl) {
+    const { Client } = require('pg');
+    const client = new Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      const { rows } = await client.query('SELECT sync_json FROM users WHERE id = $1', [userId(name)]);
+      assert.ok(rows[0], 'the user row exists after the first authenticated call');
+      const sync = typeof rows[0].sync_json === 'string' ? JSON.parse(rows[0].sync_json) : (rows[0].sync_json || {});
+      sync[stateKey] = session;
+      await client.query('UPDATE users SET sync_json = $1 WHERE id = $2', [JSON.stringify(sync), userId(name)]);
+    } finally {
+      await client.end();
+    }
+    return;
+  }
   const db = require('better-sqlite3')(file, { fileMustExist: true });
   try {
     const row = db.prepare('SELECT sync_json FROM users WHERE id = ?').get(userId(name));
@@ -98,7 +118,7 @@ test('iron start is refused while the stone mission is incomplete — and the re
 test('iron opens once the stored stone snapshot shows the mission complete', async () => {
   // The first authenticated call creates the user row.
   await post('hero', 'state');
-  seedSession('hero', 'adventureMine', completedStoneSession());
+  await seedSession('hero', 'adventureMine', completedStoneSession());
   const started = await post('hero', 'start');
   assert.equal(started.status, 200);
   assert.equal(started.body.snapshot.mapId, 'iron-mine');
