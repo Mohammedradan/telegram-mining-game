@@ -207,6 +207,7 @@
       crew,
       robots,
       lift: { y: MAP.lift.start, target: MAP.lift.start, direction: 1, riders: 0 },
+      cart: { x: MAP.rail.start, target: MAP.rail.start, direction: 1, riders: 0 },
       openGates: [],
       secrets: [],
       mission: { id: MAP.mission.id, counters: { copper: 0, iron: 0, gold: 0, crystal: 0, assigned: 0, machinesOn: 0, delivered: 0 }, completed: false, claimed: false },
@@ -350,6 +351,13 @@
     store.total = Object.values(store.stored).reduce((a, b) => a + b, 0);
     out.lift.y = MAP.lift.stops.includes(num(snapshot.lift && snapshot.lift.y, MAP.lift.start)) ? num(snapshot.lift && snapshot.lift.y) : MAP.lift.start;
     out.lift.target = out.lift.y;
+    // The cart parks at the nearest stop on hydrate (a save mid-ride re-parks instead of
+    // teleporting to the entrance — the lift keeps the exact stop, the cart snaps to one).
+    const savedCartX = num(snapshot.cart && snapshot.cart.x, MAP.rail.start);
+    out.cart.x = MAP.rail.stops.reduce((best, stop) => (Math.abs(savedCartX - stop) < Math.abs(savedCartX - best) ? stop : best), MAP.rail.stops[0]);
+    out.cart.target = out.cart.x;
+    out.cart.direction = snapshot.cart && snapshot.cart.direction === -1 ? -1 : 1;
+    out.cart.riders = 0;
     out.openGates = Array.isArray(snapshot.openGates) ? snapshot.openGates.filter((id) => MAP.gates.some((g) => g.id === id)).slice(0, 8) : [];
     out.secrets = Array.isArray(snapshot.secrets) ? snapshot.secrets.filter((id) => MAP.secrets.some((s) => s.id === id)).slice(0, 8) : [];
     if (snapshot.mission && typeof snapshot.mission === 'object') {
@@ -385,6 +393,7 @@
       crew: Object.fromEntries(Object.entries(s.crew).map(([id, w]) => [id, { status: w.status, x: Math.round(w.x), y: Math.round(w.y), site: w.site, task: w.task, progress: w.progress, reason: w.reason }])),
       robots: Object.fromEntries(Object.entries(s.robots).map(([id, w]) => [id, { status: w.status, x: Math.round(w.x), y: Math.round(w.y), site: w.site, task: w.task, progress: w.progress, returning: w.returning === true, battery: Math.round(w.battery), wear: Math.round(w.wear || 0), work: clamp(int(w.work), 0, 1_000_000), reason: w.reason }])),
       lift: { y: s.lift.y, target: s.lift.target },
+      cart: { x: Math.round(s.cart.x), target: s.cart.target, direction: s.cart.direction },
       openGates: [...s.openGates],
       secrets: [...s.secrets],
       mission: { id: s.mission.id, counters: { ...s.mission.counters }, completed: s.mission.completed, claimed: s.mission.claimed },
@@ -453,6 +462,12 @@
     return riding;
   }
 
+  function syncCartRider(s) {
+    const riding = onCart(s);
+    s.cart.riders = riding ? 1 : 0;
+    return riding;
+  }
+
   function stepLift(s) {
     const lift = s.lift;
     if (lift.y === lift.target) return;
@@ -487,8 +502,9 @@
     if (here === undefined) return { ok: false, reason: 'no-stop' };
     // Inside the cabin: ride to the next stop in the requested direction.
     if (inside) {
-      s.lift.riders = 1;
       const index = MAP.lift.stops.indexOf(s.lift.y);
+      if (index === -1) return { ok: false, reason: 'no-target' };   // never reroute a moving cabin
+      s.lift.riders = 1;
       const next = MAP.lift.stops[index + s.lift.direction];
       if (next === undefined) {
         s.lift.direction = -s.lift.direction;
@@ -506,6 +522,75 @@
     return { ok: true, action: 'call', target: s.lift.target };
   }
 
+  // ------------------------------------------------------------- the rideable cart
+  //
+  // The horizontal twin of the lift: a flatbed rail cart on the gallery deck with three
+  // stops (entrance / lift plaza / east end). Same contract as the cabin — the vehicle is
+  // the authoritative mover, the rider is pinned to it while it runs, boarding is
+  // "walk onto the flatbed and press the cart button", and the ride ping-pongs at the
+  // terminals. No cargo duty of its own: the ore cart owns the logistics.
+
+  function onCart(s) {
+    const p = s.player;
+    // Boarding test, exactly like the cabin's doorway: feet on the deck line and the
+    // centre over the flatbed. While the cart moves the rider is pinned (stepCart owns
+    // the x), so the test stays true for the whole ride.
+    const feet = p.y + p.h;
+    const onDeck = p.grounded && Math.abs(feet - MAP.rail.y) < 8;
+    return onDeck && Math.abs((p.x + p.w / 2) - s.cart.x) < 44;
+  }
+
+  function stepCart(s) {
+    const cart = s.cart;
+    if (cart.x === cart.target) return;
+    const rider = cart.riders > 0;
+    const delta = Math.sign(cart.target - cart.x) * Math.min(MAP.rail.speed * DT, Math.abs(cart.target - cart.x));
+    cart.x = Math.round((cart.x + delta) * 100) / 100;
+    if (Math.abs(cart.x - cart.target) < 0.01) cart.x = cart.target;
+    if (rider) {
+      // The flatbed owns the rider's horizontal motion, mirroring stepLift's vertical pin.
+      s.player.x = cart.x - s.player.w / 2;
+      s.player.vx = 0;
+      s.player.vy = 0;
+      s.player.grounded = true;
+      s.player.upperRouteY = MAP.rail.y;
+    }
+    if (cart.x === cart.target) {
+      if (rider) cart.riders = 0;
+      s.lastEvents.push({ type: 'cart_arrive', x: cart.x });
+    }
+  }
+
+  function callCart(s) {
+    const p = s.player;
+    const center = p.x + p.w / 2;
+    const feet = p.y + p.h;
+    const onDeck = p.grounded && Math.abs(feet - MAP.rail.y) < 8;
+    const inside = onCart(s);
+    const here = onDeck ? MAP.rail.stops.find((stop) => Math.abs(stop - center) < 52) : undefined;
+    if (here === undefined && !inside) return { ok: false, reason: 'no-stop' };
+    // On the flatbed: ride to the next stop in the current direction; ping-pong at the ends.
+    if (inside) {
+      const index = MAP.rail.stops.indexOf(s.cart.x);
+      if (index === -1) return { ok: false, reason: 'no-target' };   // never reroute mid-ride
+      s.cart.riders = 1;
+      const next = MAP.rail.stops[index + s.cart.direction];
+      if (next === undefined) {
+        s.cart.direction = -s.cart.direction;
+        const back = MAP.rail.stops[index + s.cart.direction];
+        if (back === undefined) return { ok: false, reason: 'no-target' };
+        s.cart.target = back;
+      } else {
+        s.cart.target = next;
+      }
+      return { ok: true, action: 'ride', target: s.cart.target };
+    }
+    // At a stop: call the cart here (a no-op reject if it is already parked at this stop).
+    if (Math.abs(s.cart.x - here) < 0.5) return { ok: false, reason: 'already-here' };
+    s.cart.target = here;
+    return { ok: true, action: 'call', target: s.cart.target };
+  }
+
   function updateCameraFacing(s, mask) {
     const dir = Number(Boolean(mask & INPUT.RIGHT)) - Number(Boolean(mask & INPUT.LEFT));
     if (dir) s.player.facing = dir;
@@ -517,20 +602,22 @@
     const level = levelOf(s);
     const liftBoard = onLift(s);
     s.lift.riders = liftBoard ? 1 : 0;
+    const cartBoard = onCart(s);
+    s.cart.riders = cartBoard ? 1 : 0;
 
     // A rider cannot jump. Steering on a *moving* cabin belongs to the cabin; on a docked
     // one, walking is normal movement — otherwise the miner who boards at the surface is
     // pinned in place forever. `onLift` is deliberately generous (a boarding test), so the
-    // decision to walk is made here, not there.
-    const docked = s.lift.y === s.lift.target;
-    const rideLock = liftBoard && !docked;
+    // decision to walk is made here, not there. The flatbed plays by the same rules.
+    const cartLock = cartBoard && s.cart.x !== s.cart.target;
+    const rideLock = (liftBoard && s.lift.y !== s.lift.target) || cartLock;
     const walking = (mask & (INPUT.LEFT | INPUT.RIGHT)) !== 0;
     const effective = rideLock ? (mask & ~(INPUT.LEFT | INPUT.RIGHT | INPUT.JUMP | INPUT.UP | INPUT.DOWN)) : mask;
-    const steering = !rideLock && (!liftBoard || walking);
+    const steering = !rideLock && ((!liftBoard && !cartBoard) || walking);
     const direction = steering ? updateCameraFacing(s, mask) : 0;
 
     if (rideLock) {
-      // The cabin owns the miner's vertical motion; the character controller would only
+      // The vehicle owns the miner's motion; the character controller would only
       // fight it (gravity pulled the rider out of a climbing cabin, one pixel per tick, and
       // the generous boarding test then lost them entirely).
       s.player.vx = 0;
@@ -1322,7 +1409,9 @@
     const bits = Number.isInteger(mask) ? mask & MASK : 0;
 
     stepLift(s);
+    stepCart(s);
     syncRider(s);
+    syncCartRider(s);
     // A swing is a place-bound action: moving or releasing the mine input abandons it.
     // An idle tick (no input at all) neither starts nor cancels anything, so replaying a
     // command log is not affected by how the idle frames are spaced.
@@ -1355,7 +1444,7 @@
   const COMMANDS = Object.freeze([
     'mine_start', 'mine_stop', 'assign_worker', 'recall_worker',
     'assign_robot', 'recall_robot', 'repair_robot',
-    'machine', 'craft_part', 'lift', 'unload', 'inspect',
+    'machine', 'craft_part', 'lift', 'cart', 'unload', 'inspect',
   ]);
 
   /**
@@ -1381,6 +1470,7 @@
       case 'machine': result = machineCommand(s, String(command.machineId || ''), String(command.action || '')); break;
       case 'craft_part': result = craftSparePart(s, typeof command.recipe === 'string' ? command.recipe : undefined); break;
       case 'lift': result = callLift(s); break;
+      case 'cart': result = callCart(s); break;
       case 'unload': result = unloadBag(s); break;
       case 'inspect': result = inspectSecret(s); break;
       default: result = { ok: false, reason: 'invalid' };
@@ -1427,7 +1517,7 @@
     ROBOT_BATTERY_MAX, ROBOT_LOW_BATTERY, ROBOT_WEAR_LIMIT, ROBOT_WORK_DRAIN, ROBOT_CHARGE_RATE, ROBOT_REPAIR_RADIUS, ROBOT_SPEED,
     ROBOT_LEVEL_MAX, ROBOT_LEVEL_TICKS, ROBOT_RADIUS_PER_LEVEL,
     freshState, spawnPlayer, hydrate, snapshotOf, step, applyCommand, replay, levelOf,
-    onLift, callLift, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
+    onLift, callLift, onCart, callCart, syncCartRider, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
     craftSparePart, wearLimitOf, durabilityPct, powerStats,
     assignRobot, recallRobot, repairRobot, robotWaypoint, robotLevel, robotRadius,
   });

@@ -364,6 +364,7 @@ test('every command the simulation implements is accepted by the sanitizer', () 
     repair_robot: { type: 'repair_robot', robotId: 'robot-1' },
     machine: { type: 'machine', machineId: 'drill-1', action: 'start' },
     lift: { type: 'lift' },
+    cart: { type: 'cart' },
     unload: { type: 'unload' },
     inspect: { type: 'inspect' },
     craft_part: { type: 'craft_part' },

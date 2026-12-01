@@ -246,6 +246,9 @@
         case 'not-damaged': return 'الروبوت سليم ولا يحتاج إصلاحاً';
         case 'not-near': return 'اقترب من الروبوت لإصلاحه';
         case 'out-of-body': return 'ابدأ العمل على الآلة مباشرة';
+        case 'no-stop': return 'لا توجد محطة عربة هنا — اقترب من إحدى المحطات الثلاث';
+        case 'already-here': return 'العربة عند محطتك — اصعد إليها واضغط للانطلاق';
+        case 'no-target': return 'العربة تتحرك الآن — انتظر وصولها';
         default: return '';
       }
     }
@@ -305,12 +308,16 @@
       const atWarehouse = warehouseSpec ? near(warehouseSpec.x + warehouseSpec.w / 2, warehouseSpec.y, 96) : false;
       const liftSpec = map.MAP.lift;
       const atLift = near(liftSpec.x + liftSpec.w / 2, state.lift.y, 110);
+      const rail = map.MAP.rail;
+      const onCart = rules.onCart ? rules.onCart(state) : false;
+      const atCartStop = Boolean(rail) && rail.stops.some((stop) => Math.abs(px - stop) < 64 && Math.abs(py - rail.y) < 8);
+      const atCart = atCartStop || onCart;
       let secret = null;
       for (const s of map.MAP.secrets) {
         if (state.secrets.includes(s.id)) continue;
         if (near(s.x, s.y, 70)) { secret = s; break; }
       }
-      return { vein, machine, atWarehouse, atLift, secret, px, py };
+      return { vein, machine, atWarehouse, atLift, atCart, secret, px, py };
     }
 
     function drawTime() {
@@ -331,6 +338,11 @@
     function callLift() {
       const result = issue('lift');
       if (result && result.ok) toast(result.action === 'ride' ? 'المصعد ينزل بك' : 'تم نداء المصعد', 'ok');
+    }
+
+    function callCart() {
+      const result = issue('cart');
+      if (result && result.ok) toast(result.action === 'ride' ? 'العربة تتحرك بك' : 'تم نداء العربة', 'ok');
     }
 
     function toggleMachine() {
@@ -374,6 +386,7 @@
       if (c.machine) { toggleMachine(); return; }
       if (c.atWarehouse) { unload(); return; }
       if (c.atLift) { callLift(); return; }
+      if (c.atCart) { callCart(); return; }
       if (c.vein) { startDig(); return; }
       toast('لا شيء قريب للتفاعل معه', 'warn');
     }
@@ -953,6 +966,7 @@
       const btnAssign = $('adv-btn-assign');
       const btnMachine = $('adv-btn-machine');
       const btnLift = $('adv-btn-lift');
+      const btnCart = $('adv-btn-cart');
       const btnUnload = $('adv-btn-unload');
       const btnWarehouse = $('adv-btn-warehouse');
       const btnCollect = $('adv-btn-collect');
@@ -968,6 +982,7 @@
       if (ctrlBadge) ctrlBadge.hidden = !(anyBroken || whFull);
       mark(btnMachine, Boolean(c.machine));
       mark(btnLift, c.atLift);
+      mark(btnCart, c.atCart);
       mark(btnUnload, c.atWarehouse && rules.bagTotal(state) > 0);
       mark(btnWarehouse, state.warehouse.total > 0);
       mark(btnCollect, state.warehouse.total > 0);
@@ -1209,6 +1224,7 @@
     bind('adv-interact', 'click', (e) => { e.preventDefault(); interact(); });
     bind('adv-btn-machine', 'click', toggleMachine);
     bind('adv-btn-lift', 'click', callLift);
+    bind('adv-btn-cart', 'click', callCart);
     bind('adv-btn-unload', 'click', unload);
     bind('adv-btn-warehouse', 'click', openWarehouseSheet);
     bind('adv-btn-collect', 'click', () => {
