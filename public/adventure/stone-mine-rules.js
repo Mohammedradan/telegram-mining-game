@@ -711,9 +711,15 @@
     return !!r && r.fired && !r.resolved;
   }
 
-  /** The rubble plug, when the miner stands close enough on the deck line to swing at it. */
+  function guardianMachinesReady(s) {
+    if (MAP.rockfall?.hazardType !== 'guardian') return true;
+    const required = Math.max(1, int(MAP.rockfall.guardian && MAP.rockfall.guardian.requiredMachines, 1));
+    return Object.values(s.machines).filter((machine) => machine.status === 'working').length >= required;
+  }
+
+  /** The event target, when the miner stands close enough on the deck line to interact. */
   function rockfallInReach(s) {
-    if (!rockfallPending(s)) return null;
+    if (!rockfallPending(s) || !guardianMachinesReady(s)) return null;
     const rub = MAP.rockfall.rubble;
     const p = s.player;
     const feet = p.y + p.h;
@@ -726,7 +732,7 @@
     if (!MAP.rockfall) { s.player.mining = null; return; }
     const p = s.player;
     const rub = MAP.rockfall.rubble;
-    if (!rockfallPending(s)) { p.mining = null; return; }
+    if (!rockfallPending(s) || !guardianMachinesReady(s)) { p.mining = null; return; }
     const feet = p.y + p.h;
     const center = p.x + p.w / 2;
     if (Math.abs(feet - rub.y) > 8 || Math.abs(center - (rub.x + rub.w / 2)) > REACH + rub.w + 24) { p.mining = null; return; }
@@ -735,12 +741,18 @@
     p.mining.ticks = 0;
     s.script.rockfall.hp -= 1;
     if (s.script.rockfall.hp > 0) { s.lastEvents.push({ type: 'rubble_chip', hp: s.script.rockfall.hp }); return; }
-    // The plug is down: the gallery is open, the dust settles, the scout walks free.
+    // The event target is resolved deterministically: clear the rescue obstruction or defeat the guardian.
     s.script.rockfall.resolved = true;
     s.script.rockfall.dust = 0;
-    s.stats.rescues = (s.stats.rescues || 0) + 1;
-    if (MAP.mission.steps.some((step) => step.counter === 'rescued')) s.mission.counters.rescued = 1;
-    s.lastEvents.push({ type: 'rescue_done', id: MAP.rockfall.id, name: MAP.rockfall.worker.name });
+    if (MAP.rockfall.hazardType === 'guardian') {
+      s.stats.guardiansDefeated = (s.stats.guardiansDefeated || 0) + 1;
+      if (MAP.mission.steps.some((step) => step.counter === 'guardianDefeated')) s.mission.counters.guardianDefeated = 1;
+      s.lastEvents.push({ type: 'guardian_defeated', id: MAP.rockfall.id, name: MAP.rockfall.guardian.name });
+    } else {
+      s.stats.rescues = (s.stats.rescues || 0) + 1;
+      if (MAP.mission.steps.some((step) => step.counter === 'rescued')) s.mission.counters.rescued = 1;
+      s.lastEvents.push({ type: 'rescue_done', id: MAP.rockfall.id, name: MAP.rockfall.worker.name });
+    }
   }
 
   // The dust is the hazard the collapse leaves behind: lingering inside the line while the
@@ -900,6 +912,10 @@
     worker.progress = 0;
     worker.reason = null;
     s.mission.counters.assigned = 1;
+    if (MAP.mission.steps.some((step) => step.counter === 'teamAssigned')) {
+      const coordinated = Object.values(s.crew).filter((member) => member.site && member.status !== 'idle').length;
+      s.mission.counters.teamAssigned = Math.max(s.mission.counters.teamAssigned || 0, coordinated);
+    }
     s.lastEvents.push({ type: 'worker_assigned', workerId, siteId: site.id, task: site.task });
     return { ok: true, workerId, siteId: site.id, task: site.task };
   }
@@ -1392,6 +1408,7 @@
       }
     }
     s.mission.counters.machinesOn = Object.values(s.machines).filter((m) => m.status === 'working').length;
+    if (MAP.mission.steps.some((step) => step.counter === 'activeMachines')) s.mission.counters.activeMachines = s.mission.counters.machinesOn;
     return { ok: true, machineId, status: machine.status, parts: s.parts };
   }
 
@@ -1549,13 +1566,18 @@
     for (const gate of MAP.gates) {
       if (s.openGates.includes(gate.id)) continue;
       const need = gate.requires || {};
-      const ready = need.counter
-        ? (s.mission.counters[need.counter] || 0) >= (Number(need.min) || 1)
-        : need.objective === 'mine-copper'
-          ? (s.mission.counters.copper || 0) >= 6
-          : need.objective === 'deliver-ore'
-            ? (s.mission.counters.delivered || 0) >= 8
-            : false;
+      const counterChecks = [
+        ...(need.counter ? [{ counter: need.counter, min: need.min }] : []),
+        ...(Array.isArray(need.counters) ? need.counters : []),
+      ];
+      const countersReady = counterChecks.every((check) =>
+        (s.mission.counters[check.counter] || 0) >= (Number(check.min) || 1));
+      const objectiveReady = !need.objective || (need.objective === 'mine-copper'
+        ? (s.mission.counters.copper || 0) >= 6
+        : need.objective === 'deliver-ore'
+          ? (s.mission.counters.delivered || 0) >= 8
+          : false);
+      const ready = (counterChecks.length > 0 || !!need.objective) && countersReady && objectiveReady;
       if (!ready) continue;
       s.openGates.push(gate.id);
       s.lastEvents.push({ type: 'gate_open', id: gate.id, name: gate.name });
@@ -1590,9 +1612,9 @@
     const seize = s.script.seize;
     // One incident at a time: while the drill is down, the collapse waits its turn.
     if (seize && seize.fired && !seize.resolved) return;
-    // Steam zones deliberately stage the pressure rescue after the scripted drill failure
-    // has been repaired, even if the route gate was opened earlier by mining.
-    if (MAP.rockfall.hazardType === 'steam' && seize && !seize.resolved) return;
+    // Special encounters can stage after the scripted drill failure has been repaired,
+    // even when their route gate was opened earlier by mining/logistics.
+    if ((MAP.rockfall.waitForRepair || MAP.rockfall.hazardType === 'steam') && seize && !seize.resolved) return;
     const triggerGate = MAP.rockfall.triggerGate || 'gate-east';
     if (!s.openGates.includes(triggerGate)) return;
     rockfall.fired = true;
@@ -1600,7 +1622,9 @@
     if (MAP.rockfall.hazardType === 'steam') rockfall.shutdown = false;
     rockfall.hp = MAP.rockfall.rubble.hp;
     rockfall.dust = 0;
-    s.lastEvents.push({ type: 'incident', id: MAP.rockfall.id, title: MAP.rockfall.title + ' — ' + MAP.rockfall.worker.name + ' عالق' });
+    const encounterName = MAP.rockfall.guardian?.name || MAP.rockfall.worker?.name || '';
+    const encounterSuffix = MAP.rockfall.hazardType === 'guardian' ? ' ظهر' : (encounterName ? ' عالق' : '');
+    s.lastEvents.push({ type: 'incident', id: MAP.rockfall.id, title: MAP.rockfall.title + (encounterName ? ' — ' + encounterName + encounterSuffix : '') });
     s.lastEvents.push({ type: 'rockfall', id: MAP.rockfall.id });
   }
 
@@ -1648,6 +1672,9 @@
     stepWorkerProduction(s);
     stepRobots(s);
     stepMachines(s);
+    if (MAP.mission.steps.some((step) => step.counter === 'activeMachines')) {
+      s.mission.counters.activeMachines = Object.values(s.machines).filter((machine) => machine.status === 'working').length;
+    }
     evaluateGates(s);
     evaluateIncidents(s);
     evaluateRockfall(s);

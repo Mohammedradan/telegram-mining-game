@@ -447,6 +447,7 @@
     const rf = state && state.script && state.script.rockfall;
     if (!spec || !rf || !rf.fired || rf.resolved) return;
     if (spec.hazardType === 'steam') { drawSteamRescue(ctx, P, spec, rf, cam, w, h, t, reduced); return; }
+    if (spec.hazardType === 'guardian') { drawGuardianEncounter(ctx, P, spec, rf, cam, w, h, t, reduced); return; }
     const rub = spec.rubble;
     const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
     // Dust haze beyond the line: ochre gloom, barely breathing (static under reduced motion).
@@ -528,6 +529,80 @@
       ctx.arc(wk.x, wk.y - 33, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  function drawGuardianEncounter(ctx, P, spec, rf, cam, w, h, t, reduced) {
+    const guardian = spec.guardian;
+    const centerX = guardian.x;
+    const floorY = guardian.y;
+    const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
+    if (visible(zone, cam, w, h)) {
+      const pulse = reduced ? 0.12 : 0.09 + 0.08 * (0.5 + 0.5 * Math.sin(t / 210));
+      ctx.fillStyle = `rgba(128, 84, 255, ${pulse})`;
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+    }
+    if (!visible({ x: centerX - 190, y: floorY - 220, w: 380, h: 220 }, cam, w, h)) return;
+    const breath = reduced ? 0 : Math.sin(t / 280) * 5;
+    const health = Math.max(0, Math.min(1, rf.hp / spec.rubble.hp));
+    ctx.save();
+    // Halo rings telegraph the pulse. They remain still when reduced motion is requested.
+    ctx.strokeStyle = 'rgba(178, 142, 255, .52)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(centerX, floorY - 112, 74 + i * 22 + breath, 30 + i * 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Heavy floating armor, angular arms and the exposed star-core weak point.
+    ctx.fillStyle = '#27213d';
+    ctx.beginPath();
+    ctx.moveTo(centerX - 78, floorY - 60);
+    ctx.lineTo(centerX - 58, floorY - 144);
+    ctx.lineTo(centerX, floorY - 188 - breath);
+    ctx.lineTo(centerX + 58, floorY - 144);
+    ctx.lineTo(centerX + 78, floorY - 60);
+    ctx.lineTo(centerX + 34, floorY - 24);
+    ctx.lineTo(centerX - 34, floorY - 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#9d7ce8';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = '#44365f';
+    ctx.beginPath();
+    ctx.moveTo(centerX - 68, floorY - 112);
+    ctx.lineTo(centerX - 132, floorY - 72 - breath);
+    ctx.lineTo(centerX - 102, floorY - 30);
+    ctx.lineTo(centerX - 44, floorY - 82);
+    ctx.closePath();
+    ctx.moveTo(centerX + 68, floorY - 112);
+    ctx.lineTo(centerX + 132, floorY - 72 + breath);
+    ctx.lineTo(centerX + 102, floorY - 30);
+    ctx.lineTo(centerX + 44, floorY - 82);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = health < 0.35 ? '#ffd166' : '#d7c5ff';
+    ctx.beginPath();
+    ctx.moveTo(centerX, floorY - 154);
+    ctx.lineTo(centerX + 28, floorY - 116);
+    ctx.lineTo(centerX, floorY - 78);
+    ctx.lineTo(centerX - 28, floorY - 116);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f9efff';
+    ctx.beginPath();
+    ctx.arc(centerX, floorY - 116, 8 + (reduced ? 0 : Math.max(0, breath / 2)), 0, Math.PI * 2);
+    ctx.fill();
+    // Health bar is the interaction feedback for the mineable guardian shell.
+    ctx.fillStyle = 'rgba(8, 7, 20, .86)';
+    ctx.fillRect(centerX - 72, floorY - 214, 144, 12);
+    ctx.fillStyle = '#a879ff';
+    ctx.fillRect(centerX - 70, floorY - 212, 140 * health, 8);
+    ctx.fillStyle = '#f0e7ff';
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${guardian.name} · ${Math.max(0, rf.hp)}/${spec.rubble.hp}`, centerX, floorY - 224);
+    ctx.restore();
   }
 
   function drawSteamRescue(ctx, P, spec, rf, cam, w, h, t, reduced) {

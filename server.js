@@ -12,7 +12,7 @@ const { mountPlatform, dailyQuota, dailyGoldView, ORE_PRICES } = require('./plat
 const { mountDeepDig } = require('./deep-dig-api');
 const { mountMineMachinery } = require('./mine-machinery-api');
 const { mountStation } = require('./station-api');
-const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava } = require('./adventure-api');
+const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava, mountAdventureLegendary } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
 const Quests = require('./quests');
 const { createProgression } = require('./progression');
@@ -471,6 +471,11 @@ function ensureSync(user) {
     // Session for the Lava Mine; preserve its heat/rescue checkpoint across ensureSync.
     adventureLava: (() => {
       const mine = sync.adventureLava;
+      return (mine && typeof mine === 'object' && !Array.isArray(mine)) ? mine : {};
+    })(),
+    // Endgame Legendary session: preserve the guardian checkpoint and logistics save.
+    adventureLegendary: (() => {
+      const mine = sync.adventureLegendary;
       return (mine && typeof mine === 'object' && !Array.isArray(mine)) ? mine : {};
     })(),
     platformLogistics: (() => {
@@ -1187,6 +1192,7 @@ mountAdventureIron({ app, store, requireAuth, rateLimit, asyncRoute, prepare, no
 mountAdventureGold({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureCrystal({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureLava({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountAdventureLegendary({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 
 // ---------------------------------------------------------------------------
 // أخطاء ومسارات غير معروفة: كل ما يبدأ بـ /api يرد JSON دائماً. بلا هذين المعالجين
