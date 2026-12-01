@@ -192,6 +192,14 @@
     // ---- the lift shaft and cabin ----
     drawLift(ctx, P, state, cam, w, h, t, reduced);
 
+    // ---- the robot dock pad ----
+    if (P.MAP.robotDock) {
+      const dock = P.MAP.robotDock;
+      if (visible({ x: dock.x, y: dock.y - 10, w: dock.w, h: dock.h }, cam, w, h)) {
+        drawRobotDock(ctx, dock, t, reduced);
+      }
+    }
+
     // ---- machines ----
     for (const spec of P.MAP.machines) {
       if (!visible({ x: spec.x, y: spec.y - spec.h, w: spec.w, h: spec.h }, cam, w, h)) continue;
@@ -225,6 +233,14 @@
       for (const [id, worker] of Object.entries(state.crew)) {
         if (!visible({ x: worker.x - 20, y: worker.y - 56, w: 40, h: 56 }, cam, w, h)) continue;
         drawWorker(ctx, worker, id, assets, t, reduced);
+      }
+    }
+
+    // ---- robots ----
+    if (state && state.robots) {
+      for (const [id, robot] of Object.entries(state.robots)) {
+        if (!visible({ x: robot.x - 24, y: robot.y - 52, w: 48, h: 52 }, cam, w, h)) continue;
+        drawRobot(ctx, robot, id, t, reduced);
       }
     }
 
@@ -620,6 +636,104 @@
       ctx.beginPath();
       ctx.arc(x + spec.w / 2, y - spec.h - 16, 5, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  /** The charging pad on the service deck: a glowing floor plate with a pylon. */
+  function drawRobotDock(ctx, dock, t, reduced) {
+    const { x, y, w } = dock;
+    const cx = x + w / 2;
+    // Floor plate.
+    ctx.fillStyle = '#241a3e';
+    roundRect(ctx, x - 6, y - 10, w + 12, 14, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(126, 231, 255, .55)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, x - 6, y - 10, w + 12, 14, 6);
+    ctx.stroke();
+    // The pylon.
+    ctx.fillStyle = '#48607f';
+    ctx.fillRect(cx - 8, y - 66, 16, 58);
+    ctx.fillStyle = '#7fa3c6';
+    ctx.fillRect(cx - 8, y - 66, 4, 58);
+    ctx.beginPath();
+    ctx.arc(cx, y - 70, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#1c3f52';
+    ctx.fill();
+    // Pulse beacon (static when reduced motion is requested).
+    const pulse = reduced ? 0.75 : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / 420));
+    ctx.fillStyle = `rgba(126, 231, 255, ${pulse})`;
+    ctx.beginPath();
+    ctx.arc(cx, y - 70, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /**
+   * A service robot: hover body, one sensor eye, one status ring. Colour encodes the
+   * authoritative status exactly like the crew's ring — the canvas never invents a state.
+   */
+  function drawRobot(ctx, robot, id, t, reduced) {
+    const x = robot.x;
+    const y = robot.y;
+    const seed = String(id || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const hover = robot.status === 'charging' ? 30 : 12 + ((seed % 7));   // charging sits low on the pad
+    const bob = reduced ? 0 : Math.sin(t / 380 + seed) * 2.5;
+    // Shadow on the deck.
+    ctx.fillStyle = 'rgba(0, 0, 0, .35)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const by = y - hover + bob;
+    // Twin hover jets.
+    ctx.fillStyle = 'rgba(126, 231, 255, .28)';
+    ctx.beginPath();
+    ctx.ellipse(x - 10, by + 14, 4, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 10, by + 14, 4, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Body.
+    ctx.fillStyle = '#33415c';
+    roundRect(ctx, x - 15, by - 10, 30, 21, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#7fa3c6';
+    ctx.lineWidth = 2;
+    roundRect(ctx, x - 15, by - 10, 30, 21, 7);
+    ctx.stroke();
+    // Eye: cyan idle, breathing gold while working, red in maintenance, blue charging.
+    const eye = robot.status === 'working' ? '#ffd34d'
+      : robot.status === 'maintenance' ? '#ff6b6b'
+        : robot.status === 'charging' ? '#7ee7ff' : '#9fe7ff';
+    ctx.fillStyle = eye;
+    ctx.beginPath();
+    ctx.arc(x + 5, by, 4, 0, Math.PI * 2);
+    ctx.fill();
+    // Antenna.
+    ctx.strokeStyle = '#7fa3c6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, by - 10);
+    ctx.lineTo(x - 9, by - 18);
+    ctx.stroke();
+    // Status ring (same grammar as the crew ring).
+    const tone = robot.status === 'working' ? PALETTE.crystal
+      : robot.status === 'moving' || robot.status === 'assigned' ? PALETTE.gold
+        : robot.status === 'charging' ? '#7ee7ff'
+          : robot.status === 'blocked' || robot.status === 'maintenance' ? '#ff6b6b'
+            : 'rgba(200, 210, 230, .7)';
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, by - 26, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    // Maintenance shows a bolt instead of a ring dot.
+    if (robot.status === 'maintenance') {
+      ctx.strokeStyle = '#ff9a3c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, by);
+      ctx.lineTo(x, by - 6);
+      ctx.lineTo(x, by + 1);
+      ctx.lineTo(x + 5, by - 7);
+      ctx.stroke();
     }
   }
 

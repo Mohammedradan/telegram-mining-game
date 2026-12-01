@@ -136,6 +136,22 @@
     { id: 'site-repair-drill', x: 1252, y: SERVICE, task: 'repair', machine: 'drill-1', label: 'ورشة صيانة الحفارة' },
   ];
 
+  // Robot dock: the charging and maintenance bay on the service deck, in the free slot
+  // between the cart stop and the warehouse. Robots charge here (battery) and are
+  // serviced here; the pad plate doubles as a charging pole in the renderer.
+  // Placed within reach of every service site by design (assignment enforces radius).
+  const ROBOT_DOCK = { id: 'robot-dock', x: 2028, y: SERVICE, w: 96, h: 78, label: 'رصيف الروبوتات' };
+
+  // Robot roster. Each robot is bound to one allowed job; assignment enforces it.
+  // `home` is where it charges; `radius` is the maximum distance from home to a site
+  // it may be assigned to (level adds +140px per level above 1). Battery and wear are
+  // simulation state (server-owned).
+  const ROBOTS = [
+    { id: 'robot-1', kind: 'drill-assist', label: 'روبوت الحفر', allowed: Object.freeze(['mine']), home: Object.freeze({ x: 2038, y: SERVICE }), radius: 900 },
+    { id: 'robot-2', kind: 'hauler', label: 'روبوت النقل', allowed: Object.freeze(['haul']), home: Object.freeze({ x: 2068, y: SERVICE }), radius: 900 },
+    { id: 'robot-3', kind: 'mechanic-bot', label: 'روبوت الصيانة', allowed: Object.freeze(['repair']), home: Object.freeze({ x: 2098, y: SERVICE }), radius: 900 },
+  ];
+
   // Sealed passages: world objects that block movement until the gate opens.
   const GATES = [
     { id: 'gate-east', name: 'بوابة الممر الشرقي', x: 3300, y: 180, w: 24, h: 160, requires: { objective: 'mine-copper' } },
@@ -277,6 +293,8 @@
     deposits: Object.freeze(DEPOSITS.map(Object.freeze)),
     machines: Object.freeze(MACHINES.map(Object.freeze)),
     crewSites: Object.freeze(CREW_SITES.map(Object.freeze)),
+    robots: Object.freeze(ROBOTS),
+    robotDock: Object.freeze(ROBOT_DOCK),
     gates: Object.freeze(GATES.map(Object.freeze)),
     checkpoints: Object.freeze(CHECKPOINTS.map(Object.freeze)),
     interactables: Object.freeze(INTERACTABLES.map(Object.freeze)),

@@ -34,7 +34,7 @@ function makeNode(id, registry, ctx) {
     focus() {},
     removeAttribute(k) { delete node[k]; },
     addEventListener(type, fn) {
-      const key = id + ':' + type;
+      const key = node.id + ':' + type;   // read the live id, not the creation-time one
       if (!registry.has(key)) registry.set(key, []);
       registry.get(key).push(fn);
     },
@@ -492,6 +492,46 @@ test('P3-B workshop recipes and energy telemetry: buttons bind to live state, al
   h.fire(h.nodeFor('adv-btn-control'), 'click');
   assert.equal(h.nodeFor('adv-ctrl-alert').hidden, false);
   assert.match(h.nodeFor('adv-ctrl-alert').textContent, /الطاقة/);
+
+  scene.destroy();
+});
+
+test('P3-C robots: roster renders, dispatch flows through the sheet, maintenance surfaces', () => {
+  const { scene, h } = makeScene({});
+  start(h, scene);
+
+  h.fire(h.nodeFor('adv-btn-assign'), 'click');
+  assert.equal(h.nodeFor('adv-crew-sheet').hidden, false);
+
+  // The sheet re-renders in place; always click the freshest listener for a row.
+  const clickLatest = (key) => {
+    const bag = h.registry.get(key) || [];
+    assert.ok(bag.length, `expected a listener for ${key}`);
+    bag[bag.length - 1]({ preventDefault() {}, target: {} });
+  };
+
+  // Robots render alongside the crew and are selectable.
+  clickLatest('adv-robot-row-robot-1:click');
+  assert.equal(h.nodeFor('adv-robot-actions').hidden, false);
+
+  // The drill-assist takes the mining site; the haul site refused to it.
+  clickLatest('adv-site-row-site-mine-a:click');
+  assert.equal(scene.state.robots['robot-1'].site, 'site-mine-a');
+  assert.equal(scene.state.robots['robot-1'].status, 'assigned');
+  assert.equal(h.nodeFor('adv-crew-sheet').hidden, true, 'a successful dispatch closes the sheet');
+
+  // Recall through the same sheet.
+  scene.state.tick += 20;
+  h.fire(h.nodeFor('adv-btn-assign'), 'click');
+  clickLatest('adv-robot-row-robot-1:click');
+  h.fire(h.nodeFor('adv-robot-recall'), 'click');
+  assert.equal(scene.state.robots['robot-1'].returning, true);
+
+  // A seized robot surfaces a maintenance warning in the control room.
+  scene.state.robots['robot-2'].status = 'maintenance';
+  h.fire(h.nodeFor('adv-btn-control'), 'click');
+  assert.equal(h.nodeFor('adv-ctrl-alert').hidden, false);
+  assert.match(h.nodeFor('adv-ctrl-alert').textContent, /روبوت/);
 
   scene.destroy();
 });

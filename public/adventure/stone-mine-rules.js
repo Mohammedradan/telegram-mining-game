@@ -60,6 +60,16 @@
   const MECHANIC_REPAIR_TICKS = 180;         // 3s once the mechanic arrives at the machine
   const CREW_MINE_TICKS = 180;               // one shelf-vein piece every 3s
   const CREW_HAUL_TICKS = 150;               // one piece into the cart every 2.5s
+  const ROBOT_BATTERY_MAX = 100;
+  const ROBOT_WORK_DRAIN = 0.05;             // battery per working tick (movement is free)
+  const ROBOT_CHARGE_RATE = 1.4;             // battery per tick while docked and charging
+  const ROBOT_LOW_BATTERY = 15;              // at/below this the robot aborts and rolls home
+  const ROBOT_WEAR_LIMIT = 1800;             // one-way deterministic wear, like machines
+  const ROBOT_REPAIR_RADIUS = 120;           // the miner services a downed robot at arm's reach
+  const ROBOT_SPEED = 92;                    // same gait as the crew
+  const ROBOT_LEVEL_MAX = 5;                 // level 1..5, derived from accrued work
+  const ROBOT_LEVEL_TICKS = 900;             // one level per 15s of wall-clock work
+  const ROBOT_RADIUS_PER_LEVEL = 140;        // +140px assignment radius per level above 1
   // Workshop recipes. Every route costs ~4 ore units of the tier it consumes, so there is
   // no arbitrage — the copper line is just the cheapest source, not a different price.
   // `output` is spare parts; the cap is enforced against the whole batch.
@@ -158,6 +168,25 @@
         reason: null,
       };
     });
+    const robots = {};
+    for (const spec of MAP.robots) {
+      robots[spec.id] = {
+        id: spec.id,
+        kind: spec.kind,          // drill-assist | hauler | mechanic-bot — one allowed job each
+        status: 'idle',           // idle | assigned | moving | working | charging | maintenance | blocked
+        x: spec.home.x,
+        y: spec.home.y,
+        site: null,
+        task: null,
+        target: null,
+        returning: false,         // walking home to charge, not to a work site
+        progress: 0,
+        battery: ROBOT_BATTERY_MAX,
+        wear: 0,
+        work: 0,                  // accrued working ticks — level is derived from this
+        reason: null,
+      };
+    }
     return {
       version: VERSION,
       mapId: MAP.id,
@@ -176,6 +205,7 @@
       deposits,
       machines,
       crew,
+      robots,
       lift: { y: MAP.lift.start, target: MAP.lift.start, direction: 1, riders: 0 },
       openGates: [],
       secrets: [],
@@ -272,6 +302,41 @@
       w.progress = clamp(int(saved.progress), 0, 10_000);
       w.reason = typeof saved.reason === 'string' ? saved.reason.slice(0, 40) : null;
     }
+    for (const key of Object.keys(base.robots)) {
+      const saved = snapshot.robots && snapshot.robots[key];
+      if (!saved) continue;   // a save from before robots existed: fresh units roll out
+      const spec = MAP.robots.find((r) => r.id === key);
+      const w = out.robots[key];
+      w.status = ['idle', 'assigned', 'moving', 'working', 'charging', 'maintenance', 'blocked'].includes(saved.status) ? saved.status : 'idle';
+      w.x = clamp(num(saved.x, w.x), 0, MAP.width);
+      w.y = clamp(num(saved.y, w.y), 0, MAP.height);
+      w.site = typeof saved.site === 'string' ? saved.site.slice(0, 32) : null;
+      w.task = typeof saved.task === 'string' && ['mine', 'haul', 'repair'].includes(saved.task) ? saved.task : null;
+      w.returning = saved.returning === true;
+      // A site is kept only if it exists and is in this robot's allowed jobs; otherwise
+      // the unit resets to idle instead of carrying a forged assignment across reloads.
+      const site = w.site && MapModule.siteById(MAP, w.site);
+      const siteAllowed = site && spec && Array.isArray(spec.allowed) && spec.allowed.includes(site.task);
+      if (w.returning) {
+        // A unit summoned home mid-shift restores its trip home, not a work target.
+        w.site = null;
+        w.task = null;
+        if (spec) w.target = { x: spec.home.x, y: spec.home.y };
+        if (w.status !== 'maintenance' && w.status !== 'charging') w.status = 'moving';
+      } else if (!siteAllowed) {
+        w.site = null;
+        w.task = null;
+        w.target = null;
+        if (w.status !== 'maintenance' && w.status !== 'charging') w.status = 'idle';
+      } else {
+        w.target = { x: site.x, y: site.y };
+      }
+      w.progress = clamp(int(saved.progress), 0, 10_000);
+      w.battery = clamp(num(saved.battery, ROBOT_BATTERY_MAX), 0, ROBOT_BATTERY_MAX);
+      w.wear = clamp(int(saved.wear), 0, 100_000);
+      w.work = clamp(int(saved.work), 0, 1_000_000);
+      w.reason = typeof saved.reason === 'string' ? saved.reason.slice(0, 40) : null;
+    }
     out.rocks = [];   // see freshState: veins are not solids
     out.bag = {};
     for (const ore of ['copper', 'iron', 'gold', 'crystal']) out.bag[ore] = clamp(int(snapshot.bag && snapshot.bag[ore]), 0, BAG_CAPACITY);
@@ -318,6 +383,7 @@
       deposits: Object.fromEntries(Object.entries(s.deposits).map(([id, d]) => [id, { remaining: d.remaining, mined: d.mined, state: d.state }])),
       machines: Object.fromEntries(Object.entries(s.machines).map(([id, m]) => [id, { status: m.status, energy: Math.round(m.energy), progress: m.progress, buffer: m.buffer, cargo: m.cargo, broken: m.broken, wear: Math.round(m.wear || 0), reason: m.reason }])),
       crew: Object.fromEntries(Object.entries(s.crew).map(([id, w]) => [id, { status: w.status, x: Math.round(w.x), y: Math.round(w.y), site: w.site, task: w.task, progress: w.progress, reason: w.reason }])),
+      robots: Object.fromEntries(Object.entries(s.robots).map(([id, w]) => [id, { status: w.status, x: Math.round(w.x), y: Math.round(w.y), site: w.site, task: w.task, progress: w.progress, returning: w.returning === true, battery: Math.round(w.battery), wear: Math.round(w.wear || 0), work: clamp(int(w.work), 0, 1_000_000), reason: w.reason }])),
       lift: { y: s.lift.y, target: s.lift.target },
       openGates: [...s.openGates],
       secrets: [...s.secrets],
@@ -700,6 +766,274 @@
     }
   }
 
+  // ---------------------------------------------------------------- robots
+  //
+  // Three units roll out of the dock: a drill-assist (mine), a hauler (haul) and a
+  // mechanic-bot (repair), one allowed job each. Deterministic battery/wear,
+  // server-owned like everything else:
+  //   - movement is free; *working* drains the battery (0.05/t → ~33s per charge);
+  //   - below ROBOT_LOW_BATTERY the unit abandons its slot and rolls home to charge;
+  //   - wear accrues one point per working tick; at the limit the unit seizes into
+  //     `maintenance` and only the miner's hands (and 1 spare part) bring it back;
+  //   - charging only happens at the dock. A down robot never drains further.
+  //
+  // Unlike the crew, robots route cross-level moves through the nearest vertical
+  // connector (ladder rail, or the lift column which spans every floor) — the greedy
+  // walk the crew uses would strand them one deck below a surface site.
+
+  const robotSpecOf = (robotId) => MAP.robots.find((r) => r.id === robotId) || null;
+  /** Level is derived, never stored: deterministic from the persisted accrued work. */
+  function robotLevel(robot) {
+    return 1 + Math.min(ROBOT_LEVEL_MAX - 1, Math.floor((robot.work || 0) / ROBOT_LEVEL_TICKS));
+  }
+  /** Effective operating radius: map base plus the level bonus. */
+  function robotRadius(spec, robot) {
+    return spec.radius + (robotLevel(robot) - 1) * ROBOT_RADIUS_PER_LEVEL;
+  }
+
+  function onVerticalConnector(x) {
+    return MAP.ladders.some((rail) => Math.abs(x - (rail.x + 14)) < 20)
+      || (x > MAP.lift.x && x < MAP.lift.x + MAP.lift.w);
+  }
+
+  /** Immediate waypoint: same floor → the target; at a connector → through it; else → the nearest connector. */
+  function robotWaypoint(robot) {
+    const target = robot.target;
+    if (!target) return null;
+    const dy = Math.abs(robot.y - target.y);
+    if (dy < 2) return { x: target.x, y: target.y };          // same deck: straight there
+    if (onVerticalConnector(robot.x)) return { x: robot.x, y: target.y };  // climb/descend in place
+    // Find the nearest connector spanning the gap (ladder) or the lift column.
+    const lo = Math.min(robot.y, target.y), hi = Math.max(robot.y, target.y);
+    const options = MAP.ladders
+      .filter((rail) => rail.y <= lo + 1 && rail.bottom >= hi - 1)
+      .map((rail) => rail.x + 14);
+    options.push(MAP.lift.x + MAP.lift.w / 2);
+    let bestX = options[0];
+    let bestD = Math.abs(robot.x - bestX);
+    for (const x of options.slice(1)) {
+      const d = Math.abs(robot.x - x);
+      if (d < bestD) { bestD = d; bestX = x; }
+    }
+    return { x: bestX, y: robot.y };   // walk to the connector on the current deck
+  }
+
+  function assignRobot(s, robotId, siteId) {
+    const robot = s.robots[robotId];
+    if (!robot) return { ok: false, reason: 'unknown-robot' };
+    const site = MapModule.siteById(MAP, siteId);
+    if (!site) return { ok: false, reason: 'unknown-site' };
+    if (robot.status === 'maintenance') return { ok: false, reason: 'maintenance' };
+    if (robot.status !== 'idle') return { ok: false, reason: 'robot-busy' };
+    const spec = robotSpecOf(robot.id);
+    if (!spec || !spec.allowed.includes(site.task)) return { ok: false, reason: 'wrong-job' };
+    if (site.deposit) {
+      const deposit = s.deposits[site.deposit];
+      if (!deposit || deposit.remaining <= 0) return { ok: false, reason: 'depleted' };
+    }
+    const dx = site.x - spec.home.x;
+    const dy = site.y - spec.home.y;
+    if (Math.hypot(dx, dy) > robotRadius(spec, robot)) return { ok: false, reason: 'out-of-radius' };
+    if ((robot.battery || 0) <= ROBOT_LOW_BATTERY) return { ok: false, reason: 'battery-low' };
+    robot.site = site.id;
+    robot.task = site.task;
+    robot.target = { x: site.x, y: site.y };
+    robot.returning = false;
+    robot.status = 'assigned';
+    robot.progress = 0;
+    robot.reason = null;
+    s.lastEvents.push({ type: 'robot_assigned', robotId, siteId: site.id, task: site.task });
+    return { ok: true, robotId, siteId: site.id, task: site.task };
+  }
+
+  function recallRobot(s, robotId) {
+    const spec = robotSpecOf(robotId);
+    const robot = s.robots[robotId];
+    if (!robot) return { ok: false, reason: 'unknown-robot' };
+    if (robot.status === 'maintenance') return { ok: false, reason: 'maintenance' };
+    const home = spec ? spec.home : { x: robot.x, y: robot.y };
+    if (Math.hypot(robot.x - home.x, robot.y - home.y) < 2 && (robot.status === 'idle' || robot.status === 'charging')) {
+      return { ok: true, already: true };
+    }
+    robot.site = null;
+    robot.task = null;
+    robot.target = { x: home.x, y: home.y };
+    robot.returning = true;
+    robot.status = 'moving';
+    robot.progress = 0;
+    robot.reason = null;
+    s.lastEvents.push({ type: 'robot_recalled', robotId });
+    return { ok: true };
+  }
+
+  function repairRobot(s, robotId) {
+    const robot = s.robots[robotId];
+    if (!robot) return { ok: false, reason: 'unknown-robot' };
+    const damaged = (robot.wear || 0) > 0 || robot.status === 'maintenance';
+    if (!damaged) return { ok: false, reason: 'not-damaged' };
+    if ((s.parts || 0) < REPAIR_PARTS_COST) return { ok: false, reason: 'no-parts' };
+    const p = s.player;
+    const cx = p.x + p.w / 2;
+    const feet = p.y + p.h;
+    if (Math.hypot(cx - robot.x, feet - robot.y) > ROBOT_REPAIR_RADIUS) return { ok: false, reason: 'not-near' };
+    s.parts = Math.max(0, s.parts - REPAIR_PARTS_COST);
+    robot.wear = 0;
+    robot.site = null;
+    robot.task = null;
+    robot.target = null;
+    robot.returning = false;
+    robot.progress = 0;
+    robot.status = 'idle';
+    robot.reason = null;
+    s.stats.repairs = (s.stats.repairs || 0) + 1;
+    s.lastEvents.push({ type: 'robot_repaired', robotId, parts: s.parts });
+    return { ok: true, robotId, parts: s.parts };
+  }
+
+  function stepRobots(s) {
+    for (const robot of Object.values(s.robots)) {
+      if (robot.status === 'idle') {
+        const spec = robotSpecOf(robot.id);
+        const home = spec && spec.home;
+        if (home && Math.hypot(robot.x - home.x, robot.y - home.y) < 2 && robot.battery < ROBOT_BATTERY_MAX) {
+          robot.status = 'charging';
+        }
+        continue;
+      }
+      if (robot.status === 'charging') {
+        robot.battery = Math.min(ROBOT_BATTERY_MAX, robot.battery + ROBOT_CHARGE_RATE);
+        if (robot.battery >= ROBOT_BATTERY_MAX) { robot.status = 'idle'; robot.reason = null; }
+        continue;
+      }
+      if (robot.status === 'assigned') {
+        robot.status = 'moving';   // transition and first step happen in the same tick
+      }
+      if (robot.status === 'moving') {
+        const waypoint = robotWaypoint(robot);
+        if (!waypoint) { robot.status = 'idle'; continue; }
+        const budget = ROBOT_SPEED * DT;
+        const dx = waypoint.x - robot.x;
+        const dy = waypoint.y - robot.y;
+        if (Math.abs(dy) <= 2 && Math.abs(dx) > 0.5) {
+          // Same deck: snap the residual sub-pixel (float accumulation never exactly
+          // lands y on the floor line) and walk horizontally.
+          robot.y = waypoint.y;
+          robot.x += Math.sign(dx) * Math.min(Math.abs(dx), budget);
+          continue;
+        }
+        if (Math.abs(dy) > 2 && Math.abs(dx) <= 0.5) {
+          // Vertical travel still respects rails: a shaft with no ladder and no lift column blocks.
+          if (!onVerticalConnector(robot.x)) {
+            robot.status = 'blocked';
+            robot.reason = 'no-path';
+            s.lastEvents.push({ type: 'robot_blocked', robotId: robot.id, reason: 'no-path' });
+            continue;
+          }
+          robot.y += Math.sign(dy) * Math.min(Math.abs(dy), budget);
+          continue;
+        }
+        // Arrival (horizontal waypoint reached).
+        robot.x = waypoint.x;
+        robot.y = waypoint.y;
+        const target = robot.target;
+        // Arrived at a floor-change waypoint: keep walking toward the real target.
+        if (target && Math.abs(robot.y - target.y) >= 2 && onVerticalConnector(robot.x)) continue;
+        if (robot.returning) {
+          robot.returning = false;
+          robot.site = null;
+          robot.task = null;
+          robot.target = null;
+          robot.status = robot.battery < ROBOT_BATTERY_MAX ? 'charging' : 'idle';
+          s.lastEvents.push({ type: robot.status === 'charging' ? 'robot_charging' : 'robot_idle', robotId: robot.id });
+        } else {
+          robot.status = 'working';
+          robot.reason = null;
+          s.lastEvents.push({ type: 'robot_working', robotId: robot.id, siteId: robot.site, task: robot.task });
+        }
+        continue;
+      }
+      if (robot.status !== 'working') continue;   // maintenance / blocked: inert
+
+      // Wear first: a unit that hits its limit seizes even mid-shift.
+      robot.wear = (robot.wear || 0) + 1;
+      if (robot.wear >= ROBOT_WEAR_LIMIT) {
+        robot.wear = ROBOT_WEAR_LIMIT;
+        robot.status = 'maintenance';
+        robot.reason = 'seized';
+        robot.progress = 0;
+        s.lastEvents.push({ type: 'robot_maintenance', robotId: robot.id, wear: robot.wear });
+        continue;
+      }
+      robot.battery = Math.max(0, robot.battery - ROBOT_WORK_DRAIN);
+      if (robot.battery <= ROBOT_LOW_BATTERY) {
+        const spec = robotSpecOf(robot.id);
+        const home = spec && spec.home;
+        robot.site = null;
+        robot.task = null;
+        robot.progress = 0;
+        robot.target = home ? { x: home.x, y: home.y } : { x: robot.x, y: robot.y };
+        robot.returning = true;
+        robot.status = 'moving';
+        s.lastEvents.push({ type: 'robot_low_battery', robotId: robot.id, battery: Math.round(robot.battery) });
+        continue;
+      }
+      const site = robot.site ? MapModule.siteById(MAP, robot.site) : null;
+      if (!site) { robot.status = 'idle'; robot.returning = false; continue; }
+      robot.progress += 1;
+      robot.work = (robot.work || 0) + 1;   // accrued work — level is derived from this
+      if (robot.task === 'mine' && site.deposit) {
+        const deposit = s.deposits[site.deposit];
+        if (!deposit || deposit.remaining <= 0) { robot.status = 'blocked'; robot.reason = 'depleted'; continue; }
+        if (robot.progress >= CREW_MINE_TICKS) {
+          robot.progress = 0;
+          deposit.remaining -= 1;
+          deposit.mined += 1;
+          deposit.state = deposit.remaining === 0 ? 'depleted' : 'cracked';
+          s.stats.mined += 1;
+          const drill = s.machines['drill-1'];
+          if (drill && drill.buffer < MAP.machines[0].buffer) drill.buffer += 1;
+          s.lastEvents.push({ type: 'robot_ore', robotId: robot.id, ore: MAP.deposits.find((v) => v.id === site.deposit).ore, x: robot.x, y: robot.y - 30 });
+        }
+      } else if (robot.task === 'haul') {
+        const cart = s.machines['cart-1'];
+        if (robot.progress >= CREW_HAUL_TICKS && cart && cart.cargo < CARRY_CAPACITY) {
+          robot.progress = 0;
+          cart.cargo = Math.min(CARRY_CAPACITY, cart.cargo + 1);
+          s.lastEvents.push({ type: 'robot_haul', robotId: robot.id, cart: cart.cargo });
+        }
+      } else if (robot.task === 'repair' && site.machine) {
+        const machine = s.machines[site.machine];
+        if (!machine || (!machine.broken && (machine.wear || 0) === 0)) {
+          robot.status = 'idle';
+          robot.site = null;
+          robot.task = null;
+          robot.target = null;
+          robot.progress = 0;
+          continue;
+        }
+        if ((s.parts || 0) < REPAIR_PARTS_COST) { robot.status = 'blocked'; robot.reason = 'no-parts'; continue; }
+        if (robot.progress >= MECHANIC_REPAIR_TICKS) {
+          robot.progress = 0;
+          s.parts = Math.max(0, (s.parts || 0) - REPAIR_PARTS_COST);
+          machine.broken = false;
+          machine.wear = 0;
+          machine.status = 'off';
+          machine.reason = null;
+          machine.progress = 0;
+          s.stats.repairs = (s.stats.repairs || 0) + 1;
+          if (s.script && s.script.seize && site.machine === INCIDENT.machineId && s.script.seize.fired) {
+            s.script.seize.resolved = true;
+          }
+          robot.status = 'idle';
+          robot.site = null;
+          robot.task = null;
+          robot.target = null;
+          s.lastEvents.push({ type: 'machine_repaired', machineId: site.machine, by: robot.id, parts: s.parts });
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- machines & spare parts
 
   /**
@@ -1003,6 +1337,7 @@
     tickMining(s);
     stepCrew(s);
     stepWorkerProduction(s);
+    stepRobots(s);
     stepMachines(s);
     evaluateGates(s);
     evaluateIncidents(s);
@@ -1019,6 +1354,7 @@
 
   const COMMANDS = Object.freeze([
     'mine_start', 'mine_stop', 'assign_worker', 'recall_worker',
+    'assign_robot', 'recall_robot', 'repair_robot',
     'machine', 'craft_part', 'lift', 'unload', 'inspect',
   ]);
 
@@ -1039,6 +1375,9 @@
       case 'mine_stop': cancelMining(s); result = { ok: true }; break;
       case 'assign_worker': result = assignWorker(s, String(command.workerId || ''), String(command.siteId || '')); break;
       case 'recall_worker': result = recallWorker(s, String(command.workerId || '')); break;
+      case 'assign_robot': result = assignRobot(s, String(command.robotId || ''), String(command.siteId || '')); break;
+      case 'recall_robot': result = recallRobot(s, String(command.robotId || '')); break;
+      case 'repair_robot': result = repairRobot(s, String(command.robotId || '')); break;
       case 'machine': result = machineCommand(s, String(command.machineId || ''), String(command.action || '')); break;
       case 'craft_part': result = craftSparePart(s, typeof command.recipe === 'string' ? command.recipe : undefined); break;
       case 'lift': result = callLift(s); break;
@@ -1085,8 +1424,11 @@
     DRILL_WEAR_LIMIT, MACHINE_WEAR_LIMIT,
     SPARE_PARTS_START, SPARE_PARTS_CAP, REPAIR_PARTS_COST, CRAFT_PART_COPPER, MECHANIC_REPAIR_TICKS,
     CREW_MINE_TICKS, CREW_HAUL_TICKS, CRAFT_RECIPES,
+    ROBOT_BATTERY_MAX, ROBOT_LOW_BATTERY, ROBOT_WEAR_LIMIT, ROBOT_WORK_DRAIN, ROBOT_CHARGE_RATE, ROBOT_REPAIR_RADIUS, ROBOT_SPEED,
+    ROBOT_LEVEL_MAX, ROBOT_LEVEL_TICKS, ROBOT_RADIUS_PER_LEVEL,
     freshState, spawnPlayer, hydrate, snapshotOf, step, applyCommand, replay, levelOf,
     onLift, callLift, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
     craftSparePart, wearLimitOf, durabilityPct, powerStats,
+    assignRobot, recallRobot, repairRobot, robotWaypoint, robotLevel, robotRadius,
   });
 });
