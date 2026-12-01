@@ -7,13 +7,15 @@
  * (public/adventure/*-rules.js). A forged quantity has nothing to attach to —
  * the only numbers accepted are a mask, a command type and a tick.
  *
- * Three zones are mounted today from this one implementation:
+ * Four zones are mounted today from this one implementation:
  *   - the Stone Mine — /api/adventure/mine/* — exactly as before this refactor;
  *   - the Iron Mine  — /api/adventure/iron/* — unlocks server-side: the stone world's
  *     mission ('stone-1') must be completed (checked from the stored stone snapshot,
  *     never from a client-supplied flag). Unlock requirements stay server-owned;
  *   - the Gold Mine  — /api/adventure/gold/* — unlocks server-side: the iron world's
- *     mission ('iron-1') must be completed (checked from the stored iron snapshot).
+ *     mission ('iron-1') must be completed (checked from the stored iron snapshot);
+ *   - the Crystal Mine — /api/adventure/crystal/* — unlocks from the stored completed
+ *     gold mission ('gold-1'), never a client-supplied flag.
  *
  * Where the ore goes
  * ------------------
@@ -34,9 +36,11 @@ const StoneRules = require('./public/adventure/stone-mine-rules');
 const StoneMapModule = require('./public/adventure/stone-mine-map');
 const IronMapModule = require('./public/adventure/iron-mine-map');
 const GoldMapModule = require('./public/adventure/gold-mine-map');
+const CrystalMapModule = require('./public/adventure/crystal-mine-map');
 
 const IronRules = StoneRules.create(require('./public/platform-rules'), IronMapModule);
 const GoldRules = StoneRules.create(require('./public/platform-rules'), GoldMapModule);
+const CrystalRules = StoneRules.create(require('./public/platform-rules'), CrystalMapModule);
 
 const SESSION_LIFETIME_MS = 60 * 60 * 1000;      // one mine visit
 const MAX_COMMANDS = 400;
@@ -440,7 +444,7 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
   return { mount, safeSnapshot, sanitizeOps, sanitizeCommands, oreBudget, sessionOf, STATE_KEY };
 }
 
-// ---- The three mounted zones -----------------------------------------------
+// ---- The four mounted zones ------------------------------------------------
 
 // The stone world ships first and unchanged.
 const stone = createAdventureMine({
@@ -497,23 +501,49 @@ const gold = createAdventureMine({
   unlock: ironUnlock,
 });
 
+// The crystal world opens only after Gold-1 is complete in the stored Gold snapshot.
+const goldUnlock = (user) => {
+  try {
+    const saved = user.sync && user.sync.adventureGold && user.sync.adventureGold.snapshot;
+    if (!saved) return false;
+    const snapshot = gold.safeSnapshot(saved);
+    return Boolean(snapshot && snapshot.mission && snapshot.mission.completed === true);
+  } catch (_) {
+    return false;
+  }
+};
+goldUnlock.message = 'أنهِ مهمة «حمولة ذهبية» في منجم الذهب لفتح متاهة البلور';
+
+const crystal = createAdventureMine({
+  Rules: CrystalRules,
+  MapModule: CrystalMapModule,
+  STATE_KEY: 'adventureCrystal',
+  routePrefix: '/api/adventure/crystal/',
+  limitPrefix: 'adv-crystal',
+  unlock: goldUnlock,
+});
+
 const mountAdventureMine = stone.mount;
 const mountAdventureIron = iron.mount;
 const mountAdventureGold = gold.mount;
+const mountAdventureCrystal = crystal.mount;
 
 module.exports = {
   mountAdventureMine,
   mountAdventureIron,
   mountAdventureGold,
+  mountAdventureCrystal,
   createAdventureMine,
   IronRules,
   GoldRules,
+  CrystalRules,
   sanitizeOps: stone.sanitizeOps,
   sanitizeCommands: stone.sanitizeCommands,
   safeSnapshot: stone.safeSnapshot,
   stone,
   iron,
   gold,
+  crystal,
   DAILY_ORE_CAP,
   SESSION_LIFETIME_MS,
   ORE_TYPES,

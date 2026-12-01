@@ -852,6 +852,11 @@
               <span class="adv-world-option-copy"><b>منجم الذهب</b><small id="adv-world-gold-status">جارٍ التحقق من الخادم…</small></span>
               <span id="adv-world-gold-state" class="adv-world-option-status">جارٍ التحقق</span>
             </button>
+            <button id="adv-world-crystal" class="adv-world-option" type="button" data-mine-choice="crystal" aria-pressed="false" disabled>
+              <span class="adv-world-option-icon adv-world-option-icon--crystal"><svg class="adv-icon" aria-hidden="true"><use href="#i-gem"/></svg></span>
+              <span class="adv-world-option-copy"><b>متاهة البلور</b><small id="adv-world-crystal-status">جارٍ التحقق من الخادم…</small></span>
+              <span id="adv-world-crystal-state" class="adv-world-option-status">جارٍ التحقق</span>
+            </button>
           </div>
           <p id="adv-world-picker-note" class="adv-overlay-note" role="status" aria-live="polite"></p>
         </div>
@@ -1656,10 +1661,12 @@
   <script src="/adventure/stone-mine-map.js?v=1"></script>
   <script src="/adventure/iron-mine-map.js?v=1"></script>
   <script src="/adventure/gold-mine-map.js?v=1"></script>
+  <script src="/adventure/crystal-mine-map.js?v=1"></script>
   <script src="/adventure/adventure-camera.js?v=1"></script>
   <script src="/adventure/stone-mine-rules.js?v=1"></script>
   <script src="/adventure/iron-mine-rules.js?v=1"></script>
   <script src="/adventure/gold-mine-rules.js?v=1"></script>
+  <script src="/adventure/crystal-mine-rules.js?v=1"></script>
   <script src="/adventure/adventure-renderer.js?v=1"></script>
   <script src="/adventure/adventure-scene.js?v=2"></script>
   <script src="/mine-world.js?v=5"></script>
@@ -3145,7 +3152,7 @@
     // موقع الحفر: كل ضربة للمعدّن تمرّ من handleMine نفسه (طاقة + ذهب + عملية mine)؛ يعيد false حين ترفضها قلة الطاقة
     window.DigSite?.init({ swing: (x, y) => handleMine({ clientX: x, clientY: y, dig: true }), haptic });
     window.DigSite?.setRefresh?.(() => bootstrap());
-    // ===== عوالم المغامرة (منجم الحجر + منجم الحديد + منجم الذهب) =====
+    // ===== عوالم المغامرة (الحجر + الحديد + الذهب + البلور) =====
     // لكل طبقة قواعد وخريطة وجلسة خادمية مستقلّة. التبديل يعيد تركيب المشهد نفسه
     // بالاعتماديات الجديدة، بينما يبقى الخادم مصدر الحقيقة لكل لقطة ومكافأة.
     (function mountAdventureMine() {
@@ -3189,10 +3196,18 @@
           map: window.GoldMineMap, rules: window.GoldMineRules,
           availability: 'checking', accessMessage: '',
         }),
+        crystal: makeWorld({
+          id: 'crystal', endpoint: 'crystal',
+          label: 'متاهة البلور', title: 'متاهة البلور — جسر الانكسار',
+          lead: 'استكشف مسارات المنشور، كلّف كشّاف البلور بالاستطلاع، واعثر على الغرف المخفية.',
+          map: window.CrystalMineMap, rules: window.CrystalMineRules,
+          availability: 'checking', accessMessage: '',
+        }),
       };
       let activeMine = 'stone';
       let ironAccessRequest = null;
       let goldAccessRequest = null;
+      let crystalAccessRequest = null;
       const currentWorld = () => worlds[activeMine];
       const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
       const noteFor = (world, message) => { if (world === currentWorld()) note(message); };
@@ -3203,7 +3218,7 @@
         get session() { return currentWorld().session; },
         get budget() { return currentWorld().budget; },
         get currentMine() { return activeMine; },
-        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess()]).then(([ironOk]) => ironOk),
+        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess()]).then(([ironOk]) => ironOk),
         openMine: (id) => openMine(id || activeMine),
       };
       window.AdvMine = adv;
@@ -3272,6 +3287,28 @@
             if (goldStatus) goldStatus.textContent = 'الطبقة الثالثة · ذهب وآلات جائعة';
           }
         }
+        const crystalButton = document.getElementById('adv-world-crystal');
+        const crystalStatus = document.getElementById('adv-world-crystal-status');
+        const crystalState = document.getElementById('adv-world-crystal-state');
+        if (crystalButton) {
+          const crystal = worlds.crystal;
+          const unlocked = crystal.availability === 'unlocked';
+          crystalButton.disabled = !unlocked;
+          crystalButton.setAttribute('aria-pressed', String(activeMine === 'crystal'));
+          if (crystal.availability === 'checking') {
+            if (crystalState) crystalState.textContent = 'جارٍ التحقق';
+            if (crystalStatus) crystalStatus.textContent = 'يتحقق الخادم من إكمال مهمة «حمولة ذهبية»…';
+          } else if (crystal.availability === 'locked') {
+            if (crystalState) crystalState.textContent = activeMine === 'crystal' ? 'المحدد' : 'مقفل';
+            if (crystalStatus) crystalStatus.textContent = crystal.accessMessage || 'أكمل «حمولة ذهبية» في منجم الذهب لفتح متاهة البلور.';
+          } else if (crystal.availability === 'error') {
+            if (crystalState) crystalState.textContent = 'غير متاح';
+            if (crystalStatus) crystalStatus.textContent = crystal.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
+          } else {
+            if (crystalState) crystalState.textContent = activeMine === 'crystal' ? 'المحدد' : 'متاح';
+            if (crystalStatus) crystalStatus.textContent = 'الطبقة الرابعة · متاهة البلور والغرف المخفية';
+          }
+        }
       }
 
       function updateWorldChrome(world) {
@@ -3330,6 +3367,30 @@
           }
         })().finally(() => { goldAccessRequest = null; });
         return goldAccessRequest;
+      }
+
+      function refreshCrystalAccess() {
+        if (crystalAccessRequest) return crystalAccessRequest;
+        const crystal = worlds.crystal;
+        crystal.availability = 'checking';
+        crystal.accessMessage = '';
+        updateWorldPicker();
+        crystalAccessRequest = (async () => {
+          try {
+            const payload = await post(crystal, 'state', {});
+            crystal.availability = payload.unlocked === true ? 'unlocked' : 'locked';
+            crystal.accessMessage = payload.unlockReason || '';
+            if (payload.budget) crystal.budget = payload.budget;
+            updateWorldPicker();
+            return crystal.availability === 'unlocked';
+          } catch (_) {
+            crystal.availability = 'error';
+            crystal.accessMessage = 'تعذّر التحقق من الخادم. تأكد من الاتصال ثم أعد المحاولة.';
+            updateWorldPicker();
+            return false;
+          }
+        })().finally(() => { crystalAccessRequest = null; });
+        return crystalAccessRequest;
       }
 
       // Serialize every checkpoint/collect for each world. Failed input batches remain queued
@@ -3426,7 +3487,7 @@
           onBatch: (batch) => { void send(world, batch); },
           onCollect: () => { void collect(world); },
           renderWorldPicker: updateWorldPicker,
-          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess()]); },
+          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess()]); },
           onSelectMine: (id) => { void switchMine(id); },
           onClassic: () => {
             // The clicker remains reachable; returning to the selected world restores its own
@@ -3483,6 +3544,10 @@
           pickerNote(worlds.gold.accessMessage || 'أكمل مهمة «ثاني حمولة» في منجم الحديد لفتح الطبقة الذهبية.');
           return false;
         }
+        if (id === 'crystal' && !(await refreshCrystalAccess())) {
+          pickerNote(worlds.crystal.accessMessage || 'أكمل مهمة «حمولة ذهبية» في منجم الذهب لفتح متاهة البلور.');
+          return false;
+        }
         pickerNote('');
         if (id === activeMine) {
           currentWorld().scene?.closeAllSheets(false);
@@ -3524,6 +3589,10 @@
         }
         if (target.id === 'gold' && !(await refreshGoldAccess())) {
           note(target.accessMessage || 'أكمل مهمة «ثاني حمولة» في منجم الحديد لفتح الطبقة الذهبية.');
+          return false;
+        }
+        if (target.id === 'crystal' && !(await refreshCrystalAccess())) {
+          note(target.accessMessage || 'أكمل مهمة «حمولة ذهبية» في منجم الذهب لفتح متاهة البلور.');
           return false;
         }
         if (target.id !== activeMine) return switchMine(target.id);

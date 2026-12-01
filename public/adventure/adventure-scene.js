@@ -1341,6 +1341,10 @@
       if (opts.onSelectMine) opts.onSelectMine('gold');
       else closeWorldSheet();
     });
+    bind('adv-world-crystal', 'click', () => {
+      if (opts.onSelectMine) opts.onSelectMine('crystal');
+      else closeWorldSheet();
+    });
     bind('adv-classic', 'click', () => {
       if (opts.onClassic) opts.onClassic();
     });
