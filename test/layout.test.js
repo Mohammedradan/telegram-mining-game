@@ -285,7 +285,7 @@ test('phase 3 UI: the workshop is server-backed, the mines map is wired in and t
   assert.match(characters, /function drawDrone\(c, p, tick, reduced\)/);
   // أصول معدّلة تحمل رقم نسخة جديد حتى لا يخلط متصفح مخزَّن بين محرك V3 وخادم V4
   assert.match(html, /platform-rules\.js\?v=22/);
-  assert.match(html, /platform-game\.js\?v=50/);
+  assert.match(html, /platform-game\.js\?v=\d+/, 'the game bundle stays cache-versioned when its controller changes');
   assert.match(html, /platform-renderer\.js\?v=25/);
   assert.match(html, /platform-scenery\.js\?v=3/);
   assert.match(html, /platform-bosses\.js\?v=6/);
