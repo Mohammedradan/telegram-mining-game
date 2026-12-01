@@ -32,9 +32,9 @@ The first map should be large enough for a following camera to matter, but small
 ## Later zone progression
 - Iron Mine: heavier machinery, metal ore, first machine upgrade and spare-parts dependency.
 - Gold Mine: higher value deposits, energy budgeting and worker scheduling trade-offs. Implemented as a 3,800 × 1,180 world with three floors, a continuous upper gallery, gold and iron production, a gated crystal spur, a crusher→conveyor→cart→warehouse line, worker/robot sites, and a scripted crusher-seize incident. Gold-1 completion unlocks it only from the server-stored Iron-1 snapshot. Its own machine tuning and single-spare manifest make scheduling and repair materially different from Iron; see `P5-GOLD-ZONE.md`.
-- Crystal Mine: navigation puzzle, robot scouting and hidden chambers. Implemented in `P5-CRYSTAL-ZONE.md`: a three-level prism maze with two collision-backed gates, a crew-only crystal shelf that requires robot mining, and three proximity-inspected chambers saved in the account snapshot. Unlock is server-owned after stored Gold-1 completion; browser E2E CI validation is pending.
-- Lava Mine: heat/steam hazards, emergency shutdown and rescue/repair chain.
-- Legendary Mine: endgame route combining logistics, hazards, multi-worker coordination and boss/guardian encounter.
+- Crystal Mine: navigation puzzle, robot scouting and hidden chambers. Implemented in `P5-CRYSTAL-ZONE.md`: a three-level prism maze with two collision-backed gates, a crew-only crystal shelf that requires robot mining, and three proximity-inspected chambers saved in the account snapshot. Unlock is server-owned after stored Gold-1 completion; PR #117's CI checks passed.
+- Lava Mine: implemented in `P5-LAVA-ZONE.md`: a three-level fissure/pressure mine with Lava-specific deposits and production, server-owned unlock after stored Crystal-1 completion, persisted steam shutdown, scripted drill seizure, repair and trapped-worker rescue. Full automated Node suite passes on the active branch; visual browser acceptance remains to be performed.
+- Legendary Mine: pending; endgame route combining logistics, hazards, multi-worker coordination and boss/guardian encounter.
 Unlock requirements must be server-owned and tied to completed milestones, not localStorage flags.
 
 ## Vertical traversal

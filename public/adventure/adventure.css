@@ -986,6 +986,7 @@
 .adv-world-option-icon--iron { color: #cbd5e1; }
 .adv-world-option-icon--gold { color: #fde047; }
 .adv-world-option-icon--crystal { color: #67e8f9; }
+.adv-world-option-icon--lava { color: #fb8050; }
 .adv-world-option-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 3px; }
 .adv-world-option-copy b { color: #fff4cf; font-size: 12px; font-weight: 900; }
 .adv-world-option-copy small { color: var(--adv-ink-dim); font-size: 10px; line-height: 1.45; }

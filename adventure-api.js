@@ -7,7 +7,7 @@
  * (public/adventure/*-rules.js). A forged quantity has nothing to attach to —
  * the only numbers accepted are a mask, a command type and a tick.
  *
- * Four zones are mounted today from this one implementation:
+ * Five zones are mounted today from this one implementation:
  *   - the Stone Mine — /api/adventure/mine/* — exactly as before this refactor;
  *   - the Iron Mine  — /api/adventure/iron/* — unlocks server-side: the stone world's
  *     mission ('stone-1') must be completed (checked from the stored stone snapshot,
@@ -15,7 +15,8 @@
  *   - the Gold Mine  — /api/adventure/gold/* — unlocks server-side: the iron world's
  *     mission ('iron-1') must be completed (checked from the stored iron snapshot);
  *   - the Crystal Mine — /api/adventure/crystal/* — unlocks from the stored completed
- *     gold mission ('gold-1'), never a client-supplied flag.
+ *     gold mission ('gold-1'), never a client-supplied flag;
+ *   - the Lava Mine — /api/adventure/lava/* — unlocks from the stored completed Crystal-1 snapshot.
  *
  * Where the ore goes
  * ------------------
@@ -37,16 +38,18 @@ const StoneMapModule = require('./public/adventure/stone-mine-map');
 const IronMapModule = require('./public/adventure/iron-mine-map');
 const GoldMapModule = require('./public/adventure/gold-mine-map');
 const CrystalMapModule = require('./public/adventure/crystal-mine-map');
+const LavaMapModule = require('./public/adventure/lava-mine-map');
 
 const IronRules = StoneRules.create(require('./public/platform-rules'), IronMapModule);
 const GoldRules = StoneRules.create(require('./public/platform-rules'), GoldMapModule);
 const CrystalRules = StoneRules.create(require('./public/platform-rules'), CrystalMapModule);
+const LavaRules = StoneRules.create(require('./public/platform-rules'), LavaMapModule);
 
 const SESSION_LIFETIME_MS = 60 * 60 * 1000;      // one mine visit
 const MAX_COMMANDS = 400;
 const MAX_OPS = 600;
 const DAILY_ORE_CAP = 1500;                      // units per UTC day across all mines
-const ORE_TYPES = ['copper', 'iron', 'gold', 'crystal'];
+const ORE_TYPES = ['copper', 'iron', 'gold', 'crystal', 'lava'];
 
 const int = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : fallback);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -523,20 +526,45 @@ const crystal = createAdventureMine({
   unlock: goldUnlock,
 });
 
+// Lava opens only after the stored Crystal-1 mission is complete.
+const crystalUnlock = (user) => {
+  try {
+    const saved = user.sync && user.sync.adventureCrystal && user.sync.adventureCrystal.snapshot;
+    if (!saved) return false;
+    const snapshot = crystal.safeSnapshot(saved);
+    return Boolean(snapshot && snapshot.mission && snapshot.mission.completed === true);
+  } catch (_) {
+    return false;
+  }
+};
+crystalUnlock.message = 'أنهِ مهمة «استطلاع متاهة البلور» لفتح منجم الحمم';
+
+const lava = createAdventureMine({
+  Rules: LavaRules,
+  MapModule: LavaMapModule,
+  STATE_KEY: 'adventureLava',
+  routePrefix: '/api/adventure/lava/',
+  limitPrefix: 'adv-lava',
+  unlock: crystalUnlock,
+});
+
 const mountAdventureMine = stone.mount;
 const mountAdventureIron = iron.mount;
 const mountAdventureGold = gold.mount;
 const mountAdventureCrystal = crystal.mount;
+const mountAdventureLava = lava.mount;
 
 module.exports = {
   mountAdventureMine,
   mountAdventureIron,
   mountAdventureGold,
   mountAdventureCrystal,
+  mountAdventureLava,
   createAdventureMine,
   IronRules,
   GoldRules,
   CrystalRules,
+  LavaRules,
   sanitizeOps: stone.sanitizeOps,
   sanitizeCommands: stone.sanitizeCommands,
   safeSnapshot: stone.safeSnapshot,
@@ -544,6 +572,7 @@ module.exports = {
   iron,
   gold,
   crystal,
+  lava,
   DAILY_ORE_CAP,
   SESSION_LIFETIME_MS,
   ORE_TYPES,
