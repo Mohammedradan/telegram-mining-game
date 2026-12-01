@@ -203,6 +203,9 @@
       }
     }
 
+    // ---- the east-gallery collapse: rubble plug, trapped scout, dust haze ----
+    drawRockfall(ctx, P, state, cam, w, h, t, reduced);
+
     // ---- machines ----
     for (const spec of P.MAP.machines) {
       if (!visible({ x: spec.x, y: spec.y - spec.h, w: spec.w, h: spec.h }, cam, w, h)) continue;
@@ -426,6 +429,96 @@
       const pulse = 0.22 + Math.sin(t / 700) * 0.06;
       ctx.fillStyle = `rgba(94, 231, 255, ${pulse})`;
       ctx.fillRect(lift.x + 6, cabinY - 96, 4, 96);
+    }
+  }
+
+  // The «انهيار المعرض» beat: a rock plug sealing the gallery, a scout pinned behind it,
+  // and the dust haze beyond the collapse line. All three read only from authoritative
+  // state — the canvas invents nothing. Once the plug is down the whole tableau is gone.
+  function drawRockfall(ctx, P, state, cam, w, h, t, reduced) {
+    const spec = P.MAP.rockfall;
+    const rf = state && state.script && state.script.rockfall;
+    if (!spec || !rf || !rf.fired || rf.resolved) return;
+    const rub = spec.rubble;
+    const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
+    // Dust haze beyond the line: ochre gloom, barely breathing (static under reduced motion).
+    if (visible({ x: zone.x, y: zone.y, w: zone.w, h: zone.h }, cam, w, h)) {
+      const alpha = reduced ? 0.16 : 0.13 + 0.05 * (0.5 + 0.5 * Math.sin(t / 900));
+      ctx.fillStyle = `rgba(196, 148, 62, ${alpha})`;
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.fillStyle = 'rgba(120, 86, 33, .35)';
+      for (let x = zone.x + 30; x < zone.x + zone.w; x += 78) {
+        const y = zone.h - 26 - ((x * 7919) % 5) * 9;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 15, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // The rubble plug: stacked boulders, cracks widen as hp falls.
+    if (visible({ x: rub.x - 8, y: rub.y - rub.h - 8, w: rub.w + 16, h: rub.h + 8 }, cam, w, h)) {
+      const crack = 1 - Math.max(0, Math.min(1, rf.hp / rub.hp));   // 0 = fresh, 1 = about to give
+      ctx.fillStyle = PALETTE.rockEdge;
+      ctx.beginPath();
+      ctx.moveTo(rub.x - 4, rub.y);
+      ctx.lineTo(rub.x + 2, rub.y - rub.h * 0.82);
+      ctx.lineTo(rub.x + 12, rub.y - rub.h);
+      ctx.lineTo(rub.x + 26, rub.y - rub.h * 0.66);
+      ctx.lineTo(rub.x + 34, rub.y - rub.h * 0.92);
+      ctx.lineTo(rub.x + rub.w - 6, rub.y - rub.h * 0.78);
+      ctx.lineTo(rub.x + rub.w + 4, rub.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PALETTE.rockFace;
+      ctx.beginPath();
+      ctx.arc(rub.x + rub.w * 0.32, rub.y - 22, 17, 0, Math.PI * 2);
+      ctx.arc(rub.x + rub.w * 0.66, rub.y - 30, 14, 0, Math.PI * 2);
+      ctx.arc(rub.x + rub.w * 0.48, rub.y - 58, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.rockLight;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rub.x + rub.w * 0.32, rub.y - 22, 17, Math.PI * 1.15, Math.PI * 1.75);
+      ctx.arc(rub.x + rub.w * 0.48, rub.y - 58, 15, Math.PI * 1.1, Math.PI * 1.8);
+      ctx.stroke();
+      // Cracks: one per lost hit point.
+      if (crack > 0) {
+        ctx.strokeStyle = 'rgba(14, 10, 38, .8)';
+        ctx.lineWidth = 1.6 + crack * 1.4;
+        for (let i = 0; i < 4 - rf.hp; i++) {
+          const ox = rub.x + 14 + i * 15;
+          ctx.beginPath();
+          ctx.moveTo(ox, rub.y - rub.h + 8 + i * 6);
+          ctx.lineTo(ox + 8, rub.y - rub.h * 0.5 + i * 4);
+          ctx.lineTo(ox - 4, rub.y - 10);
+          ctx.stroke();
+        }
+      }
+    }
+    // The pinned scout: helmet, lamp, raised arm — static under reduced motion.
+    const wk = spec.worker;
+    if (visible({ x: wk.x - 26, y: wk.y - 46, w: 52, h: 46 }, cam, w, h)) {
+      const wave = reduced ? 0 : Math.sin(t / 300) * 4;
+      ctx.fillStyle = '#2c2440';                       // buried torso (rock covers the legs)
+      ctx.fillRect(wk.x - 13, wk.y - 26, 26, 14);
+      ctx.beginPath();
+      ctx.arc(wk.x, wk.y - 30, 12, Math.PI, 0);        // helmet dome
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fill();
+      ctx.fillStyle = '#201832';                       // head shadow under the brim
+      ctx.beginPath();
+      ctx.arc(wk.x, wk.y - 26, 8.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.steelLight;            // raised arm
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(wk.x + 8, wk.y - 26);
+      ctx.lineTo(wk.x + 17, wk.y - 42 - wave);
+      ctx.stroke();
+      const lamp = reduced ? 0.85 : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / 260));
+      ctx.fillStyle = `rgba(255, 207, 107, ${lamp})`;  // helmet lamp
+      ctx.beginPath();
+      ctx.arc(wk.x, wk.y - 33, 3.2, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
