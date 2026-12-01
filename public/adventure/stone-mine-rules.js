@@ -40,7 +40,8 @@
   const CONVEYOR_ID = (byKind('conveyor') || {}).id || 'conveyor-1';
   const CART_ID = (byKind('cart') || {}).id || 'cart-1';
   const WAREHOUSE_ID = (byKind('warehouse') || {}).id || 'warehouse-1';
-  const DELIVERY_ORE = ['copper', 'iron', 'gold', 'crystal'].includes(TUNING.deliveryOre) ? TUNING.deliveryOre : 'copper';
+  const ORE_TYPES = Object.freeze(['copper', 'iron', 'gold', 'crystal', 'lava']);
+  const DELIVERY_ORE = ORE_TYPES.includes(TUNING.deliveryOre) ? TUNING.deliveryOre : 'copper';
   const crusherSpec = byKind('drill') || { id: CRUSHER_ID, kind: 'drill', buffer: 6, energy: 4, rateTicks: 240 };
 
   // Input bits mirror the platform kernel so one key map serves both.
@@ -100,7 +101,7 @@
     machineId: typeof tuningIncident.machineId === 'string' ? tuningIncident.machineId : 'drill-1',
     title: typeof tuningIncident.title === 'string' ? tuningIncident.title : 'الحفارة تعطّلت',
     detail: typeof tuningIncident.detail === 'string' ? tuningIncident.detail : 'توقّف الحفر واهتزّت الأرض. أصلح الحفارة ليعود خط الإنتاج.',
-    ore: ['copper', 'iron', 'gold', 'crystal'].includes(tuningIncident.ore) ? tuningIncident.ore : 'copper',
+    ore: ['copper', 'iron', 'gold', 'crystal', 'lava'].includes(tuningIncident.ore) ? tuningIncident.ore : 'copper',
     afterOre: Number.isFinite(Number(tuningIncident.afterOre)) ? Math.max(1, Math.trunc(Number(tuningIncident.afterOre))) : 3,
   });
 
@@ -238,7 +239,7 @@
       script: {
         seize: { fired: false, resolved: false, at: 0 },
         // Zones without a collapse beat (iron) carry null here; every reader guards on it.
-        rockfall: MAP.rockfall ? { fired: false, resolved: false, at: 0, hp: MAP.rockfall.rubble.hp, dust: 0, warned: false } : null,
+        rockfall: MAP.rockfall ? { fired: false, resolved: false, at: 0, hp: MAP.rockfall.rubble.hp, dust: 0, warned: false, ...(MAP.rockfall.hazardType === 'steam' ? { shutdown: false } : {}) } : null,
       },
       lastEvents: [],
     };
@@ -363,14 +364,14 @@
     }
     out.rocks = [];   // see freshState: veins are not solids
     out.bag = {};
-    for (const ore of ['copper', 'iron', 'gold', 'crystal']) out.bag[ore] = clamp(int(snapshot.bag && snapshot.bag[ore]), 0, BAG_CAPACITY);
+    for (const ore of ORE_TYPES) out.bag[ore] = clamp(int(snapshot.bag && snapshot.bag[ore]), 0, BAG_CAPACITY);
     out.player.carrying = Object.values(out.bag).reduce((a, b) => a + b, 0);
     out.parts = snapshot.parts === undefined ? SPARE_PARTS_START : clamp(int(snapshot.parts, SPARE_PARTS_START), 0, SPARE_PARTS_CAP);
     const store = out.machines[MAP.machines.find((m) => m.kind === 'warehouse').id];
     out.warehouse = store;
     store.stored = {};
     // Capacity comes from the map, never from the snapshot: a client cannot widen it.
-    for (const ore of ['copper', 'iron', 'gold', 'crystal']) store.stored[ore] = clamp(int(snapshot.warehouse && snapshot.warehouse.stored && snapshot.warehouse.stored[ore]), 0, store.capacity);
+    for (const ore of ORE_TYPES) store.stored[ore] = clamp(int(snapshot.warehouse && snapshot.warehouse.stored && snapshot.warehouse.stored[ore]), 0, store.capacity);
     store.total = Object.values(store.stored).reduce((a, b) => a + b, 0);
     out.lift.y = MAP.lift.stops.includes(num(snapshot.lift && snapshot.lift.y, MAP.lift.start)) ? num(snapshot.lift && snapshot.lift.y) : MAP.lift.start;
     out.lift.target = out.lift.y;
@@ -415,6 +416,7 @@
       out.script.rockfall.hp = clamp(int(seenRockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp);
       out.script.rockfall.dust = clamp(int(seenRockfall.dust), 0, MAP.rockfall.dust.grace);
       out.script.rockfall.warned = seenRockfall.warned === true;
+      if (MAP.rockfall.hazardType === 'steam') out.script.rockfall.shutdown = seenRockfall.shutdown === true;
     }
     return out;
   }
@@ -443,7 +445,7 @@
       mission: { id: s.mission.id, counters: { ...s.mission.counters }, completed: s.mission.completed, claimed: s.mission.claimed },
       script: {
         seize: { fired: !!s.script?.seize?.fired, resolved: !!s.script?.seize?.resolved, at: s.script?.seize?.at || 0 },
-        rockfall: MAP.rockfall && s.script && s.script.rockfall ? { fired: !!s.script.rockfall.fired, resolved: !!s.script.rockfall.resolved, at: s.script.rockfall.at || 0, hp: clamp(int(s.script.rockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp), dust: clamp(int(s.script.rockfall.dust), 0, MAP.rockfall.dust.grace), warned: !!s.script.rockfall.warned } : null,
+        rockfall: MAP.rockfall && s.script && s.script.rockfall ? { fired: !!s.script.rockfall.fired, resolved: !!s.script.rockfall.resolved, at: s.script.rockfall.at || 0, hp: clamp(int(s.script.rockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp), dust: clamp(int(s.script.rockfall.dust), 0, MAP.rockfall.dust.grace), warned: !!s.script.rockfall.warned, ...(MAP.rockfall.hazardType === 'steam' ? { shutdown: s.script.rockfall.shutdown === true } : {}) } : null,
       },
       stats: { ...s.stats },
     };
@@ -737,6 +739,7 @@
     s.script.rockfall.resolved = true;
     s.script.rockfall.dust = 0;
     s.stats.rescues = (s.stats.rescues || 0) + 1;
+    if (MAP.mission.steps.some((step) => step.counter === 'rescued')) s.mission.counters.rescued = 1;
     s.lastEvents.push({ type: 'rescue_done', id: MAP.rockfall.id, name: MAP.rockfall.worker.name });
   }
 
@@ -748,6 +751,11 @@
     if (!MAP.rockfall) return;
     const rockfall = s.script && s.script.rockfall;
     if (!rockfallPending(s)) { if (rockfall && rockfall.dust) { rockfall.dust = 0; rockfall.warned = false; } return; }
+    if (MAP.rockfall.hazardType === 'steam' && rockfall.shutdown) {
+      rockfall.dust = Math.max(0, rockfall.dust - MAP.rockfall.dust.decay * 2);
+      if (rockfall.dust === 0) rockfall.warned = false;
+      return;
+    }
     const p = s.player;
     const feet = p.y + p.h;
     const inside = p.grounded && Math.abs(feet - MAP.levels.surface) < 8 &&
@@ -999,6 +1007,7 @@
           machine.reason = null;
           machine.progress = 0;
           s.stats.repairs = (s.stats.repairs || 0) + 1;
+          recordMissionRepair(s, site.machine);
           if (s.script && s.script.seize && site.machine === INCIDENT.machineId && s.script.seize.fired) {
             s.script.seize.resolved = true;
           }
@@ -1272,6 +1281,7 @@
           machine.reason = null;
           machine.progress = 0;
           s.stats.repairs = (s.stats.repairs || 0) + 1;
+          recordMissionRepair(s, site.machine);
           if (s.script && s.script.seize && site.machine === INCIDENT.machineId && s.script.seize.fired) {
             s.script.seize.resolved = true;
           }
@@ -1325,9 +1335,17 @@
     return { ok: true, parts: s.parts, recipe: recipe.id };
   }
 
+  function recordMissionRepair(s, machineId) {
+    if (MAP.mission.steps.some((step) => step.counter === 'machineRepaired') &&
+        MAP.rockfall && machineId === MAP.rockfall.emergencyMachineId && s.script?.seize?.fired) {
+      s.mission.counters.machineRepaired = 1;
+    }
+  }
+
   function machineCommand(s, machineId, action) {
     const machine = s.machines[machineId];
     if (!machine) return { ok: false, reason: 'unknown-machine' };
+    const wasRunning = machine.status === 'working' || machine.status === 'blocked';
     if (machine.broken && action === 'start') return { ok: false, reason: 'broken' };
     if (action === 'start') {
       if (machine.status === 'working') return { ok: true, already: true };
@@ -1352,12 +1370,26 @@
       machine.reason = null;
       machine.progress = 0;
       s.stats.repairs = (s.stats.repairs || 0) + 1;
+      recordMissionRepair(s, machineId);
       if (s.script && s.script.seize && machineId === INCIDENT.machineId && s.script.seize.fired) {
         s.script.seize.resolved = true;
       }
       s.lastEvents.push({ type: 'machine_repaired', machineId, parts: s.parts });
     } else {
       return { ok: false, reason: 'unknown-action' };
+    }
+    if (MAP.rockfall && MAP.rockfall.hazardType === 'steam' && machineId === MAP.rockfall.emergencyMachineId) {
+      const steam = s.script && s.script.rockfall;
+      if (steam && steam.fired && !steam.resolved) {
+        if (action === 'stop' && wasRunning && !steam.shutdown) {
+          steam.shutdown = true;
+          if (MAP.mission.steps.some((step) => step.counter === 'emergencyShutdown')) s.mission.counters.emergencyShutdown = 1;
+          s.lastEvents.push({ type: 'emergency_shutdown', id: MAP.rockfall.id, machineId });
+        } else if (action === 'start' && steam.shutdown) {
+          steam.shutdown = false;
+          s.lastEvents.push({ type: 'steam_restart', id: MAP.rockfall.id, machineId });
+        }
+      }
     }
     s.mission.counters.machinesOn = Object.values(s.machines).filter((m) => m.status === 'working').length;
     return { ok: true, machineId, status: machine.status, parts: s.parts };
@@ -1558,9 +1590,14 @@
     const seize = s.script.seize;
     // One incident at a time: while the drill is down, the collapse waits its turn.
     if (seize && seize.fired && !seize.resolved) return;
-    if (!s.openGates.includes('gate-east')) return;
+    // Steam zones deliberately stage the pressure rescue after the scripted drill failure
+    // has been repaired, even if the route gate was opened earlier by mining.
+    if (MAP.rockfall.hazardType === 'steam' && seize && !seize.resolved) return;
+    const triggerGate = MAP.rockfall.triggerGate || 'gate-east';
+    if (!s.openGates.includes(triggerGate)) return;
     rockfall.fired = true;
     rockfall.at = s.tick;
+    if (MAP.rockfall.hazardType === 'steam') rockfall.shutdown = false;
     rockfall.hp = MAP.rockfall.rubble.hp;
     rockfall.dust = 0;
     s.lastEvents.push({ type: 'incident', id: MAP.rockfall.id, title: MAP.rockfall.title + ' — ' + MAP.rockfall.worker.name + ' عالق' });

@@ -857,6 +857,11 @@
               <span class="adv-world-option-copy"><b>متاهة البلور</b><small id="adv-world-crystal-status">جارٍ التحقق من الخادم…</small></span>
               <span id="adv-world-crystal-state" class="adv-world-option-status">جارٍ التحقق</span>
             </button>
+            <button id="adv-world-lava" class="adv-world-option" type="button" data-mine-choice="lava" aria-pressed="false" disabled>
+              <span class="adv-world-option-icon adv-world-option-icon--lava"><svg class="adv-icon" aria-hidden="true"><use href="#i-flame"/></svg></span>
+              <span class="adv-world-option-copy"><b>منجم الحمم</b><small id="adv-world-lava-status">جارٍ التحقق من الخادم…</small></span>
+              <span id="adv-world-lava-state" class="adv-world-option-status">جارٍ التحقق</span>
+            </button>
           </div>
           <p id="adv-world-picker-note" class="adv-overlay-note" role="status" aria-live="polite"></p>
         </div>
@@ -1662,11 +1667,13 @@
   <script src="/adventure/iron-mine-map.js?v=1"></script>
   <script src="/adventure/gold-mine-map.js?v=1"></script>
   <script src="/adventure/crystal-mine-map.js?v=1"></script>
+  <script src="/adventure/lava-mine-map.js?v=1"></script>
   <script src="/adventure/adventure-camera.js?v=1"></script>
   <script src="/adventure/stone-mine-rules.js?v=1"></script>
   <script src="/adventure/iron-mine-rules.js?v=1"></script>
   <script src="/adventure/gold-mine-rules.js?v=1"></script>
   <script src="/adventure/crystal-mine-rules.js?v=1"></script>
+  <script src="/adventure/lava-mine-rules.js?v=1"></script>
   <script src="/adventure/adventure-renderer.js?v=1"></script>
   <script src="/adventure/adventure-scene.js?v=2"></script>
   <script src="/mine-world.js?v=5"></script>
@@ -3152,7 +3159,7 @@
     // موقع الحفر: كل ضربة للمعدّن تمرّ من handleMine نفسه (طاقة + ذهب + عملية mine)؛ يعيد false حين ترفضها قلة الطاقة
     window.DigSite?.init({ swing: (x, y) => handleMine({ clientX: x, clientY: y, dig: true }), haptic });
     window.DigSite?.setRefresh?.(() => bootstrap());
-    // ===== عوالم المغامرة (الحجر + الحديد + الذهب + البلور) =====
+    // ===== عوالم المغامرة (الحجر + الحديد + الذهب + البلور + الحمم) =====
     // لكل طبقة قواعد وخريطة وجلسة خادمية مستقلّة. التبديل يعيد تركيب المشهد نفسه
     // بالاعتماديات الجديدة، بينما يبقى الخادم مصدر الحقيقة لكل لقطة ومكافأة.
     (function mountAdventureMine() {
@@ -3203,11 +3210,19 @@
           map: window.CrystalMineMap, rules: window.CrystalMineRules,
           availability: 'checking', accessMessage: '',
         }),
+        lava: makeWorld({
+          id: 'lava', endpoint: 'lava',
+          label: 'منجم الحمم', title: 'منجم الحمم — البركان المنسي',
+          lead: 'راقب اندفاع البخار، أوقف الحفارة عند الطوارئ، وأنقذ عامل غرفة التبريد.',
+          map: window.LavaMineMap, rules: window.LavaMineRules,
+          availability: 'checking', accessMessage: '',
+        }),
       };
       let activeMine = 'stone';
       let ironAccessRequest = null;
       let goldAccessRequest = null;
       let crystalAccessRequest = null;
+      let lavaAccessRequest = null;
       const currentWorld = () => worlds[activeMine];
       const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
       const noteFor = (world, message) => { if (world === currentWorld()) note(message); };
@@ -3218,7 +3233,7 @@
         get session() { return currentWorld().session; },
         get budget() { return currentWorld().budget; },
         get currentMine() { return activeMine; },
-        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess()]).then(([ironOk]) => ironOk),
+        refreshWorlds: () => Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess(), refreshLavaAccess()]).then(([ironOk]) => ironOk),
         openMine: (id) => openMine(id || activeMine),
       };
       window.AdvMine = adv;
@@ -3309,6 +3324,28 @@
             if (crystalStatus) crystalStatus.textContent = 'الطبقة الرابعة · متاهة البلور والغرف المخفية';
           }
         }
+        const lavaButton = document.getElementById('adv-world-lava');
+        const lavaStatus = document.getElementById('adv-world-lava-status');
+        const lavaState = document.getElementById('adv-world-lava-state');
+        if (lavaButton) {
+          const lava = worlds.lava;
+          const unlocked = lava.availability === 'unlocked';
+          lavaButton.disabled = !unlocked;
+          lavaButton.setAttribute('aria-pressed', String(activeMine === 'lava'));
+          if (lava.availability === 'checking') {
+            if (lavaState) lavaState.textContent = 'جارٍ التحقق';
+            if (lavaStatus) lavaStatus.textContent = 'يتحقق الخادم من إكمال مهمة «استطلاع متاهة البلور»…';
+          } else if (lava.availability === 'locked') {
+            if (lavaState) lavaState.textContent = activeMine === 'lava' ? 'المحدد' : 'مقفل';
+            if (lavaStatus) lavaStatus.textContent = lava.accessMessage || 'أكمل «استطلاع متاهة البلور» لفتح منجم الحمم.';
+          } else if (lava.availability === 'error') {
+            if (lavaState) lavaState.textContent = 'غير متاح';
+            if (lavaStatus) lavaStatus.textContent = lava.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
+          } else {
+            if (lavaState) lavaState.textContent = activeMine === 'lava' ? 'المحدد' : 'متاح';
+            if (lavaStatus) lavaStatus.textContent = 'الطبقة الخامسة · بخار وإنقاذ طارئ';
+          }
+        }
       }
 
       function updateWorldChrome(world) {
@@ -3391,6 +3428,30 @@
           }
         })().finally(() => { crystalAccessRequest = null; });
         return crystalAccessRequest;
+      }
+
+      function refreshLavaAccess() {
+        if (lavaAccessRequest) return lavaAccessRequest;
+        const lava = worlds.lava;
+        lava.availability = 'checking';
+        lava.accessMessage = '';
+        updateWorldPicker();
+        lavaAccessRequest = (async () => {
+          try {
+            const payload = await post(lava, 'state', {});
+            lava.availability = payload.unlocked === true ? 'unlocked' : 'locked';
+            lava.accessMessage = payload.unlockReason || '';
+            if (payload.budget) lava.budget = payload.budget;
+            updateWorldPicker();
+            return lava.availability === 'unlocked';
+          } catch (_) {
+            lava.availability = 'error';
+            lava.accessMessage = 'تعذّر التحقق من الخادم. تأكد من الاتصال ثم أعد المحاولة.';
+            updateWorldPicker();
+            return false;
+          }
+        })().finally(() => { lavaAccessRequest = null; });
+        return lavaAccessRequest;
       }
 
       // Serialize every checkpoint/collect for each world. Failed input batches remain queued
@@ -3487,7 +3548,7 @@
           onBatch: (batch) => { void send(world, batch); },
           onCollect: () => { void collect(world); },
           renderWorldPicker: updateWorldPicker,
-          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess()]); },
+          onWorldPickerOpen: () => { void Promise.all([refreshIronAccess(), refreshGoldAccess(), refreshCrystalAccess(), refreshLavaAccess()]); },
           onSelectMine: (id) => { void switchMine(id); },
           onClassic: () => {
             // The clicker remains reachable; returning to the selected world restores its own
@@ -3548,6 +3609,10 @@
           pickerNote(worlds.crystal.accessMessage || 'أكمل مهمة «حمولة ذهبية» في منجم الذهب لفتح متاهة البلور.');
           return false;
         }
+        if (id === 'lava' && !(await refreshLavaAccess())) {
+          pickerNote(worlds.lava.accessMessage || 'أكمل مهمة «استطلاع متاهة البلور» لفتح منجم الحمم.');
+          return false;
+        }
         pickerNote('');
         if (id === activeMine) {
           currentWorld().scene?.closeAllSheets(false);
@@ -3593,6 +3658,10 @@
         }
         if (target.id === 'crystal' && !(await refreshCrystalAccess())) {
           note(target.accessMessage || 'أكمل مهمة «حمولة ذهبية» في منجم الذهب لفتح متاهة البلور.');
+          return false;
+        }
+        if (target.id === 'lava' && !(await refreshLavaAccess())) {
+          note(target.accessMessage || 'أكمل مهمة «استطلاع متاهة البلور» لفتح منجم الحمم.');
           return false;
         }
         if (target.id !== activeMine) return switchMine(target.id);

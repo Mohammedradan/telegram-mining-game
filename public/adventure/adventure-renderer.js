@@ -446,6 +446,7 @@
     const spec = P.MAP.rockfall;
     const rf = state && state.script && state.script.rockfall;
     if (!spec || !rf || !rf.fired || rf.resolved) return;
+    if (spec.hazardType === 'steam') { drawSteamRescue(ctx, P, spec, rf, cam, w, h, t, reduced); return; }
     const rub = spec.rubble;
     const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
     // Dust haze beyond the line: ochre gloom, barely breathing (static under reduced motion).
@@ -526,6 +527,62 @@
       ctx.beginPath();
       ctx.arc(wk.x, wk.y - 33, 3.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  function drawSteamRescue(ctx, P, spec, rf, cam, w, h, t, reduced) {
+    const rub = spec.rubble;
+    const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
+    if (visible(zone, cam, w, h)) {
+      ctx.fillStyle = rf.shutdown ? 'rgba(255, 95, 35, .06)' : 'rgba(244, 72, 28, .16)';
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      if (!rf.shutdown) {
+        for (let x = rub.x - 150; x < rub.x + 230; x += 64) {
+          const pulse = reduced ? 0.55 : 0.32 + 0.18 * (0.5 + 0.5 * Math.sin(t / 180 + x));
+          ctx.fillStyle = `rgba(255, 225, 190, ${pulse})`;
+          ctx.beginPath();
+          ctx.ellipse(x, rub.y - 54 - (reduced ? 0 : Math.sin(t / 240 + x) * 8), 13, 42, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    if (visible({ x: rub.x - 12, y: rub.y - rub.h - 12, w: rub.w + 24, h: rub.h + 12 }, cam, w, h)) {
+      // The jammed pressure cap is an actual mineable obstruction, not a decorative vent.
+      ctx.fillStyle = '#44352f';
+      ctx.fillRect(rub.x, rub.y - 22, rub.w, 22);
+      ctx.fillStyle = '#aeb8bd';
+      ctx.fillRect(rub.x + 8, rub.y - rub.h + 10, rub.w - 16, rub.h - 26);
+      ctx.fillStyle = '#e16c38';
+      ctx.fillRect(rub.x + 14, rub.y - rub.h + 16, rub.w - 28, 10);
+      ctx.strokeStyle = '#e8a86e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(rub.x + rub.w / 2, rub.y - rub.h + 32, 18, 0, Math.PI * 2);
+      ctx.moveTo(rub.x + rub.w / 2 - 25, rub.y - rub.h + 32);
+      ctx.lineTo(rub.x + rub.w / 2 + 25, rub.y - rub.h + 32);
+      ctx.moveTo(rub.x + rub.w / 2, rub.y - rub.h + 7);
+      ctx.lineTo(rub.x + rub.w / 2, rub.y - rub.h + 57);
+      ctx.stroke();
+      ctx.fillStyle = '#ffcc8a';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${Math.max(0, rf.hp)}/${rub.hp}`, rub.x + rub.w / 2, rub.y - rub.h - 4);
+    }
+    const worker = spec.worker;
+    if (visible({ x: worker.x - 26, y: worker.y - 46, w: 52, h: 46 }, cam, w, h)) {
+      const wave = reduced ? 0 : Math.sin(t / 300) * 4;
+      ctx.fillStyle = '#34302d';
+      ctx.fillRect(worker.x - 13, worker.y - 25, 26, 15);
+      ctx.fillStyle = '#f5a66b';
+      ctx.beginPath();
+      ctx.arc(worker.x, worker.y - 31, 12, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#e1d5ca';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(worker.x + 8, worker.y - 25);
+      ctx.lineTo(worker.x + 17, worker.y - 41 - wave);
+      ctx.stroke();
     }
   }
 
