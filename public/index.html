@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6">
   <link rel="stylesheet" href="/clicker.css?v=24">
-  <link rel="stylesheet" href="/adventure/adventure.css?v=2">
+  <link rel="stylesheet" href="/adventure/adventure.css?v=3">
   <link rel="stylesheet" href="/mining-layout.css?v=1">
   <link rel="stylesheet" href="/deep-dig.css?v=3">
   <link rel="stylesheet" href="/guide.css?v=1">
@@ -650,8 +650,13 @@
         </div>
       </div>
 
-      <!-- الجانب الأيسر: المهمة الحالية وتقدمها -->
+      <!-- الجانب الأيسر: اختيار المنجم والمهمة الحالية -->
       <div class="adv-hud adv-hud--left">
+        <button id="adv-worlds" class="adv-world-chip" type="button" aria-haspopup="dialog" aria-controls="adv-world-sheet" aria-expanded="false">
+          <svg class="adv-icon" aria-hidden="true"><use href="#i-dash"/></svg>
+          <span class="adv-world-chip-label"><b>المنجم الحالي</b><small id="adv-world-current">منجم الحجر</small></span>
+          <small class="adv-world-chip-action">تغيير</small>
+        </button>
         <section class="adv-plate adv-quest" aria-labelledby="adv-quest-title">
           <header><svg class="adv-icon" aria-hidden="true"><use href="#i-check"/></svg><h2 id="adv-quest-title">المهمة الحالية</h2></header>
           <p id="adv-quest-name">أول حمولة</p>
@@ -823,11 +828,35 @@
         </div>
       </div>
 
+      <!-- اختيار منطقة: الفتح يقرره الخادم، ولا تُقرأ أي حالة فتح من localStorage -->
+      <div id="adv-world-sheet" class="adv-sheet adv-world-sheet" hidden>
+        <div class="adv-sheet-card adv-royal-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-world-title">
+          <button id="adv-world-close" class="adv-sheet-x" type="button" aria-label="إغلاق اختيار المنجم"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          <header class="adv-sheet-head">
+            <h3 id="adv-world-title">اختر منجمًا</h3>
+            <p class="adv-sheet-lead">كل طبقة تحتفظ بتقدمها منفصلًا. فتح الطبقة الحديدية يتحقق منه الخادم.</p>
+          </header>
+          <div class="adv-world-options">
+            <button id="adv-world-stone" class="adv-world-option" type="button" data-mine-choice="stone" aria-pressed="true">
+              <span class="adv-world-option-icon adv-world-option-icon--stone"><svg class="adv-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></span>
+              <span class="adv-world-option-copy"><b>منجم الحجر</b><small>الطبقة الأولى · نحاس وآلات البداية</small></span>
+              <span id="adv-world-stone-status" class="adv-world-option-status">المحدد</span>
+            </button>
+            <button id="adv-world-iron" class="adv-world-option" type="button" data-mine-choice="iron" aria-pressed="false" disabled>
+              <span class="adv-world-option-icon adv-world-option-icon--iron"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></span>
+              <span class="adv-world-option-copy"><b>منجم الحديد</b><small id="adv-world-iron-status">جارٍ التحقق من الخادم…</small></span>
+              <span id="adv-world-iron-state" class="adv-world-option-status">جارٍ التحقق</span>
+            </button>
+          </div>
+          <p id="adv-world-picker-note" class="adv-overlay-note" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
       <!-- شاشة البداية/الإرشاد -->
       <div id="adv-overlay" class="adv-overlay">
         <div class="adv-overlay-card cv-frame">
-          <h2>منجم الحجر — الطبقة الأولى</h2>
-          <p class="adv-overlay-lead">اخرج من نقطة البداية، احفر العروق، كلّف عاملًا، وشغّل الحفارة والسير حتى تصل الحمولة إلى المخزن.</p>
+          <h2 id="adv-overlay-title">منجم الحجر — الطبقة الأولى</h2>
+          <p id="adv-overlay-lead" class="adv-overlay-lead">اخرج من نقطة البداية، احفر العروق، كلّف عاملًا، وشغّل الحفارة والسير حتى تصل الحمولة إلى المخزن.</p>
           <ul class="adv-overlay-keys">
             <li><b>حركة</b> الأسهم أو A/D أو العصا</li>
             <li><b>قفز</b> المسافة أو السهم الأعلى على السلم للتسلق</li>
@@ -835,6 +864,7 @@
             <li><b>تفاعل</b> E قرب الآلة أو المصعد أو المخزن</li>
           </ul>
           <div class="adv-overlay-actions">
+            <button id="adv-overlay-worlds" class="cv-btn adv-world-overlay-btn" type="button" aria-haspopup="dialog" aria-controls="adv-world-sheet">اختيار المنجم</button>
             <button id="adv-start" class="cv-btn cv-btn-gold" type="button">ابدأ المغامرة</button>
           </div>
           <p id="adv-overlay-note" class="adv-overlay-note" role="status"></p>
@@ -847,7 +877,7 @@
         <span class="ck-screen-title-icon"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></span>
         <span><b>منجم الأعماق المتقدمة</b><small>استكشف المناجم واجمع الخامات</small></span>
       </div>
-      <button id="adv-open" type="button" class="ck-adventure-open" aria-label="فتح عالم منجم الحجر">
+      <button id="adv-open" type="button" class="ck-adventure-open" aria-label="فتح عالم التعدين المحدد">
         <svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg>
         <span>عالم المنجم</span>
       </button>
@@ -1619,10 +1649,12 @@
   <script src="/cave-art.js?v=3"></script>
   <script src="/clicker-fx.js?v=6"></script>
   <script src="/adventure/stone-mine-map.js?v=1"></script>
+  <script src="/adventure/iron-mine-map.js?v=1"></script>
   <script src="/adventure/adventure-camera.js?v=1"></script>
   <script src="/adventure/stone-mine-rules.js?v=1"></script>
+  <script src="/adventure/iron-mine-rules.js?v=1"></script>
   <script src="/adventure/adventure-renderer.js?v=1"></script>
-  <script src="/adventure/adventure-scene.js?v=1"></script>
+  <script src="/adventure/adventure-scene.js?v=2"></script>
   <script src="/mine-world.js?v=5"></script>
   <script src="/mine-route-store.js?v=2"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
@@ -3106,22 +3138,63 @@
     // موقع الحفر: كل ضربة للمعدّن تمرّ من handleMine نفسه (طاقة + ذهب + عملية mine)؛ يعيد false حين ترفضها قلة الطاقة
     window.DigSite?.init({ swing: (x, y) => handleMine({ clientX: x, clientY: y, dig: true }), haptic });
     window.DigSite?.setRefresh?.(() => bootstrap());
-    // ===== عالم منجم الحجر (P2) =====
-    // المشهد يقرأ state للعرض فقط. كل تغيير في العالم يمرّ عبر /api/adventure/mine/*،
-    // والخادم يعيد تشغيل نفس سجل الأوامر بقواعد حتمية ثم يُرجع اللقطة السلطوية.
+    // ===== عوالم المغامرة (منجم الحجر + منجم الحديد) =====
+    // لكل طبقة قواعد وخريطة وجلسة خادمية مستقلّة. التبديل يعيد تركيب المشهد نفسه
+    // بالاعتماديات الجديدة، بينما يبقى الخادم مصدر الحقيقة لكل لقطة ومكافأة.
     (function mountAdventureMine() {
       if (!window.AdventureScene || !document.getElementById('adv-canvas')) return;
       const money = (n) => (typeof fmt === 'function' ? fmt(n) : String(Math.floor(Number(n) || 0)));
       const sceneEl = document.getElementById('adv-scene');
       const classicEl = document.getElementById('ck-stage');
+      const canvas = document.getElementById('adv-canvas');
       const noteEl = document.getElementById('adv-overlay-note');
-      const adv = { scene: null, session: null, budget: null };
+      const pickerNoteEl = document.getElementById('adv-world-picker-note');
+      const makeWorld = (config) => ({
+        ...config,
+        session: null,
+        budget: null,
+        chain: Promise.resolve(),
+        pendingBatches: [],
+        sending: false,
+        openingPromise: null,
+        scene: null,
+        sceneLoaded: false,
+      });
+      const worlds = {
+        stone: makeWorld({
+          id: 'stone', endpoint: 'mine',
+          label: 'منجم الحجر', title: 'منجم الحجر — الطبقة الأولى',
+          lead: 'اخرج من نقطة البداية، احفر العروق، كلّف عاملًا، وشغّل الحفارة والسير حتى تصل الحمولة إلى المخزن.',
+          map: window.StoneMineMap, rules: window.StoneMineRules,
+          availability: 'unlocked', accessMessage: '',
+        }),
+        iron: makeWorld({
+          id: 'iron', endpoint: 'iron',
+          label: 'منجم الحديد', title: 'منجم الحديد — الطبقة الثانية',
+          lead: 'استخرج الحديد، كلّف العاملين، وشغّل المكبس والسير الناقل حتى تصل الحمولة إلى المخزن.',
+          map: window.IronMineMap, rules: window.IronMineRules,
+          availability: 'checking', accessMessage: '',
+        }),
+      };
+      let activeMine = 'stone';
+      let ironAccessRequest = null;
+      const currentWorld = () => worlds[activeMine];
+      const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
+      const noteFor = (world, message) => { if (world === currentWorld()) note(message); };
+      const pickerNote = (message) => { if (pickerNoteEl) pickerNoteEl.textContent = message || ''; };
+      const adv = {
+        classic: false,
+        get scene() { return currentWorld().scene; },
+        get session() { return currentWorld().session; },
+        get budget() { return currentWorld().budget; },
+        get currentMine() { return activeMine; },
+        refreshWorlds: () => refreshIronAccess(),
+        openMine: (id) => openMine(id || activeMine),
+      };
       window.AdvMine = adv;
 
-      const note = (message) => { if (noteEl) noteEl.textContent = message || ''; };
-
-      const post = async (route, body) => {
-        const response = await fetch(`/api/adventure/mine/${route}`, {
+      const post = async (world, route, body) => {
+        const response = await fetch(`/api/adventure/${world.endpoint}/${route}`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(body || {}),
@@ -3131,146 +3204,284 @@
         return payload;
       };
 
-      // One request at a time: a checkpoint that overtakes another would desync the seq.
-      let chain = Promise.resolve();
-      let lastBatch = null;
-      const send = (batch) => {
-        if (!batch || !batch.ops || !batch.ops.length || !adv.session) return chain;
-        chain = chain.then(async () => {
-          try {
-            const receipt = await post('checkpoint', { id: adv.session.id, seq: adv.session.seq + 1, ops: batch.ops });
-            adv.session.seq = receipt.session.seq;
-            if (receipt.budget) adv.budget = receipt.budget;
-            adv.scene?.adoptAuthoritative(receipt.snapshot);
-            note(receipt.rejected ? `${receipt.rejected} أمر رُفض من الخادم — الحالة اتبعتها كما هي` : '');
-            return receipt;
-          } catch (error) {
-            // Keep the ops so the next flush can retry them; the seq was never accepted.
-            lastBatch = batch;
-            note(error.message);
-            throw error;
-          }
-        }).catch(() => {});
-        return chain;
-      };
-      window.AdvMineSend = (batch) => send(batch);
-
-      const collect = () => {
-        if (!adv.session) {
-          adv.scene?.toast?.('افتح اتصال المنجم أولاً', 'warn');
-          return chain;
+      function updateWorldPicker() {
+        const currentLabel = document.getElementById('adv-world-current');
+        if (currentLabel) currentLabel.textContent = currentWorld().label;
+        const stoneButton = document.getElementById('adv-world-stone');
+        if (stoneButton) {
+          stoneButton.setAttribute('aria-pressed', String(activeMine === 'stone'));
+          const status = document.getElementById('adv-world-stone-status');
+          if (status) status.textContent = activeMine === 'stone' ? 'المحدد' : 'متاح';
         }
-        // Flush any pending ops (e.g. a recent unload) in the same serialized chain first,
-        // so the server sees the warehouse inventory before draining it into state.ores.
-        adv.scene?.flush();
-        chain = chain.then(async () => {
+        const ironButton = document.getElementById('adv-world-iron');
+        const ironStatus = document.getElementById('adv-world-iron-status');
+        const ironState = document.getElementById('adv-world-iron-state');
+        if (!ironButton) return;
+        const iron = worlds.iron;
+        const unlocked = iron.availability === 'unlocked';
+        ironButton.disabled = !unlocked;
+        ironButton.setAttribute('aria-pressed', String(activeMine === 'iron'));
+        if (iron.availability === 'checking') {
+          if (ironState) ironState.textContent = 'جارٍ التحقق';
+          if (ironStatus) ironStatus.textContent = 'يتحقق الخادم من إكمال مهمة «أول حمولة»…';
+        } else if (iron.availability === 'locked') {
+          if (ironState) ironState.textContent = activeMine === 'iron' ? 'المحدد' : 'مقفل';
+          if (ironStatus) ironStatus.textContent = iron.accessMessage || 'أكمل «أول حمولة» في منجم الحجر لفتح هذه الطبقة.';
+        } else if (iron.availability === 'error') {
+          if (ironState) ironState.textContent = 'غير متاح';
+          if (ironStatus) ironStatus.textContent = iron.accessMessage || 'تعذّر التحقق من الخادم. أعد المحاولة.';
+        } else {
+          if (ironState) ironState.textContent = activeMine === 'iron' ? 'المحدد' : 'متاح';
+          if (ironStatus) ironStatus.textContent = 'الطبقة الثانية · حديد وآلات أثقل';
+        }
+      }
+
+      function updateWorldChrome(world) {
+        sceneEl.dataset.mine = world.id;
+        const title = document.getElementById('adv-overlay-title');
+        if (title) title.textContent = world.title;
+        const lead = document.getElementById('adv-overlay-lead');
+        if (lead) lead.textContent = world.lead;
+        if (canvas) canvas.setAttribute('aria-label', `${world.title}: تحرّك بالأسهم أو عصا التحكم، اقفز بالمسافة، احفر بزر الحفر، وتفاعل مع الآلات والعامل`);
+        updateWorldPicker();
+      }
+
+      function refreshIronAccess() {
+        if (ironAccessRequest) return ironAccessRequest;
+        const iron = worlds.iron;
+        iron.availability = 'checking';
+        iron.accessMessage = '';
+        updateWorldPicker();
+        ironAccessRequest = (async () => {
           try {
-            const nextSeq = (adv.session.collectSeq || 0) + 1;
-            const receipt = await post('collect', { id: adv.session.id, seq: nextSeq });
-            adv.session.collectSeq = nextSeq;
-            if (receipt.budget) adv.budget = receipt.budget;
-            adv.scene?.adoptAuthoritative(receipt.snapshot);
-            if (receipt.collected && typeof state !== 'undefined' && state.ores) {
-              for (const [ore, n] of Object.entries(receipt.collected)) {
-                state.ores[ore] = Math.max(0, Math.floor(Number(state.ores[ore]) || 0) + Math.floor(Number(n) || 0));
-              }
-              updateUI();
-            }
-            adv.scene?.toast?.(
-              receipt.capped
-                ? `شُحن ${receipt.amount} خامة لحسابك ✓ (بلغت السقف اليومي)`
-                : `شُحن ${receipt.amount} خامة لحسابك ✓`,
-              'ok',
-            );
-            haptic('success');
-            return receipt;
-          } catch (error) {
-            adv.scene?.toast?.(error.message || 'تعذّر شحن الخام', 'warn');
-            note(error.message);
-            throw error;
+            const payload = await post(iron, 'state', {});
+            iron.availability = payload.unlocked === true ? 'unlocked' : 'locked';
+            iron.accessMessage = payload.unlockReason || '';
+            if (payload.budget) iron.budget = payload.budget;
+            updateWorldPicker();
+            return iron.availability === 'unlocked';
+          } catch (_) {
+            iron.availability = 'error';
+            iron.accessMessage = 'تعذّر التحقق من الخادم. تأكد من الاتصال ثم أعد المحاولة.';
+            updateWorldPicker();
+            return false;
           }
-        }).catch(() => {});
-        return chain;
+        })().finally(() => { ironAccessRequest = null; });
+        return ironAccessRequest;
+      }
+
+      // Serialize every checkpoint/collect for each world. Failed input batches remain queued
+      // in memory and can be retried when that world is visited again; no zone can consume
+      // another zone's session id or sequence number.
+      function drainWorld(world) {
+        if (world.sending || !world.session) return world.chain;
+        world.sending = true;
+        const run = world.chain.catch(() => {}).then(async () => {
+          while (world.pendingBatches.length && world.session) {
+            const batch = world.pendingBatches[0];
+            try {
+              const receipt = await post(world, 'checkpoint', {
+                id: world.session.id,
+                seq: world.session.seq + 1,
+                ops: batch.ops,
+              });
+              world.pendingBatches.shift();
+              world.session.seq = receipt.session.seq;
+              if (receipt.budget) world.budget = receipt.budget;
+              world.scene?.adoptAuthoritative(receipt.snapshot);
+              noteFor(world, receipt.rejected ? `${receipt.rejected} أمر رُفض من الخادم — الحالة اتبعتها كما هي` : '');
+            } catch (error) {
+              noteFor(world, error.message);
+              break;
+            }
+          }
+        });
+        world.chain = run.finally(() => { world.sending = false; });
+        return world.chain;
+      }
+
+      const send = (world, batch) => {
+        if (!batch || !Array.isArray(batch.ops) || !batch.ops.length || !world.session) return world.chain;
+        world.pendingBatches.push(batch);
+        return drainWorld(world);
       };
-      window.AdvMineCollect = collect;
+      window.AdvMineSend = (batch) => send(currentWorld(), batch);
+
+      const collect = (world) => {
+        if (!world.session) {
+          world.scene?.toast?.('افتح اتصال المنجم أولاً', 'warn');
+          return world.chain;
+        }
+        // Flush before collecting so the silo never overtakes a recent unload operation.
+        world.scene?.flush();
+        world.chain = world.chain.catch(() => {}).then(async () => {
+          if (world.pendingBatches.length) throw new Error('تعذّر حفظ أوامر المنجم؛ أعد المحاولة قبل الشحن');
+          const nextSeq = (world.session.collectSeq || 0) + 1;
+          const receipt = await post(world, 'collect', { id: world.session.id, seq: nextSeq });
+          world.session.collectSeq = nextSeq;
+          if (receipt.budget) world.budget = receipt.budget;
+          world.scene?.adoptAuthoritative(receipt.snapshot);
+          if (receipt.collected && typeof state !== 'undefined' && state.ores) {
+            for (const [ore, n] of Object.entries(receipt.collected)) {
+              state.ores[ore] = Math.max(0, Math.floor(Number(state.ores[ore]) || 0) + Math.floor(Number(n) || 0));
+            }
+            updateUI();
+          }
+          world.scene?.toast?.(
+            receipt.capped
+              ? `شُحن ${receipt.amount} خامة لحسابك ✓ (بلغت السقف اليومي)`
+              : `شُحن ${receipt.amount} خامة لحسابك ✓`,
+            'ok',
+          );
+          haptic('success');
+          return receipt;
+        }).catch((error) => {
+          world.scene?.toast?.(error.message || 'تعذّر شحن الخام', 'warn');
+          noteFor(world, error.message);
+        });
+        return world.chain;
+      };
+      window.AdvMineCollect = () => collect(currentWorld());
 
       const progView = () => (serverMode && profile?.progress ? profile.progress : null);
-      window.AdventureScene.init({
-        gold: () => (typeof state !== 'undefined' ? money(state.gold) : '0'),
-        energy: () => (typeof state !== 'undefined' ? money(state.energy) : '0'),
-        budget: () => adv.budget,
-        xpPercent: () => {
-          const p = progView();
-          return p && p.needed > 0 ? (p.current / p.needed) * 100 : 0;
-        },
-        levelText: () => {
-          const p = progView();
-          const lvl = p ? p.level : (typeof state !== 'undefined' ? Math.floor((state.totalEarned || 0) / 5000) + 1 : 1);
-          return `المستوى ${lvl}`;
-        },
-        onBatch: (batch) => { send(batch); },
-        onCollect: () => { collect(); },
-        onClassic: () => {
-          // The classic clicker screen stays fully reachable: it owns the tested economy
-          // path (handleMine/handleBuy). The adventure view is the default, not the only view.
-          sceneEl.hidden = true;
-          classicEl.hidden = false;
-          adv.classic = true;
-          window.AdvMine?.scene?.hide();
-          window.DigSite?.onTab?.('mining');
-          haptic('light');
-        },
-        onReady: (scene) => { adv.scene = scene; },
-      });
+      function mountWorld(world) {
+        world.sceneLoaded = false;
+        world.scene = window.AdventureScene.init({
+          rules: world.rules,
+          map: world.map,
+          gold: () => (typeof state !== 'undefined' ? money(state.gold) : '0'),
+          energy: () => (typeof state !== 'undefined' ? money(state.energy) : '0'),
+          budget: () => world.budget,
+          xpPercent: () => {
+            const p = progView();
+            return p && p.needed > 0 ? (p.current / p.needed) * 100 : 0;
+          },
+          levelText: () => {
+            const p = progView();
+            const lvl = p ? p.level : (typeof state !== 'undefined' ? Math.floor((state.totalEarned || 0) / 5000) + 1 : 1);
+            return `المستوى ${lvl}`;
+          },
+          onBatch: (batch) => { void send(world, batch); },
+          onCollect: () => { void collect(world); },
+          renderWorldPicker: updateWorldPicker,
+          onWorldPickerOpen: () => { void refreshIronAccess(); },
+          onSelectMine: (id) => { void switchMine(id); },
+          onClassic: () => {
+            // The clicker remains reachable; returning to the selected world restores its own
+            // independent session and the server-authoritative snapshot.
+            sceneEl.hidden = true;
+            classicEl.hidden = false;
+            adv.classic = true;
+            world.scene?.hide();
+            window.DigSite?.onTab?.('mining');
+            haptic('light');
+          },
+          onReady: (scene) => { world.scene = scene; },
+        });
+        return world.scene;
+      }
 
-      // The session opens on the first visit to the mining tab, not on page load: a player
-      // who never opens the mine does not consume a session.
-      let opening = false;
-      const begin = async () => {
-        if (adv.session || opening) return;
-        opening = true;
-        try {
-          const payload = await post('start', {});
-          adv.session = {
-            id: payload.session.id,
-            seq: payload.session.seq,
-            collectSeq: payload.session.collectSeq || 0,
-          };
-          if (payload.budget) adv.budget = payload.budget;
-          const nameEl = document.getElementById('adv-name');
-          const uname = document.getElementById('username')?.textContent?.trim();
-          if (nameEl && uname) nameEl.textContent = uname;
-          adv.scene?.adoptAuthoritative(payload.snapshot);
-          note(payload.resumed ? 'استُعيد منجمك من آخر حفظ.' : '');
-        } catch (error) {
-          note(error.message);
-        } finally {
-          opening = false;
+      async function begin(world) {
+        if (world.sceneLoaded && world.session) return true;
+        if (world.openingPromise) return world.openingPromise;
+        world.openingPromise = (async () => {
+          try {
+            const payload = await post(world, 'start', {});
+            world.session = {
+              id: payload.session.id,
+              seq: payload.session.seq,
+              collectSeq: payload.session.collectSeq || 0,
+            };
+            if (payload.budget) world.budget = payload.budget;
+            const nameEl = document.getElementById('adv-name');
+            const uname = document.getElementById('username')?.textContent?.trim();
+            if (nameEl && uname) nameEl.textContent = uname;
+            world.scene?.adoptAuthoritative(payload.snapshot);
+            world.sceneLoaded = true;
+            noteFor(world, payload.resumed ? 'استُعيد منجمك من آخر حفظ.' : '');
+            if (world.pendingBatches.length) void drainWorld(world);
+            return true;
+          } catch (error) {
+            world.sceneLoaded = false;
+            noteFor(world, error.message);
+            return false;
+          }
+        })().finally(() => { world.openingPromise = null; });
+        return world.openingPromise;
+      }
+
+      async function switchMine(id) {
+        const target = worlds[id];
+        if (!target || !target.map || !target.rules) return false;
+        if (id === 'iron' && !(await refreshIronAccess())) {
+          pickerNote(worlds.iron.accessMessage || 'أكمل مهمة «أول حمولة» في منجم الحجر لفتح الطبقة الحديدية.');
+          return false;
         }
-      };
-      const openAdventure = async () => {
+        pickerNote('');
+        if (id === activeMine) {
+          currentWorld().scene?.closeAllSheets(false);
+          return true;
+        }
+
+        const previous = currentWorld();
+        if (previous.openingPromise) await previous.openingPromise;
+        previous.scene?.closeAllSheets(true);
+        previous.scene?.hide();
+        previous.scene?.flush();
+        await previous.chain;
+        previous.scene?.destroy();
+        previous.scene = null;
+        previous.sceneLoaded = false;
+
+        const sheet = document.getElementById('adv-world-sheet');
+        if (sheet) sheet.hidden = true;
+        const selector = document.getElementById('adv-worlds');
+        if (selector) selector.setAttribute('aria-expanded', 'false');
+        activeMine = id;
+        adv.classic = false;
+        classicEl.hidden = true;
+        sceneEl.hidden = false;
+        updateWorldChrome(target);
+        mountWorld(target);
+        target.scene?.show();
+        await begin(target);
+        haptic('light');
+        return true;
+      }
+
+      async function openMine(id) {
+        const target = worlds[id || activeMine];
+        if (!target || !target.map || !target.rules) return false;
+        if (target.id === 'iron' && !(await refreshIronAccess())) {
+          note(target.accessMessage || 'أكمل مهمة «أول حمولة» في منجم الحجر لفتح الطبقة الحديدية.');
+          return false;
+        }
+        if (target.id !== activeMine) return switchMine(target.id);
         classicEl.hidden = true;
         sceneEl.hidden = false;
         adv.classic = false;
-        window.AdvMine?.scene?.show();
-        await begin();
-        haptic('light');
-      };
-      document.getElementById('adv-start')?.addEventListener('click', begin);
-      document.getElementById('adv-open')?.addEventListener('click', () => { void openAdventure(); });
+        updateWorldChrome(target);
+        target.scene?.show();
+        const opened = await begin(target);
+        if (opened) haptic('light');
+        return opened;
+      }
+
+      // Mount the default world once; other maps are loaded into this same scene on selection.
+      mountWorld(worlds.stone);
+      updateWorldChrome(worlds.stone);
+      document.getElementById('adv-start')?.addEventListener('click', () => { void begin(currentWorld()); });
+      document.getElementById('adv-open')?.addEventListener('click', () => { void openMine(activeMine); });
 
       // Leaving the tab or hiding the page must not lose the last few seconds of work.
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) window.AdvMine?.scene?.flush();
-        else if (!sceneEl.hidden && document.getElementById('tab-mining')?.classList.contains('active')) window.AdvMine?.scene?.show();
+        if (document.hidden) currentWorld().scene?.flush();
+        else if (!sceneEl.hidden && document.getElementById('tab-mining')?.classList.contains('active')) currentWorld().scene?.show();
       });
-      window.addEventListener('beforeunload', () => { window.AdvMine?.scene?.flush(); });
-      // The classic view stays the default until the player opens the adventure tab; this
-      // keeps the already-tested clicker economy reachable while the world is introduced.
-      if (sceneEl && classicEl) {
-        sceneEl.hidden = true;
-        classicEl.hidden = false;
-      }
+      window.addEventListener('beforeunload', () => { currentWorld().scene?.flush(); });
+      // The classic view stays the default until the player opens a mine.
+      sceneEl.hidden = true;
+      classicEl.hidden = false;
     })();
     // المرشد (عرض فقط): يقرأ state ولا يكتب ذهباً ولا عمليات؛ يبدأ بعد اعتماد حالة الخادم كي لا يبدو اللاعب القديم جديداً
     window.Guide?.init({
@@ -3287,7 +3498,10 @@
     setTimeout(resizeAdventureCanvas, 50);
     // جسر منجم المنصّة ينتظر انحسم bootstrap (نجاحاً أو فشلاً) قبل أن يُعرف إن كان للاعب هوية خادمية
     window.platformReady = bootstrap(); // محاولة المزامنة مع الخادم — عند الفشل نكمل محلياً
-    window.platformReady.then(() => window.Guide?.start?.());
+    window.platformReady.then(() => {
+      window.Guide?.start?.();
+      void window.AdvMine?.refreshWorlds?.();
+    });
   </script>
   <!-- جسر منجم المنصّة: يربط مشهد اللعبة بواجهات المزامنة والمصادقة أعلاه -->
   <script src="/platform-bridge.js?v=3"></script>

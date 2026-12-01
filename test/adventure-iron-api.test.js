@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const StoneRules = require('../public/adventure/stone-mine-rules');
+const IronRules = require('../public/adventure/iron-mine-rules');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mining-iron-'));
 const file = path.join(dir, 'game.db');
@@ -42,6 +43,13 @@ async function launch() {
 
 async function post(name, route, body = {}) {
   const response = await fetch(`http://127.0.0.1:${port}/api/adventure/iron/${route}`, {
+    method: 'POST', headers: headers(name), body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function postStone(name, route, body = {}) {
+  const response = await fetch(`http://127.0.0.1:${port}/api/adventure/mine/${route}`, {
     method: 'POST', headers: headers(name), body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };
@@ -81,21 +89,23 @@ async function seedSession(name, stateKey, session) {
   }
 }
 
+const seededSession = (sessionId, snapshot) => ({
+  sessionId,
+  startedAt: Date.now(),
+  seq: 0,
+  lastDigest: null,
+  lastReceipt: null,
+  snapshot,
+  oreDay: new Date().toISOString().slice(0, 10),
+  oreCollected: 0,
+});
+
 const completedStoneSession = () => {
   const s = StoneRules.freshState();
   s.mission.counters = { copper: 8, iron: 0, gold: 0, crystal: 0, assigned: 1, machinesOn: 2, delivered: 8 };
   s.mission.completed = true;
   s.status = 'won';
-  return {
-    sessionId: 'seeded-stone',
-    startedAt: Date.now(),
-    seq: 0,
-    lastDigest: null,
-    lastReceipt: null,
-    snapshot: StoneRules.snapshotOf(s),
-    oreDay: new Date().toISOString().slice(0, 10),
-    oreCollected: 0,
-  };
+  return seededSession('seeded-stone', StoneRules.snapshotOf(s));
 };
 
 before(launch);
@@ -106,19 +116,38 @@ test('the iron endpoint requires authentication', async () => {
   assert.equal(response.status, 401);
 });
 
-test('iron start is refused while the stone mission is incomplete — and the refusal creates nothing', async () => {
+test('iron state exposes the server-owned lock and start is refused until stone-1 is complete', async () => {
+  const lockedState = await post('locked', 'state');
+  assert.equal(lockedState.status, 200);
+  assert.equal(lockedState.body.unlocked, false);
+  assert.match(lockedState.body.unlockReason, /أول حمولة/);
+  assert.equal(lockedState.body.snapshot, null);
+
+  // Even a stale or forged live Iron session in storage must not bypass the gate on resume.
+  await seedSession('locked', 'adventureIron', seededSession('seeded-iron', IronRules.snapshotOf(IronRules.freshState())));
   const refused = await post('locked', 'start');
   assert.equal(refused.status, 403);
   assert.match(refused.body.error, /أول حمولة/);
-  // No iron session may exist behind the refusal.
+  const checkpoint = await post('locked', 'checkpoint', {
+    id: 'seeded-iron', seq: 1, ops: [{ t: 'i', mask: IronRules.INPUT.RIGHT, ticks: 1 }],
+  });
+  assert.equal(checkpoint.status, 403, 'a stale Iron session cannot keep moving behind the lock');
+  const collect = await post('locked', 'collect', { id: 'seeded-iron', seq: 1 });
+  assert.equal(collect.status, 403, 'a stale Iron session cannot collect behind the lock');
+  // No iron session may be exposed behind the refusal.
   const state = await post('locked', 'state');
+  assert.equal(state.body.unlocked, false);
+  assert.equal(state.body.session, null);
   assert.equal(state.body.snapshot, null);
 });
 
 test('iron opens once the stored stone snapshot shows the mission complete', async () => {
   // The first authenticated call creates the user row.
-  await post('hero', 'state');
+  const locked = await post('hero', 'state');
+  assert.equal(locked.body.unlocked, false);
   await seedSession('hero', 'adventureMine', completedStoneSession());
+  const opened = await post('hero', 'state');
+  assert.equal(opened.body.unlocked, true);
   const started = await post('hero', 'start');
   assert.equal(started.status, 200);
   assert.equal(started.body.snapshot.mapId, 'iron-mine');
@@ -146,6 +175,13 @@ test('iron progress persists server-side across a simulated revisit', async () =
   const state = await post('hero', 'state');
   assert.equal(state.body.snapshot.mapId, 'iron-mine');
   assert.ok(state.body.snapshot.player.x >= saved.body.snapshot.player.x);
+
+  // The iron checkpoint is stored under adventureIron; the completed Stone Mine is still
+  // its own snapshot and is not replaced by the currently active layer.
+  const stone = await postStone('hero', 'state');
+  assert.equal(stone.body.snapshot.mapId, 'stone-mine');
+  assert.equal(stone.body.snapshot.mission.id, 'stone-1');
+  assert.equal(stone.body.snapshot.mission.completed, true);
 });
 
 test('iron collect on an empty silo is refused; the shared seq rules hold', async () => {

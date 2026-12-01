@@ -28,15 +28,16 @@
     root.AdventureScene = {
       create: (options) => factory(options).create(options),
       init: (hooks) => {
+        const overrides = hooks || {};
         const deps = {
           doc: root.document,
           win: root,
-          rules: root.StoneMineRules,
-          map: root.StoneMineMap,
+          rules: overrides.rules || root.StoneMineRules,
+          map: overrides.map || root.StoneMineMap,
           camera: root.AdventureCamera,
           renderer: root.AdventureRenderer,
         };
-        return factory(deps).create(Object.assign({}, deps, hooks || {}));
+        return factory(deps).create(Object.assign({}, deps, overrides));
       },
     };
   }
@@ -230,7 +231,7 @@
         case 'unknown-action': return 'أمر غير معروف';
         case 'broken': return 'الآلة معطلة — أصلحها أولاً';
         case 'not-broken': return 'الآلة سليمة ولا تحتاج إصلاحاً';
-        case 'no-parts': return 'لا توجد قطع غيار — صنّع قطعة من النحاس';
+        case 'no-parts': return 'لا توجد قطع غيار — صنّع قطعة من الخام المتاح';
         case 'parts-full': return 'مخزون قطع الغيار ممتلئ';
         case 'no-copper': return 'تحتاج خامتي نحاس لتصنيع قطعة غيار';
         case 'no-iron': return 'تحتاج خامتين حديد لتصنيع قطعة غيار';
@@ -370,13 +371,23 @@
     }
 
     function labelOf(spec) {
-      switch (spec.kind) {
+      if (spec && spec.label) return spec.label;
+      switch (spec && spec.kind) {
         case 'drill': return 'الحفارة';
         case 'conveyor': return 'السير الناقل';
         case 'cart': return 'العربة';
         case 'warehouse': return 'المخزن';
         default: return 'الآلة';
       }
+    }
+
+    function machineSpecOfKind(kind) {
+      return map.MAP.machines.find((spec) => spec.kind === kind) || null;
+    }
+
+    function machineStateOfKind(kind) {
+      const spec = machineSpecOfKind(kind);
+      return spec ? state.machines[spec.id] || null : null;
     }
 
     function unload() {
@@ -397,10 +408,10 @@
     }
 
     // ------------------------------------------------------------------ operational sheets
-    const SHEET_IDS = ['adv-crew-sheet', 'adv-control-sheet', 'adv-repair-sheet', 'adv-warehouse-sheet'];
+    const SHEET_IDS = ['adv-world-sheet', 'adv-crew-sheet', 'adv-control-sheet', 'adv-repair-sheet', 'adv-warehouse-sheet'];
     let selectedWorker = null;
     let selectedRobot = null;
-    let selectedRepairMachineId = 'drill-1';
+    let selectedRepairMachineId = (machineSpecOfKind('drill') || map.MAP.machines[0] || {}).id || '';
 
     function closeAllSheets(keepPaused) {
       let closedAny = false;
@@ -408,6 +419,7 @@
         const el = $(id);
         if (el && !el.hidden) {
           el.hidden = true;
+          if (id === 'adv-world-sheet') $('adv-worlds')?.setAttribute('aria-expanded', 'false');
           closedAny = true;
         }
       }
@@ -423,13 +435,24 @@
       if (!sheet) return;
       closeAllSheets(true);
       sheet.hidden = false;
+      if (id === 'adv-world-sheet') $('adv-worlds')?.setAttribute('aria-expanded', 'true');
       paused = true;
       releaseAll();
       if (renderFn) renderFn();
       if (focusId && $(focusId)) $(focusId).focus();
     }
 
+    function openWorldSheet() {
+      openSheetById('adv-world-sheet', opts.renderWorldPicker, 'adv-world-close');
+      if (opts.onWorldPickerOpen) opts.onWorldPickerOpen();
+    }
+    function closeWorldSheet() {
+      closeAllSheets(false);
+    }
+
     function refreshOpenSheet() {
+      const worlds = $('adv-world-sheet');
+      if (worlds && !worlds.hidden && opts.renderWorldPicker) opts.renderWorldPicker();
       const crew = $('adv-crew-sheet');
       if (crew && !crew.hidden) renderCrewSheet();
       const ctrl = $('adv-control-sheet');
@@ -611,7 +634,7 @@
 
     function productionPerMin() {
       let rate = 0;
-      const drill = state.machines['drill-1'];
+      const drill = machineStateOfKind('drill');
       if (drill && !drill.broken && drill.status === 'working') {
         rate += Math.round((60 * rules.FPS) / (rules.DRILL_PERIOD || 150));
       }
@@ -735,7 +758,7 @@
       const worn = machSpecs
         .slice()
         .sort((a, b) => ((state.machines[b.id] && state.machines[b.id].wear) || 0) - ((state.machines[a.id] && state.machines[a.id].wear) || 0))[0];
-      return (worn && worn.id) || 'drill-1';
+      return (worn && worn.id) || (machSpecs[0] && machSpecs[0].id) || '';
     }
 
     function openRepairSheet(machineId) {
@@ -828,7 +851,7 @@
         const mechanic = Object.values(state.crew).find((w) => w.role === 'mechanic');
         if (!repairSite || !mechanic) {
           dispatchBtn.disabled = true;
-          dispatchBtn.textContent = 'الإصلاح الآلي متاح للحفارة فقط';
+          dispatchBtn.textContent = 'الإصلاح الآلي غير متاح لهذه الآلة';
         } else if (mechanic.site === repairSite.id) {
           dispatchBtn.disabled = true;
           dispatchBtn.textContent = 'فني الصيانة في طريقه / يصلح حالياً…';
@@ -856,9 +879,9 @@
       const capBar = $('adv-silo-cap-bar');
       if (capBar) capBar.style.width = `${pct}%`;
 
-      const inTransit = ((state.machines['drill-1'] && state.machines['drill-1'].buffer) || 0)
-        + ((state.machines['conveyor-1'] && state.machines['conveyor-1'].cargo) || 0)
-        + ((state.machines['cart-1'] && state.machines['cart-1'].cargo) || 0);
+      const inTransit = (machineStateOfKind('drill')?.buffer || 0)
+        + (machineStateOfKind('conveyor')?.cargo || 0)
+        + (machineStateOfKind('cart')?.cargo || 0);
       setText('adv-silo-transit', `قيد النقل على الخط والعربة: ${inTransit} خامة · في الحقيبة: ${rules.bagTotal(state)}/${rules.BAG_CAPACITY}`);
 
       const oresEl = $('adv-silo-ores');
@@ -934,35 +957,35 @@
       const track = fill && fill.parentElement;
       if (track) track.setAttribute('aria-valuenow', String(pct));
 
-      // Mission checklist: real counters, nothing inferred.
+      // Mission checklist comes from the selected mine's data, never from the presentation.
       const steps = $('adv-quest-steps');
+      const mission = map.MAP.mission;
       if (steps) {
-        const items = [
-          ['mined', 'احفر 3 خامات', Math.min(3, counters.copper + counters.iron + counters.gold + counters.crystal), 3],
-          ['assigned', 'كلّف عاملًا بموقع', Math.min(1, counters.assigned), 1],
-          ['machinesOn', 'شغّل الحفارة والسير', Math.min(2, counters.machinesOn), 2],
-          ['delivered', 'سلّم 10 خامات للمخزن', Math.min(10, counters.delivered), 10],
-        ];
-        const signature = items.map((i) => `${i[1]}:${i[2]}`).join('|') + state.mission.completed;
+        const items = (mission.steps || []).map((step) => ({
+          id: step.id,
+          label: step.label,
+          value: Math.min(Number(step.target) || 0, Number(counters[step.counter]) || 0),
+          target: Number(step.target) || 0,
+        }));
+        const signature = items.map((item) => `${item.id}:${item.value}`).join('|') + state.mission.completed;
         if (steps.dataset.sig !== signature) {
           steps.dataset.sig = signature;
           steps.textContent = '';
-          for (const [key, label, value, target] of items) {
+          for (const item of items) {
             const li = doc.createElement('li');
-            li.className = value >= target ? 'is-done' : '';
+            li.className = item.value >= item.target ? 'is-done' : '';
             const box = doc.createElement('i');
-            if (value >= target) box.className = 'is-check';
+            if (item.value >= item.target) box.className = 'is-check';
             const span = doc.createElement('span');
-            span.textContent = label;
+            span.textContent = item.label;
             const num = doc.createElement('em');
-            num.textContent = `${value}/${target}`;
+            num.textContent = `${item.value}/${item.target}`;
             li.append(box, span, num);
-            void key;
             steps.append(li);
           }
         }
       }
-      setText('adv-quest-name', state.mission.completed ? 'اكتملت المهمة ✓' : 'أول حمولة');
+      setText('adv-quest-name', state.mission.completed ? 'اكتملت المهمة ✓' : mission.title || 'مهمة المنجم');
 
       // Context buttons: enabled only where the action is genuinely possible.
       const c = contextOf();
@@ -1301,6 +1324,18 @@
       if (!selectedRobot) return;
       const result = issue('repair_robot', { robotId: selectedRobot });
       if (result && result.ok) { toast('أُصلح الروبوت ✓', 'ok'); renderCrewSheet(); }
+    });
+    bind('adv-worlds', 'click', openWorldSheet);
+    bind('adv-overlay-worlds', 'click', openWorldSheet);
+    bind('adv-world-close', 'click', closeWorldSheet);
+    bind('adv-world-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-world-sheet') closeWorldSheet(); });
+    bind('adv-world-stone', 'click', () => {
+      if (opts.onSelectMine) opts.onSelectMine('stone');
+      else closeWorldSheet();
+    });
+    bind('adv-world-iron', 'click', () => {
+      if (opts.onSelectMine) opts.onSelectMine('iron');
+      else closeWorldSheet();
     });
     bind('adv-classic', 'click', () => {
       if (opts.onClassic) opts.onClassic();

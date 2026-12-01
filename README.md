@@ -10,7 +10,7 @@
 - الكمبيوتر: الأسهم أو A/D، القفز Space/W/↑، والتعدين/الهجوم E/X.
 - من أعلى المشهد: مستوى الصوت والكتم وتقليل الحركة؛ المغادرة توقف الجولة، والمتابعة تستأنفها.
 - المكافآت افتراضية ومؤكدة بإعادة المحاكاة الخادمية؛ التدريب دون هوية خادمية لا يمنح رصيدًا.
-- تحقق محلي: `npm test`، `npm run build`، و`npm run test:browser` و`npm run test:clicker` (شاشة التعدين التفاعلية) و`npm run test:deepdive` (الحفر العميق) و`npm run test:bosses` (العوالم والزعيمان) و`npm run test:guide` (المرشد) و`npm run test:classic` (الوضع الكلاسيكي) و`npm run test:quests` (مهام المغامرة) و`npm run test:prestige` (التبجيل) بعد تثبيت Chromium عبر `npx playwright-core install chromium` وتشغيل خادم تطوير محلي. اختبار القبول اللمسي الكامل: `npm run test:touch`.
+- تحقق محلي: `npm test`، `npm run build`، و`npm run test:browser` و`npm run test:clicker` (شاشة التعدين التفاعلية) و`npm run test:deepdive` (الحفر العميق) و`npm run test:bosses` (العوالم والزعيمان) و`npm run test:guide` (المرشد) و`npm run test:classic` (الوضع الكلاسيكي) و`npm run test:quests` (مهام المغامرة) و`npm run test:iron` (منجم الحديد) و`npm run test:prestige` (التبجيل) بعد تثبيت Chromium عبر `npx playwright-core install chromium` وتشغيل خادم تطوير محلي. اختبار القبول اللمسي الكامل: `npm run test:touch`.
 
 **[التنفيذ والاختبارات والقيود التفصيلية](docs/2D-SIDE-SCROLLER-OVERHAUL.md#سجل-التنفيذ-الفعلي--2026-10-17)**. هذه نسخة مراجعة محلية وليست إعلان نشر أو تحقق على هواتف Telegram الفعلية.
 

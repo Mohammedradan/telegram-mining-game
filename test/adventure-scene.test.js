@@ -14,6 +14,8 @@ const assert = require('node:assert/strict');
 const Scene = require('../public/adventure/adventure-scene');
 const R = require('../public/adventure/stone-mine-rules');
 const M = require('../public/adventure/stone-mine-map');
+const IronRules = require('../public/adventure/iron-mine-rules');
+const IronMap = require('../public/adventure/iron-mine-map');
 const Camera = require('../public/adventure/adventure-camera');
 const Renderer = require('../public/adventure/adventure-renderer');
 
@@ -533,5 +535,46 @@ test('P3-C robots: roster renders, dispatch flows through the sheet, maintenance
   assert.equal(h.nodeFor('adv-ctrl-alert').hidden, false);
   assert.match(h.nodeFor('adv-ctrl-alert').textContent, /روبوت/);
 
+  scene.destroy();
+});
+
+test('the shared scene renders the Iron Mine mission and renamed machinery', () => {
+  const { scene, h } = makeScene({ rules: IronRules, map: IronMap });
+  assert.equal(scene.state.mapId, 'iron-mine');
+  assert.equal(scene.state.mission.id, 'iron-1');
+
+  scene.refreshHud();
+  assert.equal(h.nodeFor('adv-quest-name').textContent, 'ثاني حمولة');
+
+  scene.openRepairSheet();
+  assert.equal(h.nodeFor('adv-repair-machine-name').textContent, 'المكبس الساحق');
+  assert.equal(h.nodeFor('adv-repair-parts-count').textContent, '2 / 12 قطع');
+
+  scene.state.machines['press-1'].buffer = 5;
+  scene.openWarehouseSheet();
+  assert.match(h.nodeFor('adv-silo-transit').textContent, /5 خامة/);
+  scene.destroy();
+});
+
+test('world picker binds accessible open, close, refresh and mine selection actions', () => {
+  const calls = [];
+  const { scene, h } = makeScene({
+    rules: IronRules,
+    map: IronMap,
+    renderWorldPicker: () => calls.push('render'),
+    onWorldPickerOpen: () => calls.push('open'),
+    onSelectMine: (id) => calls.push(id),
+  });
+
+  h.fire(h.nodeFor('adv-overlay-worlds'), 'click');
+  assert.equal(h.nodeFor('adv-world-sheet').hidden, false);
+  assert.equal(h.nodeFor('adv-worlds').getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(calls, ['render', 'open']);
+
+  h.fire(h.nodeFor('adv-world-iron'), 'click');
+  assert.deepEqual(calls, ['render', 'open', 'iron']);
+  h.fire(h.nodeFor('adv-world-close'), 'click');
+  assert.equal(h.nodeFor('adv-world-sheet').hidden, true);
+  assert.equal(h.nodeFor('adv-worlds').getAttribute('aria-expanded'), 'false');
   scene.destroy();
 });

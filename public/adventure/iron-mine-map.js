@@ -127,10 +127,10 @@
   // `press-1` is the crusher of the layer-two story; it rides the shared drill kind until
   // Phase 6 art direction gives it its own sprite.
   const MACHINES = [
-    { id: 'press-1', kind: 'drill', x: 1230, y: SERVICE, w: 104, h: 96, energy: 6, rateTicks: 240, buffer: 6 },
-    { id: 'conveyor-1', kind: 'conveyor', x: 1350, y: SERVICE - 34, w: 620, h: 34, energy: 1, rateTicks: 60, capacity: 8 },
-    { id: 'cart-1', kind: 'cart', x: 1980, y: SERVICE - 46, w: 88, h: 46, capacity: 8 },
-    { id: 'warehouse-1', kind: 'warehouse', x: 2230, y: SERVICE, w: 150, h: 110, capacity: 280 },
+    { id: 'press-1', kind: 'drill', label: 'المكبس الساحق', x: 1230, y: SERVICE, w: 104, h: 96, energy: 6, rateTicks: 240, buffer: 6 },
+    { id: 'conveyor-1', kind: 'conveyor', label: 'السير الحديدي', x: 1350, y: SERVICE - 34, w: 620, h: 34, energy: 1, rateTicks: 60, capacity: 8 },
+    { id: 'cart-1', kind: 'cart', label: 'عربة الخامات', x: 1980, y: SERVICE - 46, w: 88, h: 46, capacity: 8 },
+    { id: 'warehouse-1', kind: 'warehouse', label: 'مخزن الحديد', x: 2230, y: SERVICE, w: 150, h: 110, capacity: 280 },
   ];
 
   // Where a worker can stand and what they may be sent to do.
