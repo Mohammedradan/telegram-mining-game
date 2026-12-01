@@ -201,6 +201,10 @@
         reason: null,
       };
     }
+    const missionCounters = { copper: 0, iron: 0, gold: 0, crystal: 0, assigned: 0, machinesOn: 0, delivered: 0 };
+    for (const step of MAP.mission.steps || []) {
+      if (step && typeof step.counter === 'string' && !(step.counter in missionCounters)) missionCounters[step.counter] = 0;
+    }
     return {
       version: VERSION,
       mapId: MAP.id,
@@ -225,7 +229,7 @@
       openGates: [],
       secrets: [],
       checkpoints: ['entry'],
-      mission: { id: MAP.mission.id, counters: { copper: 0, iron: 0, gold: 0, crystal: 0, assigned: 0, machinesOn: 0, delivered: 0 }, completed: false, claimed: false },
+      mission: { id: MAP.mission.id, counters: missionCounters, completed: false, claimed: false },
       stats: { mined: 0, commands: 0, rejected: 0, repairs: 0, craftedParts: 0, rescues: 0, dustDowns: 0 },
       // Scripted beats. `fired` is one-way: an incident never re-fires for this world.
       // NOTE: this is `script`, not `events` — `s.events` is the motion kernel's per-tick
@@ -1232,6 +1236,11 @@
           deposit.mined += 1;
           deposit.state = deposit.remaining === 0 ? 'depleted' : 'cracked';
           s.stats.mined += 1;
+          const scoutedDeposit = MAP.deposits.find((v) => v.id === site.deposit);
+          if (scoutedDeposit && scoutedDeposit.crewOnly && MAP.mission.steps.some((step) => step.counter === 'robotScouted') && !s.mission.counters.robotScouted) {
+            s.mission.counters.robotScouted = 1;
+            s.lastEvents.push({ type: 'robot_scouted', robotId: robot.id, depositId: site.deposit });
+          }
           const drill = s.machines[CRUSHER_ID];
           if (drill && drill.buffer < crusherSpec.buffer) drill.buffer += 1;
           s.lastEvents.push({ type: 'robot_ore', robotId: robot.id, ore: MAP.deposits.find((v) => v.id === site.deposit).ore, x: robot.x, y: robot.y - 30 });
