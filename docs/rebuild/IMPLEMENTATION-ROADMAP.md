@@ -44,6 +44,7 @@ Exit: route and event state persists and is validated on server.
 ## Phase 5 — Biome/content rollout
 - Iron, Gold, Crystal, Lava, Legendary zones with unique geometry, resource and event.
 - Each zone meets the same acceptance template.
+- Status on this branch: Stone + Iron complete; Gold implementation and validation in progress; Crystal, Lava and Legendary pending.
 Exit: six zones are genuinely playable, not recolored backgrounds.
 
 ## Phase 6 — UI and art production

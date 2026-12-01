@@ -18,6 +18,7 @@
     "test:guide": "node scripts/test-guide-browser.cjs",
     "test:classic": "node scripts/test-classic-browser.cjs",
     "test:iron": "node scripts/test-iron-adventure-browser.cjs",
+    "test:gold": "node scripts/test-gold-adventure-browser.cjs",
     "test:quests": "node scripts/test-quests-browser.cjs",
     "test:prestige": "node scripts/test-prestige-browser.cjs",
     "test:touch": "node scripts/test-platform-touch.cjs"

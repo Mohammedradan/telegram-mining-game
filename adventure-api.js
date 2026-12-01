@@ -7,11 +7,13 @@
  * (public/adventure/*-rules.js). A forged quantity has nothing to attach to —
  * the only numbers accepted are a mask, a command type and a tick.
  *
- * Two zones are mounted today from this one implementation:
+ * Three zones are mounted today from this one implementation:
  *   - the Stone Mine — /api/adventure/mine/* — exactly as before this refactor;
  *   - the Iron Mine  — /api/adventure/iron/* — unlocks server-side: the stone world's
  *     mission ('stone-1') must be completed (checked from the stored stone snapshot,
- *     never from a client-supplied flag). Unlock requirements stay server-owned.
+ *     never from a client-supplied flag). Unlock requirements stay server-owned;
+ *   - the Gold Mine  — /api/adventure/gold/* — unlocks server-side: the iron world's
+ *     mission ('iron-1') must be completed (checked from the stored iron snapshot).
  *
  * Where the ore goes
  * ------------------
@@ -31,8 +33,10 @@ const crypto = require('node:crypto');
 const StoneRules = require('./public/adventure/stone-mine-rules');
 const StoneMapModule = require('./public/adventure/stone-mine-map');
 const IronMapModule = require('./public/adventure/iron-mine-map');
+const GoldMapModule = require('./public/adventure/gold-mine-map');
 
 const IronRules = StoneRules.create(require('./public/platform-rules'), IronMapModule);
+const GoldRules = StoneRules.create(require('./public/platform-rules'), GoldMapModule);
 
 const SESSION_LIFETIME_MS = 60 * 60 * 1000;      // one mine visit
 const MAX_COMMANDS = 400;
@@ -436,7 +440,7 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
   return { mount, safeSnapshot, sanitizeOps, sanitizeCommands, oreBudget, sessionOf, STATE_KEY };
 }
 
-// ---- The two mounted zones -------------------------------------------------
+// ---- The three mounted zones -----------------------------------------------
 
 // The stone world ships first and unchanged.
 const stone = createAdventureMine({
@@ -470,19 +474,46 @@ const iron = createAdventureMine({
   unlock: stoneUnlock,
 });
 
+// The gold world opens when the iron mission is complete. The decision is read from the
+// user's stored iron snapshot — never from anything the client sends.
+const ironUnlock = (user) => {
+  try {
+    const saved = user.sync && user.sync.adventureIron && user.sync.adventureIron.snapshot;
+    if (!saved) return false;
+    const snapshot = iron.safeSnapshot(saved);
+    return Boolean(snapshot && snapshot.mission && snapshot.mission.completed === true);
+  } catch (_) {
+    return false;
+  }
+};
+ironUnlock.message = 'أنهِ مهمة «ثاني حمولة» في منجم الحديد لفتح الطبقة الذهبية';
+
+const gold = createAdventureMine({
+  Rules: GoldRules,
+  MapModule: GoldMapModule,
+  STATE_KEY: 'adventureGold',
+  routePrefix: '/api/adventure/gold/',
+  limitPrefix: 'adv-gold',
+  unlock: ironUnlock,
+});
+
 const mountAdventureMine = stone.mount;
 const mountAdventureIron = iron.mount;
+const mountAdventureGold = gold.mount;
 
 module.exports = {
   mountAdventureMine,
   mountAdventureIron,
+  mountAdventureGold,
   createAdventureMine,
   IronRules,
+  GoldRules,
   sanitizeOps: stone.sanitizeOps,
   sanitizeCommands: stone.sanitizeCommands,
   safeSnapshot: stone.safeSnapshot,
   stone,
   iron,
+  gold,
   DAILY_ORE_CAP,
   SESSION_LIFETIME_MS,
   ORE_TYPES,

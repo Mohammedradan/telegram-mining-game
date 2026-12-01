@@ -1337,6 +1337,10 @@
       if (opts.onSelectMine) opts.onSelectMine('iron');
       else closeWorldSheet();
     });
+    bind('adv-world-gold', 'click', () => {
+      if (opts.onSelectMine) opts.onSelectMine('gold');
+      else closeWorldSheet();
+    });
     bind('adv-classic', 'click', () => {
       if (opts.onClassic) opts.onClassic();
     });
