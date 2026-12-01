@@ -12,7 +12,7 @@ const { mountPlatform, dailyQuota, dailyGoldView, ORE_PRICES } = require('./plat
 const { mountDeepDig } = require('./deep-dig-api');
 const { mountMineMachinery } = require('./mine-machinery-api');
 const { mountStation } = require('./station-api');
-const { mountAdventureMine } = require('./adventure-api');
+const { mountAdventureMine, mountAdventureIron } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
 const Quests = require('./quests');
 const { createProgression } = require('./progression');
@@ -450,6 +450,11 @@ function ensureSync(user) {
     // تُطبَّع هنا لأن ensureSync يُسقط أي مفتاح غير معروف في user.sync.
     adventureMine: (() => {
       const mine = sync.adventureMine;
+      return (mine && typeof mine === 'object' && !Array.isArray(mine)) ? mine : {};
+    })(),
+    // جلسة الطبقة الحديدية: نفس العقد، تُطبَّع بنفس القاعدة.
+    adventureIron: (() => {
+      const mine = sync.adventureIron;
       return (mine && typeof mine === 'object' && !Array.isArray(mine)) ? mine : {};
     })(),
     platformLogistics: (() => {
@@ -1162,6 +1167,7 @@ mountDeepDig({ app, store, requireAuth, rateLimit, asyncRoute, prepare, profileO
 mountMineMachinery({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountStation({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountAdventureIron({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 
 // ---------------------------------------------------------------------------
 // أخطاء ومسارات غير معروفة: كل ما يبدأ بـ /api يرد JSON دائماً. بلا هذين المعالجين

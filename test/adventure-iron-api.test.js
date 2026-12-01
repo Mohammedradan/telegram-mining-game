@@ -1,0 +1,162 @@
+// The Iron Mine endpoint: authentication, the stone-mission unlock gate (server-owned),
+// session semantics and the shared accounting rules over HTTP. The gate reads the user's
+// stored stone snapshot — never a client flag — so the test seeds that snapshot directly
+// into the database the spawned server uses.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const StoneRules = require('../public/adventure/stone-mine-rules');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mining-iron-'));
+const file = path.join(dir, 'game.db');
+const port = 3362;
+const url = process.env.TEST_DATABASE_URL || '';
+const tag = `${process.pid}_${Date.now()}`;
+const guest = (name) => `irn_${tag}_${name}`;
+const userId = (name) => `guest_${guest(name)}`;
+const headers = (name) => ({ 'X-Guest-Id': guest(name), 'Content-Type': 'application/json' });
+let child;
+
+async function launch() {
+  child = spawn(process.execPath, ['server.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: {
+      ...process.env, PORT: String(port), NODE_ENV: 'development', BOT_TOKEN: '',
+      BOT_MODE: 'polling', DATABASE_URL: url, DATABASE_FILE: file,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (b) => { output += b; });
+  child.stderr.on('data', (b) => { output += b; });
+  for (let i = 0; i < 150; i++) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) return; } catch (_) { /* not up yet */ }
+    if (child.exitCode !== null) throw new Error(output);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(output || 'server did not start');
+}
+
+async function post(name, route, body = {}) {
+  const response = await fetch(`http://127.0.0.1:${port}/api/adventure/iron/${route}`, {
+    method: 'POST', headers: headers(name), body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+/** Write an adventure session into the user's sync_json (as the server stores it). */
+function seedSession(name, stateKey, session) {
+  const db = require('better-sqlite3')(file, { fileMustExist: true });
+  try {
+    const row = db.prepare('SELECT sync_json FROM users WHERE id = ?').get(userId(name));
+    assert.ok(row, 'the user row exists after the first authenticated call');
+    const sync = JSON.parse(row.sync_json || '{}');
+    sync[stateKey] = session;
+    db.prepare('UPDATE users SET sync_json = ? WHERE id = ?').run(JSON.stringify(sync), userId(name));
+  } finally {
+    db.close();
+  }
+}
+
+const completedStoneSession = () => {
+  const s = StoneRules.freshState();
+  s.mission.counters = { copper: 8, iron: 0, gold: 0, crystal: 0, assigned: 1, machinesOn: 2, delivered: 8 };
+  s.mission.completed = true;
+  s.status = 'won';
+  return {
+    sessionId: 'seeded-stone',
+    startedAt: Date.now(),
+    seq: 0,
+    lastDigest: null,
+    lastReceipt: null,
+    snapshot: StoneRules.snapshotOf(s),
+    oreDay: new Date().toISOString().slice(0, 10),
+    oreCollected: 0,
+  };
+};
+
+before(launch);
+after(() => { try { child.kill('SIGKILL'); } catch (_) {} });
+
+test('the iron endpoint requires authentication', async () => {
+  const response = await fetch(`http://127.0.0.1:${port}/api/adventure/iron/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(response.status, 401);
+});
+
+test('iron start is refused while the stone mission is incomplete — and the refusal creates nothing', async () => {
+  const refused = await post('locked', 'start');
+  assert.equal(refused.status, 403);
+  assert.match(refused.body.error, /أول حمولة/);
+  // No iron session may exist behind the refusal.
+  const state = await post('locked', 'state');
+  assert.equal(state.body.snapshot, null);
+});
+
+test('iron opens once the stored stone snapshot shows the mission complete', async () => {
+  // The first authenticated call creates the user row.
+  await post('hero', 'state');
+  seedSession('hero', 'adventureMine', completedStoneSession());
+  const started = await post('hero', 'start');
+  assert.equal(started.status, 200);
+  assert.equal(started.body.snapshot.mapId, 'iron-mine');
+  assert.equal(started.body.snapshot.mission.id, 'iron-1');
+  assert.equal(started.body.resumed, false);
+  // A second start resumes instead of forging a new world.
+  const resumed = await post('hero', 'start');
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.body.resumed, true);
+  assert.equal(resumed.body.session.id, started.body.session.id);
+});
+
+test('iron progress persists server-side across a simulated revisit', async () => {
+  const first = await post('hero', 'start');
+  const seq = first.body.session.seq + 1;
+  const saved = await post('hero', 'checkpoint', {
+    id: first.body.session.id,
+    seq,
+    ops: [{ t: 'i', mask: 2, ticks: 30 }],   // walk right, like a player would
+  });
+  assert.equal(saved.status, 200);
+  assert.ok(saved.body.snapshot.player.x > 120, 'the walk was applied and stored');
+  // "Close the game": state with no live session still restores the checkpoint.
+  // (Sessions last an hour; restart=true is the explicit fresh-world act, so we only read.)
+  const state = await post('hero', 'state');
+  assert.equal(state.body.snapshot.mapId, 'iron-mine');
+  assert.ok(state.body.snapshot.player.x >= saved.body.snapshot.player.x);
+});
+
+test('iron collect on an empty silo is refused; the shared seq rules hold', async () => {
+  const first = await post('hero', 'start');
+  const collect = await post('hero', 'collect', { id: first.body.session.id, seq: 1 });
+  assert.equal(collect.status, 409, 'an empty silo pays nothing');
+  const gap = await post('hero', 'checkpoint', { id: first.body.session.id, seq: 99, ops: [] });
+  assert.equal(gap.status, 409, 'seq gaps are refused');
+});
+
+test('a foreign session id is refused on the iron endpoint too', async () => {
+  // A live stone session id is not an iron session id.
+  const stone = await fetch(`http://127.0.0.1:${port}/api/adventure/mine/state`, {
+    method: 'POST', headers: headers('hero'), body: '{}',
+  });
+  const stoneBody = await stone.json();
+  const ironSession = await post('hero', 'start');
+  const mixed = await post('hero', 'checkpoint', {
+    id: stoneBody.session ? stoneBody.session.id : 'nope',
+    seq: ironSession.body.session.seq + 1,
+    ops: [],
+  });
+  assert.equal(mixed.status, 409);
+});
+
+test('forged iron ops are refused before they reach the simulation', async () => {
+  const first = await post('hero', 'start');
+  const forged = await post('hero', 'checkpoint', {
+    id: first.body.session.id,
+    seq: first.body.session.seq + 1,
+    ops: [{ t: 'i', mask: 0x8000, ticks: 10 }],   // CALL_LIFT bit is not in MASK
+  });
+  assert.equal(forged.status, 400);
+});
