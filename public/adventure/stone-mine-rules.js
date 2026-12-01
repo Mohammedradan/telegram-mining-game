@@ -18,7 +18,7 @@
   } else {
     root.StoneMineRules = factory(root.PlatformRules, root.StoneMineMap);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (R, MapModule) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function factory(R, MapModule) {
   'use strict';
 
   if (!R || !R.motion) throw new Error('StoneMineRules requires PlatformRules (motion kernel)');
@@ -30,6 +30,18 @@
   const MAX_TICKS = FPS * 60 * 45;          // one session never exceeds 45 minutes
   const MAX_COMMANDS_PER_CHECKPOINT = 400;
   const { MAP, levelFor } = MapModule;
+  // A zone module may carry tuning data; anything absent falls back to the stone defaults.
+  // The stone map ships no TUNING, so its behavior stays byte-identical.
+  const TUNING = (MAP.tuning && typeof MAP.tuning === 'object') ? MAP.tuning : {};
+  // Zones may rename their machines (the iron press is not a stone drill to itself).
+  // Resolution is by kind, so behavior for the stone world is identical.
+  const byKind = (kind) => MAP.machines.find((m) => m.kind === kind) || null;
+  const CRUSHER_ID = (byKind('drill') || {}).id || 'drill-1';
+  const CONVEYOR_ID = (byKind('conveyor') || {}).id || 'conveyor-1';
+  const CART_ID = (byKind('cart') || {}).id || 'cart-1';
+  const WAREHOUSE_ID = (byKind('warehouse') || {}).id || 'warehouse-1';
+  const DELIVERY_ORE = ['copper', 'iron', 'gold', 'crystal'].includes(TUNING.deliveryOre) ? TUNING.deliveryOre : 'copper';
+  const crusherSpec = byKind('drill') || { id: CRUSHER_ID, kind: 'drill', buffer: 6, energy: 4, rateTicks: 240 };
 
   // Input bits mirror the platform kernel so one key map serves both.
   const INPUT = Object.freeze({ LEFT: 1, RIGHT: 2, JUMP: 4, MINE: 8, INTERACT: 32, UP: 1024, DOWN: 2048, RUN: 4096, CALL_LIFT: 8192 });
@@ -39,7 +51,7 @@
   const PICKUP_REACH = 40;
   const BAG_CAPACITY = 24;                   // ore pieces the miner can carry
   const CARRY_CAPACITY = 8;                  // ore per cart load
-  const MINE_TICKS = Object.freeze({ copper: 18, iron: 26, gold: 34, crystal: 42 });
+  const MINE_TICKS = Object.freeze({ copper: 18, iron: 26, gold: 34, crystal: 42, ...(TUNING.mineTicks && typeof TUNING.mineTicks === 'object' ? TUNING.mineTicks : {}) });
   const CREW_SPEED = 92;                     // world px per second
   const MACHINE_ENERGY_CAP = 100;
   const MACHINE_ENERGY_REGEN = 0.35;         // per tick, when not working
@@ -51,13 +63,13 @@
   // its life `blocked` on energy (the cap is 100 and the cost is per tick), and wear only
   // accrues while actually working. A limit of 1500 was unreachable in one sitting, so the
   // repair loop the incident exists to teach never came up. 720 working ticks is ~12s.
-  const DRILL_WEAR_LIMIT = 720;
-  const MACHINE_WEAR_LIMIT = 2160;           // conveyor / cart / warehouse: three times the drill
-  const SPARE_PARTS_START = 3;
+  const DRILL_WEAR_LIMIT = Number.isFinite(Number(TUNING.drillWearLimit)) ? Math.max(60, Math.trunc(Number(TUNING.drillWearLimit))) : 720;
+  const MACHINE_WEAR_LIMIT = Number.isFinite(Number(TUNING.machineWearLimit)) ? Math.max(120, Math.trunc(Number(TUNING.machineWearLimit))) : 2160;           // conveyor / cart / warehouse: three times the drill
+  const SPARE_PARTS_START = Number.isFinite(Number(TUNING.sparePartsStart)) ? Math.max(0, Math.trunc(Number(TUNING.sparePartsStart))) : 3;
   const SPARE_PARTS_CAP = 12;
   const REPAIR_PARTS_COST = 1;
-  const CRAFT_PART_COPPER = 2;               // 2 copper from bag or warehouse -> 1 spare part
-  const MECHANIC_REPAIR_TICKS = 180;         // 3s once the mechanic arrives at the machine
+  const CRAFT_PART_COPPER = Number.isFinite(Number(TUNING.craftPartCopper)) ? Math.max(1, Math.trunc(Number(TUNING.craftPartCopper))) : 2;   // ore -> 1 spare part
+  const MECHANIC_REPAIR_TICKS = Number.isFinite(Number(TUNING.mechanicRepairTicks)) ? Math.max(30, Math.trunc(Number(TUNING.mechanicRepairTicks))) : 180;   // 3s once the mechanic arrives at the machine
   const CREW_MINE_TICKS = 180;               // one shelf-vein piece every 3s
   const CREW_HAUL_TICKS = 150;               // one piece into the cart every 2.5s
   const ROBOT_BATTERY_MAX = 100;
@@ -82,12 +94,14 @@
   // The colliery's scripted repair beat. "رافعة معطّلة" is a deliberate first-draft set
   // piece, not a random failure: the drill seizes once the player has mined enough copper
   // to care, teaching the repair loop before the mission asks for machines.
+  const tuningIncident = (TUNING.incident && typeof TUNING.incident === 'object') ? TUNING.incident : {};
   const INCIDENT = Object.freeze({
-    id: 'seize-1',
-    machineId: 'drill-1',
-    title: 'الحفارة تعطّلت',
-    detail: 'توقّف الحفر واهتزّت الأرض. أصلح الحفارة ليعود خط الإنتاج.',
-    afterOre: 3,               // only once the player has put copper in the bag
+    id: typeof tuningIncident.id === 'string' ? tuningIncident.id : 'seize-1',
+    machineId: typeof tuningIncident.machineId === 'string' ? tuningIncident.machineId : 'drill-1',
+    title: typeof tuningIncident.title === 'string' ? tuningIncident.title : 'الحفارة تعطّلت',
+    detail: typeof tuningIncident.detail === 'string' ? tuningIncident.detail : 'توقّف الحفر واهتزّت الأرض. أصلح الحفارة ليعود خط الإنتاج.',
+    ore: ['copper', 'iron', 'gold', 'crystal'].includes(tuningIncident.ore) ? tuningIncident.ore : 'copper',
+    afterOre: Number.isFinite(Number(tuningIncident.afterOre)) ? Math.max(1, Math.trunc(Number(tuningIncident.afterOre))) : 3,
   });
 
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -219,7 +233,8 @@
       // version kept deliveries in it) makes it vanish on the next tick.
       script: {
         seize: { fired: false, resolved: false, at: 0 },
-        rockfall: { fired: false, resolved: false, at: 0, hp: MAP.rockfall.rubble.hp, dust: 0, warned: false },
+        // Zones without a collapse beat (iron) carry null here; every reader guards on it.
+        rockfall: MAP.rockfall ? { fired: false, resolved: false, at: 0, hp: MAP.rockfall.rubble.hp, dust: 0, warned: false } : null,
       },
       lastEvents: [],
     };
@@ -388,7 +403,7 @@
     }
     // The collapse restores too: hp and dust exposure must survive a reload exactly, or a
     // replayed op log lands the rescue on a different tick than the live session.
-    const seenRockfall = snapshot.script && snapshot.script.rockfall;
+    const seenRockfall = MAP.rockfall && snapshot.script && snapshot.script.rockfall;
     if (seenRockfall && typeof seenRockfall === 'object') {
       out.script.rockfall.fired = seenRockfall.fired === true;
       out.script.rockfall.resolved = seenRockfall.resolved === true;
@@ -424,7 +439,7 @@
       mission: { id: s.mission.id, counters: { ...s.mission.counters }, completed: s.mission.completed, claimed: s.mission.claimed },
       script: {
         seize: { fired: !!s.script?.seize?.fired, resolved: !!s.script?.seize?.resolved, at: s.script?.seize?.at || 0 },
-        rockfall: { fired: !!s.script?.rockfall?.fired, resolved: !!s.script?.rockfall?.resolved, at: s.script?.rockfall?.at || 0, hp: clamp(int(s.script?.rockfall?.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp), dust: clamp(int(s.script?.rockfall?.dust), 0, MAP.rockfall.dust.grace), warned: !!s.script?.rockfall?.warned },
+        rockfall: MAP.rockfall && s.script && s.script.rockfall ? { fired: !!s.script.rockfall.fired, resolved: !!s.script.rockfall.resolved, at: s.script.rockfall.at || 0, hp: clamp(int(s.script.rockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp), dust: clamp(int(s.script.rockfall.dust), 0, MAP.rockfall.dust.grace), warned: !!s.script.rockfall.warned } : null,
       },
       stats: { ...s.stats },
     };
@@ -460,7 +475,7 @@
     // The rubble plug: a real body blocking the gallery while the collapse is pending.
     // It clears only when it is mined through — never by walking, never by reloading.
     const rf = s.script && s.script.rockfall;
-    if (rf && rf.fired && !rf.resolved) {
+    if (MAP.rockfall && rf && rf.fired && !rf.resolved) {
       const rub = MAP.rockfall.rubble;
       platforms.push({ x: rub.x, y: rub.y - rub.h, w: rub.w, h: rub.h, kind: 'rubble', rockfall: true });
     }
@@ -685,6 +700,7 @@
   // a pure function of state, so a replayed op log lands the rescue on the same tick.
 
   function rockfallPending(s) {
+    if (!MAP.rockfall) return false;
     const r = s.script && s.script.rockfall;
     return !!r && r.fired && !r.resolved;
   }
@@ -701,6 +717,7 @@
   }
 
   function doRockfallMining(s) {
+    if (!MAP.rockfall) { s.player.mining = null; return; }
     const p = s.player;
     const rub = MAP.rockfall.rubble;
     if (!rockfallPending(s)) { p.mining = null; return; }
@@ -724,6 +741,7 @@
   // than it builds outside, so stepping out is always a valid answer. Crossing half the
   // budget earns one fair warning — the overtake must never come as a surprise.
   function stepDust(s) {
+    if (!MAP.rockfall) return;
     const rockfall = s.script && s.script.rockfall;
     if (!rockfallPending(s)) { if (rockfall && rockfall.dust) { rockfall.dust = 0; rockfall.warned = false; } return; }
     const p = s.player;
@@ -938,12 +956,12 @@
           deposit.mined += 1;
           deposit.state = deposit.remaining === 0 ? 'depleted' : 'cracked';
           s.stats.mined += 1;
-          const drill = s.machines['drill-1'];
-          if (drill && drill.buffer < MAP.machines[0].buffer) drill.buffer += 1;
+          const drill = s.machines[CRUSHER_ID];
+          if (drill && drill.buffer < crusherSpec.buffer) drill.buffer += 1;
           s.lastEvents.push({ type: 'worker_ore', workerId: worker.id, ore: MAP.deposits.find((v) => v.id === site.deposit).ore, x: worker.x, y: worker.y - 30 });
         }
       } else if (worker.task === 'haul') {
-        const cart = s.machines['cart-1'];
+        const cart = s.machines[CART_ID];
         if (worker.progress >= CREW_HAUL_TICKS && cart && cart.cargo < CARRY_CAPACITY) {
           worker.progress = 0;
           cart.cargo = Math.min(CARRY_CAPACITY, cart.cargo + 1);
@@ -951,7 +969,7 @@
         }
       } else if (worker.task === 'operate') {
         // The operator keeps the drill running while it has input and energy.
-        const drill = s.machines['drill-1'];
+        const drill = s.machines[CRUSHER_ID];
         if (drill && drill.status === 'broken') { worker.status = 'blocked'; worker.reason = 'machine-broken'; }
       } else if (worker.task === 'repair' && site.machine) {
         const machine = s.machines[site.machine];
@@ -1214,12 +1232,12 @@
           deposit.mined += 1;
           deposit.state = deposit.remaining === 0 ? 'depleted' : 'cracked';
           s.stats.mined += 1;
-          const drill = s.machines['drill-1'];
-          if (drill && drill.buffer < MAP.machines[0].buffer) drill.buffer += 1;
+          const drill = s.machines[CRUSHER_ID];
+          if (drill && drill.buffer < crusherSpec.buffer) drill.buffer += 1;
           s.lastEvents.push({ type: 'robot_ore', robotId: robot.id, ore: MAP.deposits.find((v) => v.id === site.deposit).ore, x: robot.x, y: robot.y - 30 });
         }
       } else if (robot.task === 'haul') {
-        const cart = s.machines['cart-1'];
+        const cart = s.machines[CART_ID];
         if (robot.progress >= CREW_HAUL_TICKS && cart && cart.cargo < CARRY_CAPACITY) {
           robot.progress = 0;
           cart.cargo = Math.min(CARRY_CAPACITY, cart.cargo + 1);
@@ -1337,12 +1355,12 @@
   }
 
   function stepMachines(s) {
-    const drill = s.machines['drill-1'];
-    const conveyor = s.machines['conveyor-1'];
-    const cart = s.machines['cart-1'];
-    const warehouse = s.machines['warehouse-1'];
-    const drillSpec = MAP.machines.find((m) => m.id === 'drill-1');
-    const conveyorSpec = MAP.machines.find((m) => m.id === 'conveyor-1');
+    const drill = s.machines[CRUSHER_ID];
+    const conveyor = s.machines[CONVEYOR_ID];
+    const cart = s.machines[CART_ID];
+    const warehouse = s.machines[WAREHOUSE_ID];
+    const drillSpec = crusherSpec;
+    const conveyorSpec = byKind('conveyor') || { id: CONVEYOR_ID, kind: 'conveyor', capacity: 8, energy: 1, rateTicks: 60 };
 
     for (const machine of Object.values(s.machines)) {
       if (machine.status !== 'working') machine.energy = Math.min(MACHINE_ENERGY_CAP, machine.energy + MACHINE_ENERGY_REGEN);
@@ -1369,8 +1387,8 @@
     }
 
     if (drill.status === 'working') {
-      if (drill.energy < drillCost) { drill.status = 'blocked'; drill.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: 'drill-1', reason: 'no-energy' }); }
-      else if (drill.buffer >= drillSpec.buffer) { drill.status = 'blocked'; drill.reason = 'buffer-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: 'drill-1', reason: 'buffer-full' }); }
+      if (drill.energy < drillCost) { drill.status = 'blocked'; drill.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: CRUSHER_ID, reason: 'no-energy' }); }
+      else if (drill.buffer >= drillSpec.buffer) { drill.status = 'blocked'; drill.reason = 'buffer-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: CRUSHER_ID, reason: 'buffer-full' }); }
       else {
         drill.energy = Math.max(0, drill.energy - drillCost);
         drill.progress += 1;
@@ -1383,9 +1401,9 @@
     // Conveyor: only moves cargo that really exists upstream. Backpressure stops it
     // when the cart is full.
     if (conveyor.status === 'working') {
-      if (conveyor.energy < conveyorCost) { conveyor.status = 'blocked'; conveyor.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: 'conveyor-1', reason: 'no-energy' }); }
-      else if (conveyor.cargo >= conveyorSpec.capacity) { conveyor.status = 'blocked'; conveyor.reason = 'conveyor-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: 'conveyor-1', reason: 'conveyor-full' }); }
-      else if (cart.cargo >= CARRY_CAPACITY) { conveyor.status = 'blocked'; conveyor.reason = 'cart-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: 'conveyor-1', reason: 'cart-full' }); }
+      if (conveyor.energy < conveyorCost) { conveyor.status = 'blocked'; conveyor.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: CONVEYOR_ID, reason: 'no-energy' }); }
+      else if (conveyor.cargo >= conveyorSpec.capacity) { conveyor.status = 'blocked'; conveyor.reason = 'conveyor-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: CONVEYOR_ID, reason: 'conveyor-full' }); }
+      else if (cart.cargo >= CARRY_CAPACITY) { conveyor.status = 'blocked'; conveyor.reason = 'cart-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: CONVEYOR_ID, reason: 'cart-full' }); }
       else {
         conveyor.energy = Math.max(0, conveyor.energy - conveyorCost);
         conveyor.progress += 1;
@@ -1420,7 +1438,7 @@
         const moved = Math.min(cart.cargo, room);
         if (moved > 0) {
           cart.cargo -= moved;
-          const ore = 'copper';   // the cart carries mixed ore; the slice tracks copper
+          const ore = DELIVERY_ORE;   // the cart carries the layer's ore line
           s.warehouse.stored[ore] = (s.warehouse.stored[ore] || 0) + moved;
           s.warehouse.total = stored + moved;
           s.mission.counters.delivered += moved;
@@ -1429,7 +1447,7 @@
         if (room <= 0) {
           warehouse.status = 'blocked';
           warehouse.reason = 'warehouse-full';
-          s.lastEvents.push({ type: 'machine_blocked', machineId: 'warehouse-1', reason: 'warehouse-full' });
+          s.lastEvents.push({ type: 'machine_blocked', machineId: WAREHOUSE_ID, reason: 'warehouse-full' });
         } else if (cart.cargo === 0) {
           cart.progress = 0;
         }
@@ -1444,8 +1462,8 @@
   /** Unload the miner's bag into the warehouse when standing at its panel. */
   function unloadBag(s) {
     const p = s.player;
-    const warehouse = s.machines['warehouse-1'];
-    const spec = MAP.machines.find((m) => m.id === 'warehouse-1');
+    const warehouse = s.machines[WAREHOUSE_ID];
+    const spec = byKind('warehouse') || { id: WAREHOUSE_ID, kind: 'warehouse', capacity: 240 };
     if (!warehouse) return { ok: false, reason: 'no-warehouse' };
     const panel = MapModule.interactableInReach(MAP, p, 80);
     if (!panel || panel.kind !== 'warehouse') return { ok: false, reason: 'not-here' };
@@ -1490,11 +1508,13 @@
     for (const gate of MAP.gates) {
       if (s.openGates.includes(gate.id)) continue;
       const need = gate.requires || {};
-      const ready = need.objective === 'mine-copper'
-        ? (s.mission.counters.copper || 0) >= 6
-        : need.objective === 'deliver-ore'
-          ? (s.mission.counters.delivered || 0) >= 8
-          : false;
+      const ready = need.counter
+        ? (s.mission.counters[need.counter] || 0) >= (Number(need.min) || 1)
+        : need.objective === 'mine-copper'
+          ? (s.mission.counters.copper || 0) >= 6
+          : need.objective === 'deliver-ore'
+            ? (s.mission.counters.delivered || 0) >= 8
+            : false;
       if (!ready) continue;
       s.openGates.push(gate.id);
       s.lastEvents.push({ type: 'gate_open', id: gate.id, name: gate.name });
@@ -1508,8 +1528,8 @@
   function evaluateIncidents(s) {
     const seize = s.script && s.script.seize;
     if (!seize || seize.fired) return;
-    const copper = (s.bag && s.bag.copper) || 0;
-    if (copper < INCIDENT.afterOre) return;
+    const ore = (s.bag && s.bag[INCIDENT.ore]) || 0;
+    if (ore < INCIDENT.afterOre) return;
     const drill = s.machines[INCIDENT.machineId];
     if (!drill || drill.broken) return;
     seize.fired = true;
@@ -1523,6 +1543,7 @@
   }
 
   function evaluateRockfall(s) {
+    if (!MAP.rockfall) return;
     const rockfall = s.script && s.script.rockfall;
     if (!rockfall || rockfall.fired) return;
     const seize = s.script.seize;
@@ -1675,6 +1696,7 @@
     onLift, callLift, onCart, callCart, syncCartRider, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
     rockfallPending, rockfallInReach,
     craftSparePart, wearLimitOf, durabilityPct, powerStats,
+    create: factory,
     assignRobot, recallRobot, repairRobot, robotWaypoint, robotLevel, robotRadius,
   });
 });
