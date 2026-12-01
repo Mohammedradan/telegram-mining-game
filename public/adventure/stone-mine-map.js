@@ -190,7 +190,18 @@
     { id: 'gate-deep', name: 'بوابة القبو', x: 2460, y: SERVICE - 300, w: 24, h: 300, requires: { objective: 'deliver-ore' } },
   ];
 
-  const CHECKPOINTS = [{ id: 'entry', name: 'نقطة البداية', x: 120, y: SURFACE, room: 'entry' }];
+  // Checkpoint markers. `entry` is the old single save; the rest are way points a returning
+  // miner resumes from. Activation is proximity (like secrets) and rides the same
+  // server-validated snapshot, so progress is account-scoped. No rewards, no commands.
+  const CHECKPOINTS = [
+    { id: 'entry', name: 'نقطة البداية', x: 120, y: SURFACE, room: 'entry', radius: 80 },
+    // Base of the lift on the service deck — the first safe stop past the surface.
+    { id: 'lift-base', name: 'ساحة المصعد', x: 1305, y: SERVICE, room: 'workshop', radius: 70 },
+    // West end of the vault, at the foot of ladder-vault-w. Reachable once gate-deep opens.
+    { id: 'vault-w', name: 'القبو الغربي', x: 240, y: VAULT, room: 'vault', radius: 70 },
+    // East gallery, before the dust line: a safe return point for the rescue chain.
+    { id: 'east-depot', name: 'مستودع الممر الشرقي', x: 2660, y: SURFACE, room: 'east', radius: 70 },
+  ];
 
   const INTERACTABLES = [
     { id: 'lift-call', kind: 'lift', x: LIFT.x + LIFT.w / 2, y: SURFACE, label: 'نداء المصعد' },

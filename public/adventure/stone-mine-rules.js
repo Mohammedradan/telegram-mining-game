@@ -210,6 +210,7 @@
       cart: { x: MAP.rail.start, target: MAP.rail.start, direction: 1, riders: 0 },
       openGates: [],
       secrets: [],
+      checkpoints: ['entry'],
       mission: { id: MAP.mission.id, counters: { copper: 0, iron: 0, gold: 0, crystal: 0, assigned: 0, machinesOn: 0, delivered: 0 }, completed: false, claimed: false },
       stats: { mined: 0, commands: 0, rejected: 0, repairs: 0, craftedParts: 0, rescues: 0, dustDowns: 0 },
       // Scripted beats. `fired` is one-way: an incident never re-fires for this world.
@@ -363,6 +364,15 @@
     out.cart.riders = 0;
     out.openGates = Array.isArray(snapshot.openGates) ? snapshot.openGates.filter((id) => MAP.gates.some((g) => g.id === id)).slice(0, 8) : [];
     out.secrets = Array.isArray(snapshot.secrets) ? snapshot.secrets.filter((id) => MAP.secrets.some((s) => s.id === id)).slice(0, 8) : [];
+    // Checkpoints ride the same path: unknown ids are dropped, 'entry' is always present
+    // so a legacy save resumes at the mine mouth exactly as before.
+    const seenCp = new Set();
+    out.checkpoints = Array.isArray(snapshot.checkpoints) ? snapshot.checkpoints.filter((id) => {
+      if (seenCp.has(id) || !MAP.checkpoints.some((c) => c.id === id)) return false;
+      seenCp.add(id);
+      return true;
+    }).slice(0, 8) : [];
+    if (!seenCp.has('entry')) out.checkpoints.unshift('entry');
     if (snapshot.mission && typeof snapshot.mission === 'object') {
       for (const key of Object.keys(out.mission.counters)) out.mission.counters[key] = clamp(int(snapshot.mission.counters && snapshot.mission.counters[key]), 0, 1_000_000);
       out.mission.completed = snapshot.mission.completed === true;
@@ -410,6 +420,7 @@
       cart: { x: Math.round(s.cart.x), target: s.cart.target, direction: s.cart.direction },
       openGates: [...s.openGates],
       secrets: [...s.secrets],
+      checkpoints: Array.isArray(s.checkpoints) ? [...s.checkpoints] : ['entry'],
       mission: { id: s.mission.id, counters: { ...s.mission.counters }, completed: s.mission.completed, claimed: s.mission.claimed },
       script: {
         seize: { fired: !!s.script?.seize?.fired, resolved: !!s.script?.seize?.resolved, at: s.script?.seize?.at || 0 },
@@ -737,16 +748,43 @@
     }
   }
 
+  // Checkpoints arm themselves by proximity, like secrets — no command, no reward, and the
+  // order of activation IS the resume order (entry first, then wherever the miner has been).
+  function evaluateCheckpoints(s) {
+    if (!Array.isArray(s.checkpoints)) s.checkpoints = ['entry'];
+    const p = s.player;
+    const feet = p.y + p.h;
+    const center = p.x + p.w / 2;
+    for (const cp of MAP.checkpoints) {
+      if (s.checkpoints.includes(cp.id)) continue;
+      if (Math.abs(feet - cp.y) > 10) continue;
+      if (Math.abs(center - cp.x) > (cp.radius || 70)) continue;
+      s.checkpoints.push(cp.id);
+      s.lastEvents.push({ type: 'checkpoint_reached', id: cp.id, name: cp.name });
+    }
+  }
+
   function respawn(s) {
     const p = s.player;
-    p.x = MAP.spawn.x;
-    p.y = MAP.spawn.y - p.h;
+    // Resume from the most recently reached checkpoint; a legacy or half-forged state
+    // without one falls back to the mine mouth.
+    const lastId = Array.isArray(s.checkpoints) && s.checkpoints.length ? s.checkpoints[s.checkpoints.length - 1] : 'entry';
+    const home = MAP.checkpoints.find((c) => c.id === lastId) || MAP.checkpoints.find((c) => c.id === 'entry');
+    if (home) {
+      // Left edge at the marker, exactly like fresh spawn (spawnPlayer) and like the old
+      // single-entry respawn — no surprise shift for the legacy case.
+      p.x = home.x;
+      p.y = home.y - p.h;
+    } else {
+      p.x = MAP.spawn.x;
+      p.y = MAP.spawn.y - p.h;
+    }
     p.vx = 0;
     p.vy = 0;
     p.grounded = true;
     p.upperRouteY = null;
     p.mining = null;
-    s.lastEvents.push({ type: 'respawn', x: p.x, y: p.y });
+    s.lastEvents.push({ type: 'respawn', x: p.x, y: p.y, checkpoint: home ? home.id : 'entry' });
   }
 
   // ---------------------------------------------------------------- mining
@@ -1546,6 +1584,7 @@
     evaluateGates(s);
     evaluateIncidents(s);
     evaluateRockfall(s);
+    evaluateCheckpoints(s);
     evaluateMission(s);
 
     s.player.pose = s.player.mining ? 'mine'

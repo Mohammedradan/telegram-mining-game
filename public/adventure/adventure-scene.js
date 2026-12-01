@@ -138,8 +138,9 @@
       robot_repaired: () => ['أُصلح الروبوت ✓', 'ok'],
       rubble_chip: () => null,   // ambient swing feedback — the cracking rock says it
       rescue_done: (e) => [`أُنقذ ${(e && e.name) || 'العامل'} ✓ — شكرك وفتح الممر`, 'ok'],
-      dust_overcome: () => ['خنقك الغبار — عدت إلى نقطة البداية', 'warn'],
+      dust_overcome: () => ['خنقك الغبار — عدت إلى آخر نقطة حفظ', 'warn'],
       dust_warning: () => ['الغبار يزداد كثافة — اخرج من خط الانهيار', 'warn'],
+      checkpoint_reached: (e) => [`نقطة حفظ: ${(e && e.name) || ''} ✓ — سنعيدك إلى هنا إن سقطت`, 'ok'],
     };
 
     /** Turn per-tick simulation events into at most one toast per frame. */
