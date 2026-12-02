@@ -155,9 +155,6 @@ body.arena-live:not(.duel-live) .arena-x-bar {
   color: #ffffff;
   text-shadow: 0 1px 2px #000;
 }
-  color: #ffffff;
-  text-shadow: 0 1px 2px #000;
-}
 
 /* Center Laurel Crest */
 .ar-showdown-crest-box {
@@ -985,48 +982,78 @@ body.arena-live:not(.duel-live) .arena-x-bar {
 }
 
 @media (max-width: 600px) {
-  #platform-scene.scene-lobby .mine-overlay { background: linear-gradient(180deg, rgba(5, 13, 29, .18), rgba(5, 13, 29, .37)); }
-  #platform-scene.scene-lobby .mine-overlay h3 { font-size: clamp(16px, 5vw, 22px); }
-  #platform-scene.scene-lobby .overlay-mission { max-width: min(230px, 70%); }
-  #platform-scene.scene-lobby #platform-start { min-height: 48px; }
   #tab-arena .ar { padding-inline: 8px; }
   #tab-arena .ar-tools { gap: 4px; }
   #tab-arena .ar-tool { padding-inline: 8px; font-size: 9px; }
   #tab-arena .ar-chip { padding-inline: 7px; font-size: 8.5px; }
 }
 
-@media (max-width: 600px) and (min-height: 620px) {
-  #platform-scene.scene-lobby .mine-overlay { display: block; overflow: hidden; }
-  #platform-scene.scene-lobby .mine-overlay > * { position: absolute; }
-  #platform-scene.scene-lobby .overlay-kicker { top: 8px; left: 50%; transform: translateX(-50%); }
-  #platform-scene.scene-lobby .mine-overlay h3 {
-    top: 47px; left: 50%; margin: 0; transform: translateX(-50%);
-    max-width: 64%; white-space: nowrap;
+@media (max-width: 999px), (max-height: 560px) and (orientation: landscape) {
+  #tab-arena:not(.arena-fighting) .arena-stage {
+    min-height: 0 !important;
+    flex: 1 1 0 !important;
   }
-  #platform-scene.scene-lobby .overlay-mission {
-    top: 8px; right: 8px; width: min(48%, 170px); max-width: none; padding: 5px 7px;
+  #tab-arena .ar-showcase-panel,
+  #tab-arena .ar-tips-card,
+  #tab-arena .ar-daily-card {
+    display: none !important;
   }
-  #platform-scene.scene-lobby .overlay-lead,
-  #platform-scene.scene-lobby .overlay-help,
-  #platform-scene.scene-lobby .goal-hint { display: none; }
-  #platform-scene.scene-lobby #platform-goals {
-    right: 8px; bottom: 52px; width: min(55%, 230px); margin: 0; padding: 0;
-    background: transparent; border: 0;
+  #tab-arena .ar-showdown-header {
+    top: 6px !important;
+    left: 8px !important;
+    right: 8px !important;
+    gap: 6px !important;
   }
-  #platform-scene.scene-lobby .goal-options { gap: 4px; }
-  #platform-scene.scene-lobby .goal-option { min-height: 58px; padding: 5px 3px; }
-  #platform-scene.scene-lobby #platform-start {
-    top: 110px; left: 8px; bottom: auto; width: min(38%, 150px); min-width: 0; min-height: 44px;
-    padding: 7px 5px; transform: none; font-size: 12px;
+  #tab-arena .ar-showdown-crest-box {
+    display: none !important;
   }
-  #platform-scene.scene-lobby .overlay-row {
-    right: 8px; bottom: 7px; width: min(55%, 230px); display: flex; gap: 4px; margin: 0;
+  #tab-arena .ar-profile-avatar {
+    width: 34px !important;
+    height: 34px !important;
   }
-  #platform-scene.scene-lobby .overlay-row button { min-height: 36px; padding: 4px; font-size: 9px; }
-  #platform-scene.scene-lobby .overlay-row .mine-select-label,
-  #platform-scene.scene-lobby .overlay-row .mine-select-hits { display: none; }
-  #platform-scene.scene-lobby #platform-resume {
-    left: 8px; bottom: 7px; width: min(38%, 150px); min-width: 0; padding: 7px 5px; font-size: 11px;
+  #tab-arena .ar-profile-meta {
+    min-width: 72px !important;
+    margin-left: 2px !important;
+  }
+  #tab-arena .ar-profile-bar {
+    height: 16px !important;
+  }
+  #tab-arena .ar-profile-xp {
+    font-size: 9px !important;
+  }
+  #tab-arena .ar-season-rank,
+  #tab-arena .ar-season-timer {
+    padding: 4px 8px !important;
+    gap: 5px !important;
+  }
+  #tab-arena .ar-season-rank b,
+  #tab-arena .ar-season-timer b {
+    font-size: 11px !important;
+  }
+  #tab-arena .ar-showdown-bottom {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 10px !important;
+    justify-content: center !important;
+  }
+  #tab-arena .ar-flank-row {
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+  #tab-arena .ar-cta-showdown {
+    min-width: 0 !important;
+    width: min(230px, 66vw) !important;
+    height: 48px !important;
+    padding: 0 16px !important;
+    gap: 8px !important;
+  }
+  #tab-arena .ar-cta-title {
+    font-size: 15px !important;
+  }
+  #tab-arena .ar-sub-btn {
+    padding: 7px 12px !important;
+    font-size: 11px !important;
   }
 }
 
@@ -1034,50 +1061,4 @@ body.arena-live:not(.duel-live) .arena-x-bar {
   #platform-scene.scene-lobby .mine-hero-btn,
   #platform-scene.scene-lobby #platform-start,
   #tab-arena .ar-balance u { transition: none !important; }
-}
-
-
-/* A restored round places Resume on the lower-left lane. Keep the mine/workshop
-   row in the lower-right lane so its workshop button cannot intercept Resume. */
-@media (max-width: 600px) {
-  #platform-scene.scene-lobby:has(#platform-resume:not([hidden])) .overlay-row {
-    left: auto !important;
-    right: 8px !important;
-    bottom: 7px !important;
-    width: min(55%, 230px) !important;
-    max-width: 230px !important;
-    z-index: 13 !important;
-  }
-  #platform-scene.scene-lobby:has(#platform-resume:not([hidden])) #platform-resume {
-    left: 8px !important;
-    right: auto !important;
-    bottom: 7px !important;
-    width: min(38%, 150px) !important;
-    z-index: 30 !important;
-  }
-  #platform-scene.scene-lobby:has(#platform-resume:not([hidden])) #platform-start {
-    display: none !important;
-  }
-}
-
-
-/* A fresh lobby needs the full-width mine/workshop row. The compact 55% lane
-   is reserved only for a visible Resume button, where it must share the bottom
-   edge without covering Resume. */
-@media (max-width: 600px) {
-  #platform-scene.scene-lobby:not(:has(#platform-resume:not([hidden]))) .overlay-row {
-    left: 12px !important;
-    right: 12px !important;
-    bottom: 8px !important;
-    width: auto !important;
-    max-width: 360px !important;
-    margin-inline: auto !important;
-    gap: 8px !important;
-  }
-  #platform-scene.scene-lobby:not(:has(#platform-resume:not([hidden]))) .overlay-row > button {
-    flex: 1 1 0 !important;
-    width: auto !important;
-    min-width: 90px !important;
-    min-height: 42px !important;
-  }
 }

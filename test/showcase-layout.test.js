@@ -29,3 +29,15 @@ test('live mobile header keeps utility controls inside the phone viewport', () =
   assert.match(liveCss, /body #platform-scene\.scene-live \.mine-title,\s*body #platform-scene\.scene-live \.mine-economy \{ display: none !important; \}/);
   assert.match(liveCss, /#platform-scene\.scene-live \.adv-topbar-brand \{\s*display: none !important;\s*pointer-events: none !important;/);
 });
+
+test('mobile portrait and landscape fixes keep live HUD/controls visible and lobby controls unclipped', () => {
+  const arenaCss = fs.readFileSync(path.join(root, 'public/game-showcase-arena.css'), 'utf8');
+  assert.doesNotMatch(arenaCss, /#platform-scene\.scene-lobby\s+\.overlay-row/, 'arena stylesheet must not override lobby action rows');
+  assert.match(css, /@media \(max-width: 600px\)[\s\S]*#platform-scene\.scene-lobby #platform-goals \{[\s\S]*?bottom: 120px !important;/);
+  assert.match(css, /@media \(max-height: 520px\) and \(orientation: landscape\)[\s\S]*#platform-scene\.scene-lobby \.mine-hero-bar \{[\s\S]*?flex-direction: row !important;/);
+  assert.match(liveCss, /@media \(max-width: 1023px\), \(max-height: 520px\) and \(orientation: landscape\)[\s\S]*?#platform-scene\.scene-live \.mine-hero-bar \{\s*display: none !important;/);
+  assert.match(liveCss, /#platform-scene\.scene-live \.hud-pause \.ui-icon \{\s*display: block !important;/);
+  assert.match(liveCss, /#platform-scene\.scene-live \.mine-controls-actions \.action-btn \.ui-icon \{\s*display: block !important;/);
+  assert.match(liveCss, /body #platform-scene\.scene-live \.mine-heading-actions #open-guide-top \{\s*position: relative !important;/);
+});
+
