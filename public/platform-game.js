@@ -180,7 +180,24 @@
   } catch (_) {}
 
   const storageKey = () => `platform-run:v1:${owner}`;
-  const say = text => { const s = el('platform-status'); if (s) { s.classList.remove('mine-status--hint'); s.textContent = text; } };
+  let statusFadeTimer = 0;
+  const clearStatusFade = () => {
+    if (statusFadeTimer) { clearTimeout(statusFadeTimer); statusFadeTimer = 0; }
+    el('platform-status')?.classList?.remove('mine-status--fade');
+  };
+  const say = (text, { persist = false } = {}) => {
+    const s = el('platform-status');
+    if (!s) return;
+    clearStatusFade();
+    s.classList.remove('mine-status--hint');
+    s.textContent = text;
+    if (!persist) {
+      statusFadeTimer = setTimeout(() => {
+        statusFadeTimer = 0;
+        if (running && !paused) s.classList.add('mine-status--fade');
+      }, 4500);
+    }
+  };
   const visible = () => !document.hidden && !el('platform-scene').hidden && el('play-panel-adventure').classList.contains('active') && el('tab-play').classList.contains('active');
   const draw = () => renderer.draw(canvas, sim, {
     reduced, particles, shake, floaters, beams, telegraphs: telegraphsFor(),
@@ -227,6 +244,7 @@
   // لا يمسّ running/paused ولا أي منطق لعب؛ يُستدعى من hud() وpause/resume/overlay دائمًا.
   function syncSceneState() {
     const live = Boolean(running && !paused);
+    if (!live) clearStatusFade();
     const scene = el('platform-scene');
     if (scene?.classList) {
       const has = scene.classList.contains('scene-live');
@@ -1008,12 +1026,12 @@
         const issued = await request('/api/platform/start', { zone: selectedZone, goal: selectedGoal, mode: playMode() });
         if (issued.version !== R.VERSION) throw new Error('حدّث الصفحة للحصول على نسخة المستوى الحالية');
         ticket = issued;
-        const mine = R.MINES[ticket.config?.zone ?? selectedZone];
         const goalDef = R.GOALS?.[ticket.config?.goal ?? selectedGoal];
         const duelTicket = (ticket.config?.mode || selectedMode) === 'duel';
+        const hasBoss = Boolean(R.levelFor(ticket.config?.zone ?? selectedZone).boss);
         say(duelTicket
-          ? `مبارزة حيّة ضد «مبارز الظلال» — تحرّك، اقفز فوق الموجة، اضرب في النافذة، وادفع الدرع بـ S عند الإنذار.`
-          : `${mine ? `${mine.name}: ` : ''}هدف الجولة «${goalDef?.name || ''}» — ${goalDef?.hint || ''}. شرط الخروج: 3 بلورات وصخرة${R.levelFor(ticket.config?.zone ?? selectedZone).boss ? '، ثم اهزم الزعيم' : ''}. ${R.CHARACTERS[currentHero]?.name || 'عامل المنجم'} — تحرّك، اقفز، وعدّن بحكمة.`);
+          ? 'مبارزة «مبارز الظلال» — اقفز فوق الموجة وادفع الدرع عند الإنذار.'
+          : `هدف الجولة «${goalDef?.name || ''}»: ${goalDef?.hint || 'اجمع 3 بلورات وصخرة ثم اعبر البوابة'}${hasBoss ? ' · اهزم الزعيم' : ''}`);
       } else { ticket = null; say('تدريب بلا اتصال — لا مكافأة. يمكنك اللعب ثم إعادة المحاولة متصلًا.'); }
       const summaryBox = el('platform-summary');
       if (summaryBox) summaryBox.hidden = true;

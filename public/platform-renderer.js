@@ -20,8 +20,16 @@
 
   // لون عرق الخام داخل الصخرة: يتعرّف اللاعب على نوع الغنيمة قبل كسرها (المحرك يحدد الخام من البذرة والمنجم والحظ)
   const ORE_TINT = { copper: '#d68a5a', iron: '#b3bec6', gold: '#ffd166', crystal: '#56ebd3', lava: '#ff7a45' };
-  const caveBackdrop = typeof root.Image === 'function' ? new root.Image() : null;
-  if (caveBackdrop) caveBackdrop.src = '/assets/fantasy-adventure-bg.webp';
+  const MOBILE_HUD_QUERY = '(max-width: 1023px), (max-height: 520px) and (orientation: landscape)';
+  const caveBackdropDesktop = typeof root.Image === 'function' ? new root.Image() : null;
+  const caveBackdropClean = typeof root.Image === 'function' ? new root.Image() : null;
+  const activeCaveBackdrop = () => {
+    const mobileHud = typeof root.matchMedia === 'function' && Boolean(root.matchMedia(MOBILE_HUD_QUERY)?.matches);
+    const img = mobileHud ? caveBackdropClean : caveBackdropDesktop;
+    if (img && !img.src) img.src = mobileHud ? '/assets/cave-live-clean.jpg' : '/assets/fantasy-adventure-bg.webp';
+    return img;
+  };
+  activeCaveBackdrop();
 
   const round = (c, x, y, w, h, r, color) => {
     c.fillStyle = color;
@@ -488,6 +496,7 @@
     const skin = (root.PlatformScenery ? root.PlatformScenery.skinFor(L.id) : null);
     // Cosmetic cave theme chosen from the run seed; physics and rewards ignore it.
     const zone = (R.ZONES || [])[s.zone || 0] || DEFAULT_ZONE;
+    const caveBackdrop = activeCaveBackdrop();
     const hasCaveArtwork = s.zone === 0 && caveBackdrop && caveBackdrop.complete && caveBackdrop.naturalWidth;
 
     const ArenaScene = root.PlatformArenaScene;

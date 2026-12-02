@@ -448,6 +448,10 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
   box-shadow: 0 0 10px #22c55e, 0 0 20px #22c55e;
   flex-shrink: 0;
 }
+#platform-scene.scene-live #platform-status.mine-status--fade:not(.mine-status--hint) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 
 
 /* Mobile/short-screen correction: the showcase's 770px live stage is a
@@ -703,6 +707,9 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     margin-inline: 0 !important;
     transform: none !important;
     border-radius: 14px !important;
+    background:
+      url('/assets/cave-live-clean.jpg') center center / cover no-repeat,
+      radial-gradient(ellipse at 50% 50%, #17243c, #050a14) !important;
     background-size: cover !important;
     background-position: center center !important;
   }
@@ -840,7 +847,7 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     width: 100% !important;
     height: auto !important;
     max-width: none !important;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px)) !important;
     display: flex !important;
     justify-content: space-between !important;
     align-items: flex-end !important;
@@ -999,14 +1006,38 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     display: none !important;
   }
   #platform-scene.scene-live #platform-status:not(.mine-status--hint) {
-    bottom: 122px !important;
+    top: 52px !important;
+    bottom: auto !important;
     left: 50% !important;
     right: auto !important;
     transform: translateX(-50%) !important;
-    max-width: calc(100% - 20px) !important;
+    width: max-content !important;
+    max-width: min(500px, calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
+    margin-inline: 0 !important;
     padding: 5px 12px !important;
-    font-size: 11px !important;
+    border-radius: 14px !important;
+    background: rgba(8, 18, 34, 0.88) !important;
+    backdrop-filter: blur(6px) !important;
+    font-size: 10.5px !important;
+    line-height: 1.4 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    text-align: center !important;
+    justify-content: center !important;
+    gap: 7px !important;
     z-index: 16 !important;
+    pointer-events: none !important;
+    opacity: 1 !important;
+    transition: opacity .35s ease, transform .35s ease !important;
+  }
+  #platform-scene.scene-live #platform-status::before {
+    width: 7px;
+    height: 7px;
+  }
+  #platform-scene.scene-live #platform-status.mine-status--fade:not(.mine-status--hint) {
+    opacity: 0 !important;
+    transform: translate(-50%, -6px) !important;
   }
 }
 
@@ -1051,14 +1082,18 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     min-height: 44px !important;
   }
   #platform-scene.scene-live #platform-status:not(.mine-status--hint) {
-    bottom: 112px !important;
+    top: 78px !important;
+    bottom: auto !important;
     left: 50% !important;
     right: auto !important;
     transform: translateX(-50%) !important;
     max-width: calc(100% - 20px) !important;
     padding: 5px 12px !important;
-    font-size: 11px !important;
+    font-size: 10.5px !important;
     z-index: 16 !important;
+  }
+  #platform-scene.scene-live:has(.mine-hud.duel-hud) #platform-status:not(.mine-status--hint) {
+    top: 52px !important;
   }
 }
 
@@ -1090,7 +1125,9 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     font-size: 6.5px !important;
   }
   #platform-scene.scene-live #platform-status:not(.mine-status--hint) {
-    bottom: 98px !important;
+    top: 76px !important;
+    padding: 4px 10px !important;
+    font-size: 10px !important;
   }
 }
 
@@ -1178,7 +1215,7 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     min-height: 34px !important;
   }
   #platform-scene.scene-live .mine-controls {
-    padding: 4px max(10px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding: 4px max(10px, env(safe-area-inset-right, 0px)) 4px max(10px, env(safe-area-inset-left, 0px)) !important;
   }
   #platform-scene.scene-live .mine-controls .virtual-joystick {
     width: 78px !important;
@@ -1206,15 +1243,16 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     font-size: 6.5px !important;
   }
   #platform-scene.scene-live #platform-status:not(.mine-status--hint) {
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-    left: max(96px, calc(88px + env(safe-area-inset-left, 0px))) !important;
-    right: max(190px, calc(182px + env(safe-area-inset-right, 0px))) !important;
-    transform: none !important;
-    width: fit-content !important;
-    max-width: calc(100% - 286px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
-    margin-inline: auto !important;
+    top: 46px !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: max-content !important;
+    max-width: min(540px, calc(100% - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
+    margin-inline: 0 !important;
     padding: 4px 12px !important;
-    font-size: 10.5px !important;
+    font-size: 10px !important;
     z-index: 16 !important;
   }
   body.scene-live .bottom-nav {
@@ -1225,6 +1263,26 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
   body.scene-live .bottom-nav button {
     height: 36px !important;
     min-height: 36px !important;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 520px) and (orientation: landscape) {
+  #platform-scene.scene-live #goal-chip {
+    display: none !important;
+  }
+  #platform-scene.scene-live #platform-progress {
+    font-size: 9.5px !important;
+    padding: 3px 8px !important;
+  }
+  #platform-scene.scene-live .res-chip {
+    font-size: 8.5px !important;
+    padding: 2px 5px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #platform-scene.scene-live #platform-status:not(.mine-status--hint) {
+    transition: none !important;
   }
 }
 
