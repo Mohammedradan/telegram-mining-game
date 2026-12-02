@@ -228,6 +228,7 @@ test('V6 determinism: the same inputs and goal replay to the same state, and the
 test('V6 UI: the page ships the goal picker, the summary and the first-run coach, and the client sends the goal', () => {
   const html = read('public/index.html');
   const game = read('public/platform-game.js');
+  const coach = read('public/platform-game-coach.js');
   const css = read('public/platform.css');
   for (const id of ['platform-goals', 'goal-chip', 'goal-chip-text', 'goal-hint', 'platform-summary', 'summary-rows', 'summary-next',
     'summary-goal', 'platform-event', 'platform-coach', 'coach-next', 'coach-skip']) {
@@ -237,7 +238,8 @@ test('V6 UI: the page ships the goal picker, the summary and the first-run coach
   assert.match(game, /goal: selectedGoal/, 'the chosen goal is sent with the start request');
   assert.match(game, /R\.goalStatus\(sim\)/, 'the HUD reads the goal progress from the shared engine');
   assert.match(game, /renderSummary\(/, 'the run summary is rendered on the real finish path');
-  assert.match(game, /platform-coach:v1/, 'the first-run coach is remembered per device');
+  assert.match(coach, /platform-coach:v1/, 'the first-run coach is remembered per device');
+  assert.match(game, /PlatformGameCoach/, 'the controller delegates first-run coaching to PlatformGameCoach');
   assert.match(css, /\.goal-option\[aria-checked="true"\]/);
   assert.match(css, /\.run-summary\{/);
   assert.match(css, /\.mine-event\{/);
