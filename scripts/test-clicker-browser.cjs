@@ -694,6 +694,8 @@ async function main() {
     const tapBox = await page.locator('#ck-ore').boundingBox();
     const t0 = await page.evaluate(() => ({ g: state.gold, e: state.energy, taps: DigSite.inspect().stats.taps, hp: DigSite.inspect().rock.hp, x: DigSite.inspect().miner.x }));
     await page.touchscreen.tap(tapBox.x + tapBox.width / 2, tapBox.y + tapBox.height / 2);
+    // Touch dispatch can complete before the page's synthesized click reaches handleMine/onTap; wait for the authoritative tap counter before reading economy state.
+    await page.waitForFunction((before) => DigSite.inspect().stats.taps > before, t0.taps, { timeout: 5000, polling: 50 });
     const t1 = await page.evaluate(() => ({ g: state.gold, e: state.energy, taps: DigSite.inspect().stats.taps, hp: DigSite.inspect().rock.hp, gain: clickGain(), p: state.clickPower, approaching: DigSite.inspect().approaching }));
     assert.ok(Math.abs(t1.g - t0.g - t1.gain) < 1e-6, 'a tap on the rock pays exactly the tap gain');
     assert.ok(t0.e - t1.e <= t1.p + 1e-6 && t0.e - t1.e >= t1.p - 1.5, `and costs the tap power of energy (energy also refills 3/s between the two reads: ${t0.e - t1.e} vs ${t1.p})`);
