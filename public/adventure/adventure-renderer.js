@@ -177,6 +177,12 @@
     // broken script tag from becoming a black screen.
     if (!P) { ctx.restore(); return; }
 
+    // ---- isolated sanctuary chamber backdrop (culled per camera) ----
+    const sanctuary = P.MAP.rooms && P.MAP.rooms.find((r) => r.id === 'sanctuary');
+    if (sanctuary && visible(sanctuary, cam, w, h)) {
+      drawSanctuaryChamber(ctx, sanctuary, P.MAP.levels ? P.MAP.levels.vault : (sanctuary.y + 200), t, reduced);
+    }
+
     // ---- ground and rock faces ----
     for (const box of P.MAP.platforms) {
       if (!visible(box, cam, w, h)) continue;
@@ -769,17 +775,70 @@
       }
     }
     if (!reduced) {
-      const glow = 0.18 + Math.sin(t / 620 + vein.x) * 0.06;
-      const g = ctx.createRadialGradient(cx, base - h * 0.6, 2, cx, base - h * 0.6, 52);
-      g.addColorStop(0, `rgba(255, 220, 140, ${glow})`);
+      const glow = (vein.sanctuary ? 0.28 : 0.18) + Math.sin(t / 620 + vein.x) * 0.06;
+      const g = ctx.createRadialGradient(cx, base - h * 0.6, 2, cx, base - h * 0.6, vein.sanctuary ? 68 : 52);
+      g.addColorStop(0, vein.sanctuary ? `rgba(110, 238, 255, ${glow})` : `rgba(255, 220, 140, ${glow})`);
       g.addColorStop(1, 'rgba(255, 220, 140, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(cx - 54, base - h - 54, 108, 108);
     }
     // Remaining-ore pips above the vein: readable at a glance, no numbers needed.
     const pips = Math.min(8, remaining);
-    ctx.fillStyle = 'rgba(255, 246, 201, .92)';
+    ctx.fillStyle = vein.sanctuary ? '#8bf2ff' : 'rgba(255, 246, 201, .92)';
     for (let i = 0; i < pips; i++) ctx.fillRect(cx - pips * 3 + i * 6, base - h - 14, 4, 3);
+  }
+
+  function drawSanctuaryChamber(ctx, room, floorY, t, reduced) {
+    const cx = room.x + room.w * 0.42;
+    const pulse = reduced ? 0.18 : 0.14 + Math.sin(t / 700) * 0.05;
+    ctx.save();
+    // Serene gold/cyan sanctuary aura inside the deep eastern chamber.
+    const aura = ctx.createRadialGradient(cx, floorY - 70, 20, cx, floorY - 70, 260);
+    aura.addColorStop(0, `rgba(94, 231, 255, ${pulse})`);
+    aura.addColorStop(0.55, `rgba(244, 181, 42, ${pulse * 0.65})`);
+    aura.addColorStop(1, 'rgba(14, 10, 38, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, floorY - 70, 260, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Carved sanctuary stone archway separating the main vault from the secluded alcove.
+    const archX = room.x + 28;
+    ctx.fillStyle = '#2d2240';
+    ctx.fillRect(archX, floorY - 148, 22, 148);
+    ctx.fillRect(archX + 94, floorY - 148, 22, 148);
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(archX + 58, floorY - 148, 46, Math.PI, 0);
+    ctx.stroke();
+
+    // Hanging sanctuary lanterns + plaque.
+    for (const lx of [room.x + 170, room.x + 390]) {
+      ctx.strokeStyle = PALETTE.steelLight;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, floorY - 175);
+      ctx.lineTo(lx, floorY - 138);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.lamp;
+      ctx.beginPath();
+      ctx.arc(lx, floorY - 134, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(14, 10, 28, .86)';
+    ctx.strokeStyle = 'rgba(94, 231, 255, .65)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, cx - 72, floorY - 186, 144, 28, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e7fbff';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(room.name || 'منجم العزلة', cx, floorY - 172);
+    ctx.restore();
   }
 
   function drawGate(ctx, gate, open, t, reduced) {

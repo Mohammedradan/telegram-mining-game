@@ -170,12 +170,14 @@
     const crew = {};
     const CREW_ROLES = ['miner', 'hauler', 'operator', 'mechanic'];
     MAP.crewSites.forEach((site, index) => {
+      const spawnX = site.spawnHome && Number.isFinite(site.spawnHome.x) ? site.spawnHome.x : site.x - 60;
+      const spawnY = site.spawnHome && Number.isFinite(site.spawnHome.y) ? site.spawnHome.y : site.y;
       crew[`worker-${index + 1}`] = {
         id: `worker-${index + 1}`,
         role: CREW_ROLES[index] || 'miner',
         status: 'idle',           // idle | walking | working | blocked | returning
-        x: site.x - 60,
-        y: site.y,
+        x: spawnX,
+        y: spawnY,
         site: null,
         target: null,
         task: null,
@@ -892,7 +894,10 @@
     const site = MapModule.siteById(MAP, siteId);
     if (!site) return { ok: false, reason: 'unknown-site' };
     if (worker.status === 'working') return { ok: false, reason: 'busy' };
+    if (site.requires && !s.openGates.includes(site.requires)) return { ok: false, reason: 'locked' };
     if (site.deposit) {
+      const spec = MAP.deposits.find((v) => v.id === site.deposit);
+      if (spec && spec.requires && !s.openGates.includes(spec.requires)) return { ok: false, reason: 'locked' };
       const deposit = s.deposits[site.deposit];
       if (!deposit || deposit.remaining <= 0) return { ok: false, reason: 'depleted' };
     }
@@ -933,11 +938,42 @@
     return { ok: true };
   }
 
-  /** Walk the worker along the walking surface: horizontal first, then vertical on a ladder. */
+  function crewConnectorAt(x, yA, yB) {
+    const lo = Math.min(yA, yB), hi = Math.max(yA, yB);
+    if (MAP.lift && x > MAP.lift.x && x < MAP.lift.x + MAP.lift.w) return true;
+    return MAP.ladders.some((rail) => Math.abs(x - (rail.x + 14)) < 20 && rail.y <= lo + 1 && rail.bottom >= hi - 1);
+  }
+
+  function crewWaypoint(worker) {
+    const target = worker.target;
+    if (!target) return null;
+    if (!worker.site) return target;
+    const dy = Math.abs(worker.y - target.y);
+    if (dy <= 2) return { x: target.x, y: target.y };
+    if (crewConnectorAt(worker.x, worker.y, target.y)) return { x: worker.x, y: target.y };
+    const lo = Math.min(worker.y, target.y), hi = Math.max(worker.y, target.y);
+    const options = MAP.ladders
+      .filter((rail) => rail.y <= lo + 1 && rail.bottom >= hi - 1)
+      .map((rail) => rail.x + 14);
+    if (MAP.lift && Number.isFinite(MAP.lift.x) && Number.isFinite(MAP.lift.w)) {
+      options.push(MAP.lift.x + MAP.lift.w / 2);
+    }
+    if (!options.length) return target;
+    let bestX = options[0];
+    let bestD = Math.abs(worker.x - bestX);
+    for (const x of options.slice(1)) {
+      const d = Math.abs(worker.x - x);
+      if (d < bestD) { bestD = d; bestX = x; }
+    }
+    return { x: bestX, y: worker.y };
+  }
+
+  /** Walk the worker along the walking surface, routing cross-floor trips via ladders or the lift shaft. */
   function stepCrew(s) {
     for (const worker of Object.values(s.crew)) {
       if (worker.status !== 'walking' && worker.status !== 'returning') continue;
-      const target = worker.target || { x: worker.x, y: worker.y };
+      const finalTarget = worker.target || { x: worker.x, y: worker.y };
+      const target = worker.status === 'walking' ? (crewWaypoint(worker) || finalTarget) : finalTarget;
       const dx = target.x - worker.x;
       const dy = target.y - worker.y;
       const budget = CREW_SPEED * DT;
@@ -957,6 +993,10 @@
       } else {
         worker.x = target.x;
         worker.y = target.y;
+        const atFinal = Math.abs(worker.x - finalTarget.x) <= 0.5 && Math.abs(worker.y - finalTarget.y) <= 2;
+        if (!atFinal) continue;
+        worker.x = finalTarget.x;
+        worker.y = finalTarget.y;
         if (worker.status === 'returning') {
           worker.status = 'idle';
           worker.target = null;
@@ -1067,13 +1107,13 @@
       || (x > MAP.lift.x && x < MAP.lift.x + MAP.lift.w);
   }
 
-  /** Immediate waypoint: same floor → the target; at a connector → through it; else → the nearest connector. */
+  /** Immediate waypoint: same floor → the target; at a spanning connector → through it; else → the nearest connector. */
   function robotWaypoint(robot) {
     const target = robot.target;
     if (!target) return null;
     const dy = Math.abs(robot.y - target.y);
     if (dy < 2) return { x: target.x, y: target.y };          // same deck: straight there
-    if (onVerticalConnector(robot.x)) return { x: robot.x, y: target.y };  // climb/descend in place
+    if (crewConnectorAt(robot.x, robot.y, target.y)) return { x: robot.x, y: target.y };  // climb/descend in place
     // Find the nearest connector spanning the gap (ladder) or the lift column.
     const lo = Math.min(robot.y, target.y), hi = Math.max(robot.y, target.y);
     const options = MAP.ladders
@@ -1098,7 +1138,10 @@
     if (robot.status !== 'idle') return { ok: false, reason: 'robot-busy' };
     const spec = robotSpecOf(robot.id);
     if (!spec || !spec.allowed.includes(site.task)) return { ok: false, reason: 'wrong-job' };
+    if (site.requires && !s.openGates.includes(site.requires)) return { ok: false, reason: 'locked' };
     if (site.deposit) {
+      const depSpec = MAP.deposits.find((v) => v.id === site.deposit);
+      if (depSpec && depSpec.requires && !s.openGates.includes(depSpec.requires)) return { ok: false, reason: 'locked' };
       const deposit = s.deposits[site.deposit];
       if (!deposit || deposit.remaining <= 0) return { ok: false, reason: 'depleted' };
     }

@@ -128,9 +128,10 @@
   const ROOMS = [
     { id: 'entry', name: 'مدخل المنجم', x: 0, y: 0, w: 1240, h: HEIGHT },
     { id: 'gallery', name: 'معرض التعدين', x: 1370, y: 0, w: 960, h: HEIGHT },
-    { id: 'east', name: 'الممر الشرقي', x: 2590, y: 0, w: 810, h: HEIGHT },
+    { id: 'east', name: 'الممر الشرقي', x: 2590, y: 0, w: 810, h: 740 },
     { id: 'workshop', name: 'سطح الآلات', x: 0, y: 340, w: 2530, h: 600 },
-    { id: 'vault', name: 'القبو المسدود', x: 0, y: 940, w: WIDTH, h: 240 },
+    { id: 'vault', name: 'القبو المسدود', x: 0, y: 940, w: 2560, h: 240 },
+    { id: 'sanctuary', name: 'منجم العزلة', x: 2560, y: 740, w: 840, h: 440 },
     { id: 'cache', name: 'المخبأ الجانبي', x: 3080, y: 236, w: 240, h: 104 },
   ];
 
@@ -147,6 +148,9 @@
     { id: 'vein-iron-2',   ore: 'iron',   x: 1120, y: SERVICE, hardness: 5, amount: 12, tool: 'pickaxe', route: 'service' },
     { id: 'vein-gold-1',   ore: 'gold',   x: 3100, y: SURFACE, hardness: 7, amount: 8,  tool: 'drill',   route: 'east',  requires: 'gate-east' },
     { id: 'vein-crystal-1',ore: 'crystal',x: 1860, y: SERVICE, hardness: 8, amount: 6,  tool: 'drill',   route: 'service', requires: 'gate-deep' },
+    // Deep secluded chamber at the eastern end of the vault: accessible to the miner, crew, and drill robot.
+    { id: 'shelf-isolated-1', ore: 'gold', x: 2740, y: VAULT, hardness: 6, amount: 140, tool: 'pickaxe', route: 'sanctuary', crewOnly: true, sanctuary: true },
+    { id: 'vein-isolated-1',  ore: 'gold', x: 2940, y: VAULT, hardness: 6, amount: 18,  tool: 'pickaxe', route: 'sanctuary', sanctuary: true },
   ];
 
   // Machines on the service deck: the approved production chain
@@ -166,6 +170,7 @@
     { id: 'site-haul-a', x: 1880, y: SERVICE, task: 'haul', deposit: 'vein-iron-2', label: 'نقل الخام إلى العربة' },
     { id: 'site-operator', x: 1226, y: SERVICE, task: 'operate', machine: 'drill-1', label: 'تشغيل الحفارة' },
     { id: 'site-repair-drill', x: 1252, y: SERVICE, task: 'repair', machine: 'drill-1', label: 'ورشة صيانة الحفارة' },
+    { id: 'site-isolated-mine', x: 2740, y: VAULT, task: 'mine', deposit: 'shelf-isolated-1', spawnHome: Object.freeze({ x: 1180, y: SURFACE }), label: 'التنقيب في منجم العزلة' },
   ];
 
   // Robot dock: the charging and maintenance bay on the service deck, in the free slot
