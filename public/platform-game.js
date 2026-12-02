@@ -307,7 +307,7 @@
       const cd = sim.player.skillCooldown;
       if (label) label.textContent = cd > 0 ? `${(cd / R.FPS).toFixed(1)}ث` : 'قوة';
       skillBtn.classList.toggle('skill-cooldown', cd > 0);
-      skillBtn.style.opacity = cd > 0 ? '0.56' : '1';
+      skillBtn.style.opacity = cd > 0 ? '0.56' : '';
     }
     // أزرار القتال: مهلة المراوغة ومهلة الضربة الثقيلة تُعرض داخل الزر نفسه (لا HUD إضافي يحجب المشهد).
     const cdButton = (id, ticks, label) => {

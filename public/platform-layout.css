@@ -272,8 +272,8 @@ body.scene-live .bottom-nav button span { display: none; }
   .mine-hud--overlay .hud-pause { transition: none; }
 }
 
-/* In a live run, remove the spare HUD row and let the cave fill the play area. */
-body:has(#tab-play.active #play-panel-adventure.active #platform-scene.scene-live:not([hidden])) .ck-hud {
+/* Outside the cave clicker tab, remove the empty .ck-hud wrapper row across both lobby and live platform scenes so there is no blank gap above the adventure bar. */
+body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidden])) .ck-hud {
   display: none !important;
 }
 body:has(#tab-play.active #play-panel-adventure.active #platform-scene.scene-live:not([hidden])) #platform-scene {

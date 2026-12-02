@@ -626,6 +626,7 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 }
 
 #platform-scene.scene-lobby #platform-start,
+#platform-scene.scene-lobby #platform-resume,
 #platform-scene.scene-lobby .adv-golden-cta {
   position: absolute !important;
   top: 465px !important;
@@ -650,11 +651,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   transition: all 0.2s ease !important;
 }
 #platform-scene.scene-lobby #platform-start:hover,
+#platform-scene.scene-lobby #platform-resume:hover,
 #platform-scene.scene-lobby .adv-golden-cta:hover {
   transform: translateX(-50%) scale(1.03) !important;
   box-shadow: 0 16px 40px rgba(245, 158, 11, 0.75), 0 0 45px rgba(255, 215, 0, 0.55) !important;
 }
 #platform-scene.scene-lobby #platform-start:active,
+#platform-scene.scene-lobby #platform-resume:active,
 #platform-scene.scene-lobby .adv-golden-cta:active {
   transform: translateX(-50%) scale(0.97) !important;
 }
@@ -1243,11 +1246,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   #platform-scene.scene-lobby #platform-start,
   #platform-scene.scene-lobby #platform-resume,
   #platform-scene.scene-lobby .adv-golden-cta {
+    position: absolute !important;
     top: auto !important;
     bottom: 64px !important;
     left: 50% !important;
     right: auto !important;
     transform: translateX(-50%) !important;
+    z-index: 11 !important;
     width: min(280px, calc(100% - 24px)) !important;
     height: 48px !important;
     min-height: 48px !important;
@@ -1537,7 +1542,8 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     display: none !important;
   }
 
-  /* Override desktop min-width: 800px floating sidebar on 800px+ landscape phones */
+  /* Override desktop min-width: 800px floating sidebar and polish hide rules on landscape phones */
+  #platform-scene.scene-lobby:has(#platform-overlay:not([hidden])) > .mine-hero-bar,
   #platform-scene.scene-lobby .mine-hero-bar {
     position: static !important;
     top: auto !important;
@@ -1656,11 +1662,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   #platform-scene.scene-lobby #platform-start,
   #platform-scene.scene-lobby #platform-resume,
   #platform-scene.scene-lobby .adv-golden-cta {
+    position: absolute !important;
     top: auto !important;
     bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
     left: auto !important;
     right: max(10px, env(safe-area-inset-right, 0px)) !important;
     transform: none !important;
+    z-index: 11 !important;
     width: min(260px, 38%) !important;
     height: 42px !important;
     min-height: 42px !important;
@@ -1672,10 +1680,12 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     border-width: 2px !important;
   }
   #platform-scene.scene-lobby #platform-start:hover,
+  #platform-scene.scene-lobby #platform-resume:hover,
   #platform-scene.scene-lobby .adv-golden-cta:hover {
     transform: scale(1.02) !important;
   }
   #platform-scene.scene-lobby #platform-start:active,
+  #platform-scene.scene-lobby #platform-resume:active,
   #platform-scene.scene-lobby .adv-golden-cta:active {
     transform: scale(0.97) !important;
   }
