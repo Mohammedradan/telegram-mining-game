@@ -301,8 +301,8 @@ body.dd-open { overflow: hidden; }
   .dd-heart .ui-icon { width: 17px; height: 17px; }
   .dd-robot { gap: 5px; font-size: 10px; padding-inline: 7px; }
   .dd-iconbtn.ws-icon-btn { width: 34px; height: 34px; }
-  .dd-pad { width: 84px; height: 84px; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
-  .dd-rope { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); min-width: 84px; min-height: 58px; font-size: 13.5px; }
+  .dd-pad { width: 88px; height: 88px; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .dd-rope { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); min-width: 88px; min-height: 58px; font-size: 13.5px; }
 }
 @media (max-height: 560px) {
   .dd-hud { width: min(760px, 100%); gap: 5px; }

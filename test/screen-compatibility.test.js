@@ -62,6 +62,8 @@ test('station, deep-dig, guide, workshop and mines overlays preserve safe-areas 
 
   assert.match(station, /@media\s*\(max-width:\s*520px\)\s*and\s*\(orientation:\s*portrait\)[\s\S]*?#station-view \.station-controls\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/);
   assert.match(dig, /\.dd-hud\s*\{[^}]*env\(safe-area-inset-left,\s*0px\)/s);
+  assert.match(dig, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.dd-pad\s*\{[^}]*width:\s*88px;\s*height:\s*88px;/);
+  assert.match(dig, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.dd-rope\s*\{[^}]*min-width:\s*88px;/);
   assert.match(dig, /@media\s*\(max-height:\s*560px\)[\s\S]*?\.dd-pad\s*\{[^}]*env\(safe-area-inset-bottom,\s*0px\)/);
   assert.match(guide, /@media\s*\(max-height:\s*480px\),\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*520px\)/);
   assert.match(guide, /\.gd-body\s*\{[^}]*env\(safe-area-inset-bottom,\s*0px\)/s);
