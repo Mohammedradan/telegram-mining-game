@@ -12,7 +12,11 @@ function fixture({ running = false, pending = false, storageError = false } = {}
     hidden: true,
     textContent: '',
     listeners: {},
-    addEventListener(name, listener) { this.listeners[name] = listener; },
+    listenerCounts: {},
+    addEventListener(name, listener) {
+      this.listenerCounts[name] = (this.listenerCounts[name] || 0) + 1;
+      this.listeners[name] = listener;
+    },
   }]));
   let stored = null;
   const storage = {
@@ -81,6 +85,13 @@ test('storage failures fail closed without breaking the game controller', () => 
   assert.equal(env.coach.maybe(), false);
   assert.equal(env.nodes['platform-coach'].hidden, true);
   assert.doesNotThrow(() => env.coach.close());
+});
+
+test('binding the guide twice does not register duplicate click handlers', () => {
+  const env = fixture();
+  assert.equal(env.coach.bind(), false);
+  assert.equal(env.nodes['coach-next'].listenerCounts.click, 1);
+  assert.equal(env.nodes['coach-skip'].listenerCounts.click, 1);
 });
 
 test('the guide module loads before the game and replaces the inline onboarding block', () => {
