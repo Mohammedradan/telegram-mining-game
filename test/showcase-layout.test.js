@@ -140,5 +140,29 @@ test('mobile lobby top header, XP bar, and hero strip stay compact without RTL X
   );
 });
 
+test('mobile live joystick stays translucent over cavern art and scales up comfortably across portrait and landscape', () => {
+  assert.match(
+    liveCss,
+    /#platform-scene\.scene-live \.joystick-base\s*\{[\s\S]*?rgba\(14,\s*34,\s*62,\s*0\.12\),\s*rgba\(7,\s*16,\s*32,\s*0\.22\)/,
+    'live joystick base uses translucent glass gradient so the cavern remains visible behind it',
+  );
+  assert.match(
+    liveCss,
+    /#platform-scene\.scene-live \.mine-controls \.virtual-joystick\s*\{[\s\S]*?opacity:\s*var\(--ctl-opacity,\s*0\.78\)\s*!important;/,
+    'live joystick respects user control opacity setting',
+  );
+  assert.match(
+    liveCss,
+    /@media \(max-width: 600px\)[\s\S]*?#platform-scene\.scene-live \.mine-controls \.virtual-joystick\s*\{\s*width:\s*clamp\(98px,\s*26vw,\s*114px\)\s*!important;/,
+    'portrait live joystick uses enlarged thumb footprint',
+  );
+  assert.match(
+    liveCss,
+    /@media \(max-height: 520px\) and \(orientation: landscape\)[\s\S]*?#platform-scene\.scene-live \.mine-controls \.virtual-joystick\s*\{\s*width:\s*clamp\(94px,\s*25dvh,\s*112px\)\s*!important;/,
+    'landscape live joystick uses enlarged thumb footprint',
+  );
+});
+
+
 
 

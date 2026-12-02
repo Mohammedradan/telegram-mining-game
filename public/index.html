@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1528">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="إمبراطورية التعدين">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <title>Mining Clicker Empire</title>
   <!-- Telegram WebApp SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -32,8 +40,8 @@
   <!-- تخطيط منجم المنصّة بلا تمرير: شريط علوي مدمج + HUD داخل الكانفاس + حالات Lobby/Live (عرض فقط) -->
   <link rel="stylesheet" href="/platform-layout.css?v=9">
   <!-- Lobby and arena showcase refresh — visual only -->
-  <link rel="stylesheet" href="/game-showcase.css?v=14">
-  <link rel="stylesheet" href="/game-showcase-live.css?v=16">
+  <link rel="stylesheet" href="/game-showcase.css?v=15">
+  <link rel="stylesheet" href="/game-showcase-live.css?v=17">
   <link rel="stylesheet" href="/game-showcase-arena.css?v=6">
 </head>
 <body class="flex flex-col p-2 sm:p-3 select-none mx-auto gap-2">
@@ -271,6 +279,7 @@
           <button id="platform-mute" type="button" aria-pressed="false" aria-label="كتم أو تشغيل الصوت"><svg class="ui-icon mute-icon mute-icon-on" aria-hidden="true"><use href="#i-sound"/></svg><svg class="ui-icon mute-icon mute-icon-off" aria-hidden="true"><use href="#i-muted"/></svg><span class="mute-label">صوت ✓</span></button>
           <button id="open-workshop-heading" type="button" class="ws-mini-entry" aria-label="ورشة المعدّن"><svg class="ui-icon" aria-hidden="true"><use href="#i-drill"/></svg><span class="topbar-btn-label">ورشة</span></button>
           <button id="open-guide-top" type="button" class="guide-entry guide-entry-top" data-guide-open data-news="0" hidden aria-haspopup="dialog" aria-label="المرشد العم سراج: الهدف والموسوعة والحكاية"><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg><span class="gd-sr" data-guide-label>المرشد</span><span class="guide-new" aria-hidden="true">جديد</span><i class="guide-dot" hidden aria-hidden="true"></i></button>
+          <button id="platform-fullscreen" type="button" class="topbar-fs-btn" aria-pressed="false" aria-label="ملء الشاشة وإخفاء شريط المتصفح"><svg class="ui-icon" aria-hidden="true"><use href="#i-fullscreen"/></svg><span class="topbar-btn-label">شاشة كاملة</span></button>
           <button id="open-ctl-settings" type="button" class="topbar-gear" aria-haspopup="dialog" aria-label="إعدادات التحكم"><svg class="ui-icon" aria-hidden="true"><use href="#i-gear"/></svg><span class="topbar-btn-label">إعدادات</span></button>
         </div>
       </div>
@@ -527,6 +536,12 @@
                   <button type="button" id="ctl-edit" aria-pressed="false">تحريك</button>
                   <button type="button" id="ctl-reset">استعادة الوضع الافتراضي</button>
                 </div>
+                <div class="ctl-row" role="group" aria-label="الشاشة الكاملة وتثبيت التطبيق">
+                  <span>التطبيق والشاشة</span>
+                  <button type="button" id="ctl-fullscreen-btn" aria-pressed="false"><span class="ctl-fs-label">شاشة كاملة</span></button>
+                  <button type="button" id="ctl-install-app">تثبيت على الهاتف</button>
+                </div>
+                <p class="ctl-hint" id="ctl-install-hint">اضغط «شاشة كاملة» لإخفاء شريط المتصفح أثناء اللعب، أو ثبّت اللعبة كتطبيق لتعمل بدون متصفح دائماً.</p>
                 <p class="ctl-hint" id="ctl-layout-hint" hidden>اسحب العصا والأزرار إلى الموضع المريح لإبهامك، ثم أوقف التحريك. المواضع تُحفظ على هذا الجهاز فقط ولا تؤثر في حسابك ولا في نتيجة المعركة.</p>
               </div>
             </details>
@@ -3801,5 +3816,6 @@
   <script src="/station-lift.js?v=1"></script>
   <script src="/station-rules.js?v=2"></script>
   <script src="/station-ui.js?v=4"></script>
+  <script src="/pwa.js?v=1"></script>
 </body>
 </html>

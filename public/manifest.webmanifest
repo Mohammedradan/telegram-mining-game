@@ -1,0 +1,28 @@
+{
+  "name": "إمبراطورية التعدين — Mining Clicker Empire",
+  "short_name": "إمبراطورية التعدين",
+  "description": "مغامرة تعدين ومنصات ومبارزات حية في الكهوف العميقة",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#071020",
+  "theme_color": "#0b1528",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

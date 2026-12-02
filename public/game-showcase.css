@@ -139,6 +139,11 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   border-color: #ffd36b;
   transform: translateY(-1px);
 }
+#platform-scene.scene-lobby .mine-heading-actions button.topbar-fs-btn.active {
+  border-color: #ffd36b;
+  background: linear-gradient(145deg, rgba(20, 74, 124, 0.92), rgba(14, 42, 76, 0.96));
+  color: #fde68a;
+}
 /* In lobby mode, #open-guide is already displayed in the stage corner; avoid showing a duplicate guide button in the top bar. */
 #platform-scene.scene-lobby .mine-heading-actions #open-guide-top {
   display: none !important;
@@ -1522,8 +1527,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 
 @media (min-width: 601px) and (max-width: 899px) and (min-height: 521px) {
   #platform-scene.scene-lobby .adv-topbar-brand,
-  #platform-scene.scene-lobby .mine-kicker {
+  #platform-scene.scene-lobby .mine-kicker,
+  #platform-scene.scene-lobby .mine-heading-actions .mute-label,
+  #platform-scene.scene-lobby .mine-heading-actions .topbar-btn-label {
     display: none !important;
+  }
+  #platform-scene.scene-lobby .mine-heading-actions button {
+    padding: 6px 9px !important;
   }
 }
 

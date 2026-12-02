@@ -975,6 +975,8 @@ app.use(express.json({ limit: '64kb' })); // بقية واجهات اللعبة 
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders(res, filePath) {
     if (filePath.includes(`${path.sep}assets${path.sep}cave${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    else if (filePath.endsWith(`${path.sep}sw.js`)) res.setHeader('Cache-Control', 'no-cache');
+    else if (filePath.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
   },
 }));
 
