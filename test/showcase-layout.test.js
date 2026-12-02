@@ -89,4 +89,30 @@ test('live mobile jump button and status banner keep clean specificity over desk
   );
 });
 
+test('mobile live stage uses clean cavern artwork and non-overlapping status banner below top HUD', () => {
+  const rendererJs = fs.readFileSync(path.join(root, 'public/platform-renderer.js'), 'utf8');
+  const gameJs = fs.readFileSync(path.join(root, 'public/platform-game.js'), 'utf8');
+  assert.ok(fs.existsSync(path.join(root, 'public/assets/cave-live-clean.jpg')), 'clean cavern backdrop image exists');
+  assert.match(liveCss, /@media \(max-width: 1023px\), \(max-height: 520px\) and \(orientation: landscape\)[\s\S]*?#platform-scene\.scene-live \.mine-stage \{[\s\S]*?cave-live-clean\.jpg/,
+    'mobile live stage overrides baked-UI showcase artwork with clean cavern backdrop');
+  assert.match(rendererJs, /cave-live-clean\.jpg/, 'canvas renderer switches to clean cavern backdrop when mobile HUD is active');
+  assert.match(
+    liveCss,
+    /#platform-scene\.scene-live #platform-status:not\(\.mine-status--hint\) \{[\s\S]*?top: 52px !important;\s*bottom: auto !important;[\s\S]*?white-space: normal !important;\s*overflow: visible !important;\s*text-overflow: clip !important;/,
+    'mobile live status toast floats below top HUD and wraps cleanly without ellipsis clipping',
+  );
+  assert.match(
+    liveCss,
+    /@media \(max-width: 600px\)[\s\S]*?#platform-scene\.scene-live #platform-status:not\(\.mine-status--hint\) \{[\s\S]*?top: 78px !important;\s*bottom: auto !important;/,
+    'portrait live status toast clears both HUD rows and never collides with bottom touch controls',
+  );
+  assert.match(
+    liveCss,
+    /@media \(max-height: 520px\) and \(orientation: landscape\)[\s\S]*?#platform-scene\.scene-live #platform-status:not\(\.mine-status--hint\) \{[\s\S]*?top: 46px !important;\s*bottom: auto !important;/,
+    'short-landscape live status toast floats below top HUD instead of crowding the joystick and action buttons',
+  );
+  assert.match(gameJs, /mine-status--fade/, 'transient live status toast auto-fades cleanly during active runs');
+  assert.match(gameJs, /if \(!live\) clearStatusFade\(\);/, 'status toast remains visible outside active live play');
+});
+
 

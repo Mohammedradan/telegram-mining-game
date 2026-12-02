@@ -102,7 +102,7 @@ test('the page loads the joystick module before the game and samples it on fixed
   const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   const game = fs.readFileSync(path.join(root, 'public/platform-game.js'), 'utf8');
   const joystickTag = '<script src="/platform-game-joystick.js?v=1"></script>';
-  const gameTag = '<script src="/platform-game.js?v=52"></script>';
+  const gameTag = '<script src="/platform-game.js?v=53"></script>';
 
   assert.ok(html.indexOf(joystickTag) >= 0, 'joystick module is included');
   assert.ok(html.indexOf(gameTag) > html.indexOf(joystickTag), 'joystick module loads before the game');
