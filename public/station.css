@@ -49,4 +49,33 @@ body.ck-cave #ck-stage > .station-entry {
   body.ck-cave #ck-stage > .station-entry {
     top: calc(108px + env(safe-area-inset-top, 0px));
   }
+  #station-view {
+    width: min(520px, calc(100% - 14px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    height: min(64dvh, 520px);
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 8px;
+    gap: 5px;
+  }
+  #station-view .station-controls {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 5px;
+  }
+  #station-view .station-controls button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  #station-view {
+    width: min(620px, calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    height: min(88dvh, 480px);
+    max-height: calc(100dvh - 14px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
 }

@@ -1193,4 +1193,26 @@
       body.arena-entering #arena-ready, body.arena-entering #arena-stage { animation: none; }
       .ar-balance u { transition: none; }
     }
+
+    /* Safe-area support across notched devices in app shell and landscape duel mode */
+    body {
+      padding-top: max(8px, env(safe-area-inset-top, 0px)) !important;
+      padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+      padding-left: max(8px, env(safe-area-inset-left, 0px)) !important;
+      padding-right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    }
+    @media (min-width: 640px) {
+      body {
+        padding-top: max(12px, env(safe-area-inset-top, 0px)) !important;
+        padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+      }
+    }
+    @media (orientation: landscape) {
+      body.duel-live #tab-arena > #arena-fs-bar {
+        padding: calc(env(safe-area-inset-top, 0px) + 6px) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+      }
+      body.duel-live #tab-arena > #arena-pad {
+        padding: 10px max(clamp(12px, 2vw, 24px), env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(clamp(12px, 2vw, 24px), env(safe-area-inset-left, 0px));
+      }
+    }
   

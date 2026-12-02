@@ -999,10 +999,11 @@ body.arena-live:not(.duel-live) .arena-x-bar {
     display: none !important;
   }
   #tab-arena .ar-showdown-header {
-    top: 6px !important;
-    left: 8px !important;
-    right: 8px !important;
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
     gap: 6px !important;
+    flex-wrap: wrap !important;
   }
   #tab-arena .ar-showdown-crest-box {
     display: none !important;
@@ -1031,9 +1032,9 @@ body.arena-live:not(.duel-live) .arena-x-bar {
     font-size: 11px !important;
   }
   #tab-arena .ar-showdown-bottom {
-    left: 8px !important;
-    right: 8px !important;
-    bottom: 10px !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
     justify-content: center !important;
   }
   #tab-arena .ar-flank-row {
@@ -1054,6 +1055,25 @@ body.arena-live:not(.duel-live) .arena-x-bar {
   #tab-arena .ar-sub-btn {
     padding: 7px 12px !important;
     font-size: 11px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  #tab-arena .ar-showdown-profile {
+    gap: 6px !important;
+    padding: 3px 9px 3px 4px !important;
+  }
+  #tab-arena .ar-profile-meta {
+    min-width: 60px !important;
+  }
+  #tab-arena .ar-season-rank,
+  #tab-arena .ar-season-timer {
+    padding: 3px 6px !important;
+    font-size: 9.5px !important;
+  }
+  #tab-arena .ar-cta-showdown {
+    width: min(210px, 78vw) !important;
+    height: 44px !important;
   }
 }
 

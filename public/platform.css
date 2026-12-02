@@ -278,7 +278,7 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 .ws-overlay{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:80;display:flex;flex-direction:column;direction:rtl;color:#f4e6c8;font-family:'Tajawal',system-ui,-apple-system,sans-serif;background:#060818;overflow:hidden;box-shadow:0 0 60px rgba(0,0,0,.7)}
 .ws-cave{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(4,6,18,.3),rgba(4,6,18,0) 62%),linear-gradient(to bottom,rgba(4,6,18,.72) 0%,rgba(4,6,18,.1) 22%,rgba(4,6,18,0) 48%,rgba(4,6,18,.74) 100%),url("/assets/cave/cave-portrait.jpg?v=1") 50% 30%/cover no-repeat,#060818}
 @media(min-aspect-ratio:1/1){.ws-cave{background:radial-gradient(ellipse at 50% 50%,rgba(4,6,18,.28),rgba(4,6,18,0) 62%),linear-gradient(to bottom,rgba(4,6,18,.66) 0%,rgba(4,6,18,.06) 24%,rgba(4,6,18,0) 50%,rgba(4,6,18,.68) 100%),url("/assets/cave/cave-wide.jpg?v=1") 50% 58%/cover no-repeat,#060818}}
-.ws-top{position:relative;z-index:2;display:flex;align-items:center;gap:6px;padding:10px 12px;flex-shrink:0;width:min(520px,100%);margin-inline:auto}
+.ws-top{position:relative;z-index:2;display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));flex-shrink:0;width:min(520px,100%);margin-inline:auto}
 .ws-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 13px 3px 10px;border-radius:14px;border:2.5px solid transparent;background:linear-gradient(180deg,rgba(40,26,12,.94),rgba(11,9,22,.96)) padding-box,linear-gradient(150deg,#fff0a8,#e0a021 30%,#7a4208 60%,#f2c050) border-box;box-shadow:0 4px 10px rgba(0,0,0,.55);font-weight:900;font-size:14px;color:#fff;text-shadow:0 2px 0 #7a4208;direction:ltr;unicode-bidi:isolate}
 .ws-chip .ui-icon{width:16px;height:16px}
 .ws-chip .ck-coin-art{width:26px;height:26px}
@@ -305,13 +305,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 .ws-node:hover,.ws-node:focus-visible{transform:translate(-50%,-50%) scale(1.09)}
 .ws-node:focus-visible{outline:3px solid rgba(253,224,71,.9);outline-offset:6px}
 .ws-node:active{transform:translate(-50%,-50%) scale(.95)}
-.ws-bottom{position:relative;z-index:2;flex-shrink:0;padding:8px 14px 12px;display:flex;flex-direction:column;gap:7px;width:min(520px,100%);margin-inline:auto}
+.ws-bottom{position:relative;z-index:2;flex-shrink:0;padding:8px max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:7px;width:min(520px,100%);margin-inline:auto}
 .ws-summary{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#d3dde4;padding:3px 10px;border-radius:10px;background:rgba(6,5,18,.55)}
 .ws-summary b{color:#ffd166;direction:ltr;unicode-bidi:isolate}
 .ws-cta{width:100%;min-height:56px;font-size:20px;letter-spacing:.2px}
 .ws-cta-icon{width:24px;height:24px;stroke-width:2.2;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 .ws-note{text-align:center;font-size:9.5px;color:#8fa3b0;margin:0}
-.ws-modal{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:60px 16px 16px;background:rgba(3,4,14,.74);backdrop-filter:blur(3px)}
+.ws-modal{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:calc(52px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(3,4,14,.74);backdrop-filter:blur(3px);overflow-y:auto}
 .ws-card{position:relative;width:min(340px,100%);padding:58px 16px 16px;display:flex;flex-direction:column;gap:9px;text-align:center;overflow:visible}
 .ws-card-icon{position:absolute;top:-48px;left:50%;transform:translateX(-50%);width:96px;height:96px}
 .ws-card-icon .cv-medal{--sz:96px}
@@ -327,7 +327,7 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 .ws-shop-entry{width:100%;padding:10px;border-radius:12px;background:linear-gradient(135deg,#7c3aed,#4c1d95);color:#f3e8ff;font-weight:900;font-size:12px;border:1px solid rgba(196,181,253,.5);cursor:pointer}
 @media(max-width:360px){.ws-node{--sz:50px}.ws-ring{width:min(300px,92vw,calc(100dvh - 190px))}.ws-cta{font-size:16px}}
 /* شاشة أفقية قصيرة: ضغط الأشرطة حتى لا تتداخل مع حلقة المعدات */
-@media(max-height:480px){.ws-top{padding:5px 10px}.ws-icon-btn{width:32px;height:32px}.ws-chip{font-size:12px;padding:2px 10px 2px 8px}.ws-chip .ck-coin-art{width:22px;height:22px}.ws-bottom{padding:5px 12px 6px;gap:4px}.ws-cta{min-height:44px;padding:4px 12px;font-size:16px}.ws-note{display:none}.ws-summary{font-size:10px;padding:2px 8px}.ws-ring{width:min(300px,92vw,calc(100dvh - 160px))}.ws-node{--sz:44px}.ws-card{padding:42px 12px 10px;gap:6px}.ws-card-icon{top:-34px;width:68px;height:68px}.ws-card-icon .cv-medal{--sz:68px}.ws-card h3{font-size:15px}.ws-card-effect{font-size:10px}.ws-modal{padding-top:40px}}
+@media(max-height:480px),(orientation:landscape) and (max-height:520px){.ws-top{padding:calc(5px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 5px max(10px,env(safe-area-inset-left,0px))}.ws-icon-btn{width:32px;height:32px}.ws-chip{font-size:12px;padding:2px 10px 2px 8px}.ws-chip .ck-coin-art{width:22px;height:22px}.ws-bottom{padding:5px max(12px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:4px}.ws-cta{min-height:44px;padding:4px 12px;font-size:16px}.ws-note{display:none}.ws-summary{font-size:10px;padding:2px 8px}.ws-ring{width:min(300px,92vw,calc(100dvh - 160px))}.ws-node{--sz:44px}.ws-card{padding:42px 12px 10px;gap:6px;max-height:calc(100dvh - 54px);overflow-y:auto}.ws-card-icon{top:-34px;width:68px;height:68px}.ws-card-icon .cv-medal{--sz:68px}.ws-card h3{font-size:15px}.ws-card-effect{font-size:10px}.ws-modal{padding-top:calc(40px + env(safe-area-inset-top,0px))}}
 /* سطح المكتب: حلقة أكبر تستغل المساحة الرأسية */
 @media(min-width:900px) and (min-height:600px){.ws-ring{width:min(420px,calc(100dvh - 210px))}.ws-node{--sz:68px}.ws-top,.ws-bottom{width:min(560px,100%)}}
 @media(prefers-reduced-motion:reduce){.ws-glow,.ws-drone{animation:none}.ws-node,.ws-cta{transition:none}}
@@ -374,10 +374,10 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 
 /* خريطة المناجم */
 .mines-overlay{position:fixed;inset:0;width:100%;height:100dvh;z-index:90;display:flex;flex-direction:column;direction:rtl;color:#f4e6c8;font-family:'Tajawal',system-ui,-apple-system,sans-serif;background:radial-gradient(ellipse at 50% 8%,#2a3a50 0%,#141f2f 46%,#070d17 100%);overflow:hidden}
-.mines-top{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:12px 14px 4px;width:min(640px,100%);margin-inline:auto}
+.mines-top{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 4px max(14px,env(safe-area-inset-left,0px));width:min(640px,100%);margin-inline:auto}
 .mines-top h2{margin:0;font-size:19px;font-weight:900;color:#ffdf8a;margin-inline-end:auto}
-.mines-hint{position:relative;z-index:2;margin:0 auto;padding:0 14px 8px;width:min(640px,100%);font-size:11px;color:#a9bac6;line-height:1.6}
-.mines-list{position:relative;z-index:2;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:2px 14px 18px;width:min(640px,100%);margin-inline:auto;-webkit-overflow-scrolling:touch}
+.mines-hint{position:relative;z-index:2;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));width:min(640px,100%);font-size:11px;color:#a9bac6;line-height:1.6}
+.mines-list{position:relative;z-index:2;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:2px max(14px,env(safe-area-inset-right,0px)) 18px max(14px,env(safe-area-inset-left,0px));width:min(640px,100%);margin-inline:auto;-webkit-overflow-scrolling:touch}
 .mine-card{display:flex;align-items:center;gap:11px;padding:10px;border-radius:15px;background:linear-gradient(160deg,rgba(26,40,56,.92),rgba(12,22,34,.92));border:1px solid rgba(148,163,184,.25)}
 .mine-card.selected{border-color:#ffd166;box-shadow:0 0 0 1px rgba(255,209,102,.35),0 6px 20px rgba(255,190,80,.16)}
 .mine-card.locked{opacity:.78}
@@ -404,7 +404,7 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 .mine-pick:disabled{opacity:.55;cursor:default;background:linear-gradient(135deg,#3c4a58,#2a3541);color:#cbd5df;border-color:rgba(148,163,184,.3)}
 .mine-card.selected .mine-pick:disabled{background:linear-gradient(135deg,#2a6b75,#26545c);color:#d5ffef;border-color:#468b85;opacity:1}
 /* الوضع الكلاسيكي (3أ′): بطاقة سفلية ثابتة في خريطة المناجم. ليست .mine-card عمداً: المناجم الستة وحدها تُعدّ بهذا الصنف */
-.mine-classic{position:relative;z-index:2;display:flex;align-items:center;gap:10px;margin:0 auto 12px;padding:8px 10px;width:min(612px,calc(100% - 28px));border-radius:15px;background:linear-gradient(160deg,rgba(18,52,88,.92),rgba(10,24,42,.94));border:1px solid rgba(98,182,255,.42);box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+.mine-classic{position:relative;z-index:2;display:flex;align-items:center;gap:10px;margin:0 auto calc(12px + env(safe-area-inset-bottom,0px));padding:8px 10px;width:min(612px,calc(100% - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));border-radius:15px;background:linear-gradient(160deg,rgba(18,52,88,.92),rgba(10,24,42,.94));border:1px solid rgba(98,182,255,.42);box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 .mine-classic-art{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;background:radial-gradient(circle at 30% 25%,#5ab0ff,#12375e 70%);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 0 12px rgba(0,0,0,.45)}
 .mine-classic-art .ui-icon{width:22px;height:22px;color:#eaf6ff}
 .mine-classic-body{flex:1;min-width:0}
@@ -414,6 +414,7 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 .mine-classic .mine-pick{min-width:64px;background:linear-gradient(135deg,#7fcaff,#3b8fd9);border-color:#cfeaff;color:#06223c}
 .legacy-back .ui-icon{width:14px;height:14px}
 @media(max-height:480px){.mines-top{padding:6px 12px 2px}.mines-top h2{font-size:15px}.mines-hint{display:none}.mine-card{padding:7px;gap:8px}.mine-card-art{flex-basis:40px;height:40px}.mine-card-art span{font-size:17px}.mine-card-body p{display:none}.mine-classic{margin-bottom:6px;padding:6px 8px}.mine-classic-body p{display:none}}
+@media(orientation:landscape) and (max-height:520px){.mines-top{padding:calc(6px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 2px max(12px,env(safe-area-inset-left,0px))}.mines-top h2{font-size:15px}.mines-hint{display:none}.mine-card{padding:7px;gap:8px}.mine-card-art{flex-basis:40px;height:40px}.mine-card-art span{font-size:17px}.mine-card-body p{display:none}.mine-classic{margin-bottom:calc(6px + env(safe-area-inset-bottom,0px));padding:6px 8px}.mine-classic-body p{display:none}}
 @media(max-width:360px){.mine-card-art{display:none}.mine-pick{min-width:64px;padding:8px}.mine-classic-art{display:none}}
 
 /* مهام المغامرة (3ب): قائمة في لوحة المهام، الأيقونات SVG أو نقطة لون الخام */
