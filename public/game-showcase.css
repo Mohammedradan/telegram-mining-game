@@ -1403,6 +1403,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     height: 38px !important;
     font-size: 10px !important;
   }
+  #platform-scene.scene-lobby #platform-summary:not([hidden]) {
+    top: 6px !important;
+    bottom: 100px !important;
+    left: 46px !important;
+    right: 8px !important;
+    padding: 6px 8px !important;
+  }
 }
 
 /* Tablet & mid-width portrait/desktop (601px–1199px, tall): prevent side cards from colliding with CTA */
@@ -1739,6 +1746,7 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     top: 8px !important;
     bottom: 8px !important;
     left: 10px !important;
+    right: auto !important;
     width: min(390px, 52%) !important;
     overflow-y: auto !important;
     margin: 0 !important;

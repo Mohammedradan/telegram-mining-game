@@ -107,7 +107,7 @@ test('each cave places caches in distinct reachable locations and checks the dis
 });
 
 test('expanded mining shell is wired, responsive and focusable', () => {
-  assert.match(html, /href="\/mine-expedition\.css\?v=20"/);
+  assert.match(html, /href="\/mine-expedition\.css\?v=21"/);
   assert.match(html, /href="\/station\.css\?v=6"/);
   assert.match(html, /src="\/mine-expedition\.js\?v=4"/);
   const titleStart = html.indexOf('<div class="ck-screen-title">');

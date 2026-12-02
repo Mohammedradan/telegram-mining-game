@@ -306,6 +306,8 @@ body.dd-open { overflow: hidden; }
 }
 @media (max-height: 560px) {
   .dd-hud { width: min(760px, 100%); gap: 5px; }
+  .dd-chips { max-height: 42px; overflow: hidden; }
+  .dd-banner { top: 22%; font-size: 17px; }
   .dd-card {
     width: min(460px, calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
     max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));

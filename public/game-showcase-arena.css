@@ -15,7 +15,7 @@ body.arena-live:not(.duel-live) .app-header {
   display: flex !important;
 }
 body.arena-live:not(.duel-live) .bottom-nav {
-  display: flex !important;
+  display: grid !important;
 }
 body.arena-live:not(.duel-live) .arena-x-bar {
   display: flex !important;
@@ -988,10 +988,26 @@ body.arena-live:not(.duel-live) .arena-x-bar {
   #tab-arena .ar-chip { padding-inline: 7px; font-size: 8.5px; }
 }
 
+/* Keep showdown header below the floating التبويبات/المزيد chips on full-stage view,
+   and ensure the duel log sheet always stacks above showdown controls. */
+body.arena-live:not(.arena-more) #tab-arena .ar-showdown-header {
+  top: max(46px, calc(env(safe-area-inset-top, 0px) + 42px)) !important;
+}
+body.arena-live:not(.arena-more) #tab-arena .ar-showcase-panel {
+  top: 106px !important;
+}
+#tab-arena .ar-log {
+  z-index: 28 !important;
+}
+
 @media (max-width: 999px), (max-height: 560px) and (orientation: landscape) {
-  #tab-arena:not(.arena-fighting) .arena-stage {
+  body.arena-live:not(.arena-more) #tab-arena:not(.arena-fighting) .arena-stage {
     min-height: 0 !important;
     flex: 1 1 0 !important;
+  }
+  body.arena-live.arena-more #tab-arena:not(.arena-fighting) .arena-stage {
+    flex: 0 0 auto !important;
+    min-height: 170px !important;
   }
   #tab-arena .ar-showcase-panel,
   #tab-arena .ar-tips-card,
@@ -1004,6 +1020,9 @@ body.arena-live:not(.duel-live) .arena-x-bar {
     right: max(8px, env(safe-area-inset-right, 0px)) !important;
     gap: 6px !important;
     flex-wrap: wrap !important;
+  }
+  body.arena-live:not(.arena-more) #tab-arena .ar-showdown-header {
+    top: max(46px, calc(env(safe-area-inset-top, 0px) + 42px)) !important;
   }
   #tab-arena .ar-showdown-crest-box {
     display: none !important;
@@ -1058,6 +1077,79 @@ body.arena-live:not(.duel-live) .arena-x-bar {
   }
 }
 
+/* Short landscape phones (e.g. 844x390): share the top strip between #arena-x-bar
+   and .ar-showdown-header, keep shell bars slim, and keep bottom CTA single-row. */
+@media (max-height: 560px) and (orientation: landscape) {
+  body.arena-live:not(.duel-live):not(.arena-more) {
+    gap: 4px !important;
+    padding-top: max(4px, env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .app-header {
+    min-height: 42px !important;
+    padding: 4px 10px !important;
+    border-radius: 13px !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .app-header > div:first-child > div:first-child {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .app-header > div:last-child {
+    padding: 3px 8px !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .bottom-nav {
+    padding: 3px !important;
+    gap: 3px !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .bottom-nav button {
+    min-height: 36px !important;
+    flex-direction: row !important;
+    gap: 4px !important;
+    padding: 3px 4px !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .bottom-nav button .nav-icon {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  body.arena-live:not(.duel-live):not(.arena-more) .bottom-nav button span {
+    font-size: 9px !important;
+  }
+  body.arena-live:not(.arena-more) #tab-arena .ar-showdown-header {
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    left: max(144px, calc(env(safe-area-inset-left, 0px) + 140px)) !important;
+    flex-wrap: nowrap !important;
+  }
+  #tab-arena .ar-showdown-bottom {
+    bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #tab-arena .ar-flank-row {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+  #tab-arena .ar-cta-showdown {
+    width: auto !important;
+    min-width: 170px !important;
+    height: 42px !important;
+    padding: 0 14px !important;
+  }
+  #tab-arena .ar-sub-btn {
+    padding: 5px 10px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+  }
+  body.duel-live.arena-live #tab-arena > #arena-pad {
+    padding: 4px max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 4px) max(12px, env(safe-area-inset-left, 0px)) !important;
+  }
+  body.duel-live .arena-stick {
+    width: 56px !important;
+    height: 56px !important;
+    flex: 0 0 56px !important;
+  }
+  body.duel-live .arena-pad .ap-group button {
+    min-height: 44px !important;
+  }
+}
+
 @media (max-width: 380px) {
   #tab-arena .ar-showdown-profile {
     gap: 6px !important;
@@ -1071,9 +1163,74 @@ body.arena-live:not(.duel-live) .arena-x-bar {
     padding: 3px 6px !important;
     font-size: 9.5px !important;
   }
+  #tab-arena .ar-season-timer {
+    display: none !important;
+  }
+  #tab-arena .ar-showdown-header {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+  }
+  #tab-arena .ar-flank-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: min(296px, calc(100vw - 28px)) !important;
+  }
   #tab-arena .ar-cta-showdown {
-    width: min(210px, 78vw) !important;
-    height: 44px !important;
+    grid-column: 1 / -1 !important;
+    order: -1 !important;
+    width: 100% !important;
+    height: 46px !important;
+  }
+  #tab-arena .ar-sub-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 6px 8px !important;
+    font-size: 10.5px !important;
+  }
+}
+
+/* Narrow phone live-duel controls (both buttons mode and stick mode <=360px) */
+@media (max-width: 430px) {
+  body.duel-live:not(.pad-stick) .arena-pad {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 5px !important;
+  }
+  body.duel-live:not(.pad-stick) .arena-pad .ap-move {
+    flex: 0 0 auto !important;
+  }
+  body.duel-live:not(.pad-stick) .arena-pad .ap-acts {
+    flex: 1 0 100% !important;
+  }
+  body.duel-live .arena-pad .ap-group button {
+    min-height: 46px !important;
+    padding: 0 6px !important;
+    font-size: 11px !important;
+  }
+  body.duel-live .arena-pad .ap-acts .ap-hit {
+    min-height: 52px !important;
+    font-size: 12px !important;
+  }
+}
+@media (max-width: 360px) {
+  body.duel-live .arena-pad .ap-acts {
+    gap: 3px !important;
+  }
+  body.duel-live .arena-pad .ap-acts button {
+    padding: 0 3px !important;
+    font-size: 10px !important;
+    min-height: 46px !important;
+    white-space: nowrap !important;
+  }
+  body.duel-live .arena-pad .ap-acts .ap-hit {
+    min-height: 52px !important;
+    font-size: 11px !important;
+  }
+  body.duel-live .arena-stick {
+    width: 60px !important;
+    height: 60px !important;
+    flex: 0 0 60px !important;
   }
 }
 

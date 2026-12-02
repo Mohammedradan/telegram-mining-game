@@ -692,13 +692,32 @@ async function main() {
     await settle(page);
     await wait(80);
     const tapBox = await page.locator('#ck-ore').boundingBox();
-    const t0 = await page.evaluate(() => ({ g: state.gold, e: state.energy, taps: DigSite.inspect().stats.taps, hp: DigSite.inspect().rock.hp, x: DigSite.inspect().miner.x }));
+    const t0 = await page.evaluate(() => {
+      const btn = document.getElementById('mine-btn');
+      const tapCost = { seen: false, before: 0, after: 0 };
+      window.__tapEnergyCheck = tapCost;
+      const onBefore = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        btn.removeEventListener('pointerdown', onBefore, true);
+        tapCost.before = state.energy;
+      };
+      const onAfter = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        btn.removeEventListener('pointerdown', onAfter);
+        tapCost.seen = true;
+        tapCost.after = state.energy;
+      };
+      btn.addEventListener('pointerdown', onBefore, true);
+      btn.addEventListener('pointerdown', onAfter);
+      return { g: state.gold, e: state.energy, taps: DigSite.inspect().stats.taps, hp: DigSite.inspect().rock.hp, x: DigSite.inspect().miner.x };
+    });
     await page.touchscreen.tap(tapBox.x + tapBox.width / 2, tapBox.y + tapBox.height / 2);
     // Touch dispatch can complete before the page's synthesized click reaches handleMine/onTap; wait for the authoritative tap counter before reading economy state.
     await page.waitForFunction((before) => DigSite.inspect().stats.taps > before, t0.taps, { timeout: 5000, polling: 50 });
-    const t1 = await page.evaluate(() => ({ g: state.gold, e: state.energy, taps: DigSite.inspect().stats.taps, hp: DigSite.inspect().rock.hp, gain: clickGain(), p: state.clickPower, approaching: DigSite.inspect().approaching }));
+    const t1 = await page.evaluate(() => ({ g: state.gold, e: state.energy, taps: DigSite.inspect().stats.taps, hp: DigSite.inspect().rock.hp, gain: clickGain(), p: state.clickPower, approaching: DigSite.inspect().approaching, tapCost: window.__tapEnergyCheck }));
     assert.ok(Math.abs(t1.g - t0.g - t1.gain) < 1e-6, 'a tap on the rock pays exactly the tap gain');
-    assert.ok(t0.e - t1.e <= t1.p + 1e-6 && t0.e - t1.e >= t1.p - 1.5, `and costs the tap power of energy (energy also refills 3/s between the two reads: ${t0.e - t1.e} vs ${t1.p})`);
+    assert.ok(t1.tapCost?.seen && Math.abs((t1.tapCost.before - t1.tapCost.after) - t1.p) < 1e-6, `and costs the tap power of energy (${t1.tapCost?.before} -> ${t1.tapCost?.after} vs ${t1.p})`);
+    assert.ok(t0.e - t1.e <= t1.p + 1e-6, `and never double-charges energy across async refill (${t0.e - t1.e} vs ${t1.p})`);
     assert.deepEqual([t1.taps - t0.taps, t0.hp - t1.hp], [1, 1], 'and chips one health point off the rock');
     assert.equal(t1.approaching, true);
     await page.waitForFunction((x) => DigSite.inspect().miner.x > x + 0.03 || DigSite.inspect().inReach, t0.x, { timeout: 15000 });

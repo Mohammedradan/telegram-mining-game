@@ -240,6 +240,13 @@ body.scene-live .bottom-nav button span { display: none; }
 
 /* ===== الوضع الأفقي للهواتف: هوامش رأسية دنيا والكانفاس يملأ الارتفاع ===== */
 @media (max-height: 520px) and (orientation: landscape) {
+  .ctl-modal-card {
+    max-height: 88dvh;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .ctl-modal--editing .ctl-modal-card {
+    max-height: 48dvh;
+  }
   #platform-scene { gap: 4px; }
   .mine-kicker { display: none; }
   .mine-topbar { padding: 3px 6px; }
