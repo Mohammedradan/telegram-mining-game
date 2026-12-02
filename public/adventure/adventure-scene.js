@@ -99,6 +99,7 @@
     let lastSyncAt = 0;
     let hudAcc = 0;
     let lastContext = null;
+    let sanctuaryAnnounced = false;
     let lastCommandTick = -99;
     let destroyed = false;
     const listeners = [];
@@ -477,7 +478,8 @@
       if (wh && !wh.hidden) renderWarehouseSheet();
     }
 
-    function crewRoleText(role) {
+    function crewRoleText(role, id) {
+      if (id === 'worker-5') return 'منقّب العزلة';
       if (role === 'miner') return 'عامل حفر';
       if (role === 'hauler') return 'عامل نقل';
       if (role === 'mechanic') return 'فني صيانة';
@@ -506,7 +508,7 @@
         const dot = doc.createElement('i');
         dot.className = `adv-dot adv-dot--${worker.status}`;
         const name = doc.createElement('b');
-        name.textContent = crewRoleText(worker.role);
+        name.textContent = crewRoleText(worker.role, worker.id);
         const info = doc.createElement('small');
         info.textContent = crewStatusText(worker);
         row.append(dot, name, info);
@@ -517,18 +519,21 @@
       const workerObj = selectedWorker ? state.crew[selectedWorker] : null;
       const robotObj = selectedRobot ? (state.robots || {})[selectedRobot] : null;
       const robotSpec = selectedRobot ? (map.MAP.robots || []).find((r) => r.id === selectedRobot) : null;
+      const openGates = Array.isArray(state.openGates) ? state.openGates : [];
       for (const site of map.MAP.crewSites) {
         const btn = doc.createElement('button');
         btn.type = 'button';
         btn.className = 'adv-site-row';
         btn.id = `adv-site-row-${site.id}`;
         btn.textContent = site.label || site.id;
+        const siteDep = site.deposit && map.MAP.deposits ? map.MAP.deposits.find((d) => d.id === site.deposit) : null;
+        const locked = Boolean((site.requires && !openGates.includes(site.requires)) || (siteDep && siteDep.requires && !openGates.includes(siteDep.requires)));
         let disabled, act;
         if (robotObj) {
           // Robot context: only its own job, sites not taken by another robot.
           const busy = Object.values(state.robots || {}).some((w) => w.site === site.id && w.id !== robotObj.id);
           const wrongJob = !robotSpec || !robotSpec.allowed.includes(site.task);
-          disabled = busy || wrongJob || robotObj.status !== 'idle';
+          disabled = locked || busy || wrongJob || robotObj.status !== 'idle';
           act = () => {
             const result = issue('assign_robot', { robotId: robotObj.id, siteId: site.id });
             if (result && result.ok) { toast('تم التكليف — الروبوت في طريقه', 'ok'); closeCrewSheet(); }
@@ -536,7 +541,7 @@
         } else {
           const busy = Object.values(state.crew).some((w) => w.site === site.id);
           const wrongRole = Boolean(site.task === 'repair' && workerObj && workerObj.role !== 'mechanic');
-          disabled = !selectedWorker || busy || wrongRole;
+          disabled = !selectedWorker || locked || busy || wrongRole;
           act = () => {
             if (!selectedWorker) return;
             const result = issue('assign_worker', { workerId: selectedWorker, siteId: site.id });
@@ -642,6 +647,7 @@
         case 'depleted': return 'نفاد العرق';
         case 'no-parts': return 'لا توجد قطع غيار';
         case 'machine-broken': return 'الآلة معطلة';
+        case 'locked': return 'مغلق خلف بوابة';
         default: return reason ? String(reason) : 'سبب غير معروف';
       }
     }
@@ -1033,6 +1039,13 @@
       if (btnAssign) {
         const working = Object.values(state.crew).filter((w) => w.site).length;
         btnAssign.dataset.busy = working ? 'true' : 'false';
+      }
+      if (!sanctuaryAnnounced && typeof map.roomAt === 'function' && state.player) {
+        const room = map.roomAt(map.MAP, state.player.x + state.player.w / 2, state.player.y + state.player.h);
+        if (room && room.id === 'sanctuary') {
+          sanctuaryAnnounced = true;
+          toast('وصلت إلى منجم العزلة — عرق ذهب متاح لك وللعمال والروبوت', 'ok');
+        }
       }
       refreshOpenSheet();
       // Mining bar: a lossless mirror of the authoritative swing progress.
