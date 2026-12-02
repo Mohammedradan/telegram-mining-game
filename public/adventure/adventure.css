@@ -526,6 +526,9 @@
 .adv-royal-card {
   width: min(490px, 100%);
   max-height: min(84%, 560px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   padding: 16px 16px 18px;
   border-radius: 18px;
   border: 3px solid transparent;
@@ -879,18 +882,30 @@
     order: 3;
     flex: 1 0 100%;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+    gap: 4px;
   }
+  .adv-economy::-webkit-scrollbar { display: none; }
+  .adv-economy .adv-chip { padding: 0 6px; font-size: 11px; min-height: 28px; flex: 0 0 auto; }
   .adv-hud--left {
     inset-block-start: calc(var(--adv-top) + 92px);
     width: min(190px, 52vw);
+    max-height: calc(100dvh - var(--adv-top) - var(--adv-bottom) - 180px);
+    overflow-y: auto;
+    scrollbar-width: none;
   }
+  .adv-hud--left::-webkit-scrollbar { display: none; }
   .adv-hud--right {
     inset-block-start: calc(var(--adv-top) + 92px);
   }
   .adv-status {
-    inset-block-start: calc(var(--adv-top) + 92px);
+    inset-block-start: auto;
+    inset-block-end: calc(var(--adv-bottom) + 144px);
+    max-width: min(300px, calc(100vw - 24px));
+    text-align: center;
   }
   .adv-quest-steps li { font-size: 10px; }
 }
@@ -931,7 +946,14 @@
   .adv-top-actions { order: 0; }
   .adv-economy { order: 0; flex: 0 1 auto; }
   .adv-chip { min-height: 30px; font-size: 11px; padding: 0 7px; }
-  .adv-hud--left { inset-block-start: calc(var(--adv-top) + 46px); width: min(188px, 28vw); }
+  .adv-hud--left {
+    inset-block-start: calc(var(--adv-top) + 46px);
+    width: min(188px, 28vw);
+    max-height: calc(100dvh - var(--adv-top) - var(--adv-bottom) - 122px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .adv-hud--left::-webkit-scrollbar { display: none; }
   .adv-quest { padding: 6px 8px; }
   .adv-quest-steps li { font-size: 9.5px; }
   .adv-quest > p { margin-bottom: 3px; font-size: 11px; }
@@ -955,11 +977,12 @@
   .adv-action { width: 50px; height: 50px; }
   .adv-action--dig { width: 62px; height: 62px; }
   .adv-minebar { inset-block-end: calc(var(--adv-bottom) + 78px); width: min(220px, 42vw); }
-  .adv-status { inset-block-start: calc(var(--adv-top) + 42px); font-size: 11px; padding: 5px 10px; }
+  .adv-status { inset-block-start: calc(var(--adv-top) + 42px); max-width: min(340px, calc(100vw - 380px)); font-size: 11px; padding: 5px 10px; }
   .adv-sheet { align-items: center; }
   .adv-sheet-card,
   .adv-royal-card { width: min(600px, 100%); max-height: min(92dvh, 420px); }
-  .adv-overlay-card { max-width: 540px; max-height: 94dvh; padding: 12px; }
+  .adv-overlay { align-items: flex-start; overflow-y: auto; }
+  .adv-overlay-card { max-width: 540px; max-height: none; margin-block: auto; padding: 12px; }
   .adv-overlay-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
 }
 /* الأجهزة اللوحية: توازن المهام والألواح دون إغراق المنتصف */

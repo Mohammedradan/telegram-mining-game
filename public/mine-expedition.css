@@ -1246,12 +1246,174 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage .ck-area {
     position: relative !important;
     inset: auto !important;
+    top: 0 !important;
     flex: 1 1 auto !important;
     width: 100% !important;
     height: auto !important;
     min-height: 220px !important;
+    max-height: none !important;
+    margin-top: 0 !important;
     --rock-w: max(110px, min(36vw, 150px)) !important;
     --miner-h: max(120px, min(38vw, 150px)) !important;
+  }
+  body.ck-cave #energy-container {
+    position: fixed !important;
+    top: calc(48px + env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(380px, calc(100vw - 16px)) !important;
+    min-height: 22px !important;
+    padding: 3px 10px !important;
+    z-index: 44 !important;
+    pointer-events: none !important;
+  }
+  body.ck-cave #ck-stage .ck-nodes {
+    order: 1 !important;
+    margin-top: calc(76px + env(safe-area-inset-top, 0px)) !important;
+    margin-bottom: 4px !important;
+  }
+  body.ck-cave #ck-stage .ck-actions {
+    position: relative !important;
+    inset: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    order: 3 !important;
+    flex: 0 0 auto !important;
+    width: min(320px, calc(100% - 16px)) !important;
+    margin: 4px auto 4px !important;
+    padding: 0 !important;
+    z-index: 19 !important;
+  }
+  body.ck-cave #ck-stage .ck-pad {
+    left: calc(8px + env(safe-area-inset-left, 0px)) !important;
+    bottom: 6px !important;
+  }
+  body.ck-cave #ck-stage .ck-dig {
+    right: calc(8px + env(safe-area-inset-right, 0px)) !important;
+    bottom: 6px !important;
+  }
+  body.ck-cave .bottom-nav {
+    padding-bottom: max(3px, env(safe-area-inset-bottom, 0px)) !important;
+    height: auto !important;
+    min-height: 44px !important;
+  }
+  body.ck-cave #ck-stage .ck-depth-sign {
+    top: calc(130px + env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    max-width: min(140px, 36vw) !important;
+    padding: 4px 8px !important;
+  }
+  body.ck-cave #ck-stage > .station-entry {
+    top: calc(130px + env(safe-area-inset-top, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+  }
+  body.ck-cave .ck-expedition-rail {
+    top: calc(130px + env(safe-area-inset-top, 0px)) !important;
+    right: max(50px, calc(env(safe-area-inset-right, 0px) + 46px)) !important;
+    width: min(160px, calc(100vw - 196px)) !important;
+  }
+  body.ck-cave #ck-stage .ck-machine-console {
+    top: calc(174px + env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: min(168px, 46vw) !important;
+  }
+}
+
+/* Short-landscape cave hardening: reserve explicit top/bottom chrome lanes so
+   neither HUD, bottom nav, nor side drawers collide with the 3-column stage. */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.ck-cave #ck-stage {
+    display: grid !important;
+    padding: calc(50px + env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)) !important;
+    grid-template-columns: minmax(104px, 18vw) minmax(0, 1fr) minmax(150px, 200px) !important;
+  }
+  body.ck-cave .ck-adventure-open {
+    top: max(4px, env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    width: 148px !important;
+    height: 44px !important;
+  }
+  body.ck-cave #energy-container {
+    position: fixed !important;
+    top: calc(6px + env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+    left: max(164px, calc(env(safe-area-inset-left, 0px) + 156px)) !important;
+    right: auto !important;
+    transform: none !important;
+    width: min(170px, calc(100vw - 410px)) !important;
+    min-height: 30px !important;
+    padding: 3px 8px !important;
+  }
+  body.ck-cave .ck-hud {
+    top: calc(4px + env(safe-area-inset-top, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    left: auto !important;
+    width: auto !important;
+    max-width: 240px !important;
+  }
+  body.ck-cave .bottom-nav {
+    position: fixed !important;
+    top: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateX(-50%) !important;
+    width: min(460px, calc(100% - 16px)) !important;
+    height: 40px !important;
+  }
+  body.ck-cave #ck-stage .ck-nodes {
+    position: relative !important;
+    inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+  body.ck-cave #ck-stage .ck-area {
+    margin: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  body.ck-cave #ck-stage .ck-pad {
+    left: calc(8px + env(safe-area-inset-left, 0px)) !important;
+    bottom: 8px !important;
+  }
+  body.ck-cave #ck-stage .ck-dig {
+    right: calc(8px + env(safe-area-inset-right, 0px)) !important;
+    bottom: 8px !important;
+  }
+  body.ck-cave #ck-stage .ck-depth-sign {
+    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    max-width: 140px !important;
+    padding: 3px 7px !important;
+  }
+  body.ck-cave #ck-stage > .station-entry {
+    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+  }
+  body.ck-cave .ck-expedition-rail {
+    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    right: max(50px, calc(env(safe-area-inset-right, 0px) + 46px)) !important;
+    width: 146px !important;
+  }
+  body.ck-cave #ck-stage .ck-machine-console {
+    top: auto !important;
+    bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    left: auto !important;
+    width: 186px !important;
+  }
+  body.ck-cave #ck-stage .ck-actions {
+    align-self: center !important;
+    margin-top: 10px !important;
   }
 }
 
@@ -1264,10 +1426,32 @@ body.ck-cave #tap-hint { display: none !important; }
 
 /* Ensure 320px portrait compact node spacing wins over generic <=520px rule */
 @media (max-width: 340px) and (orientation: portrait) {
+  body.ck-cave .ck-adventure-open {
+    left: max(6px, env(safe-area-inset-left, 0px)) !important;
+    width: 136px !important;
+    gap: 4px !important;
+    padding: 4px 6px !important;
+    font-size: 10px !important;
+  }
+  body.ck-cave .ck-hud {
+    right: max(6px, env(safe-area-inset-right, 0px)) !important;
+    width: calc(100vw - 154px) !important;
+    gap: 3px !important;
+  }
+  body.ck-cave .ck-hud .ck-sound,
+  body.ck-cave .ck-hud .ck-fullscreen-toggle {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+  }
+  body.ck-cave #energy-container {
+    top: calc(46px + env(safe-area-inset-top, 0px)) !important;
+  }
   body.ck-cave #ck-stage .ck-nodes {
     height: 44px !important;
     min-height: 44px !important;
-    margin-top: calc(48px + env(safe-area-inset-top, 0px)) !important;
+    margin-top: calc(72px + env(safe-area-inset-top, 0px)) !important;
     margin-bottom: 4px !important;
   }
   body.ck-cave #ck-stage .ck-node {
@@ -1275,5 +1459,23 @@ body.ck-cave #tap-hint { display: none !important; }
   }
   body.ck-cave #ck-stage .ck-area {
     min-height: 185px !important;
+  }
+  body.ck-cave #ck-stage .ck-depth-sign {
+    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
+    max-width: 102px !important;
+  }
+  body.ck-cave #ck-stage > .station-entry {
+    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
+    right: max(6px, env(safe-area-inset-right, 0px)) !important;
+  }
+  body.ck-cave .ck-expedition-rail {
+    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
+    right: max(48px, calc(env(safe-area-inset-right, 0px) + 42px)) !important;
+    width: 150px !important;
+  }
+  body.ck-cave #ck-stage .ck-machine-console {
+    top: calc(166px + env(safe-area-inset-top, 0px)) !important;
+    left: max(6px, env(safe-area-inset-left, 0px)) !important;
+    width: 148px !important;
   }
 }

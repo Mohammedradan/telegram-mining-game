@@ -220,6 +220,25 @@ button:active { filter: brightness(1.12); }
   .bottom-nav button span { font-size: 9px !important; }
   .bottom-nav button .nav-icon { width: 19px; height: 19px; }
   .play-subnav-btn { font-size: 10px !important; }
+  .tab-content:not(#tab-play) { padding: 9px !important; }
+  #tab-shop > div:not(#prestige-card):not(#ore-storage) { padding: 10px !important; }
+  #tab-shop .buy-btn { min-width: 78px; padding: 6px 10px; font-size: 11px; }
+}
+
+/* Safe scrollable centering for Friends & Social Race panels on short viewports */
+#tab-friends.active,
+#play-panel-social.active {
+  justify-content: flex-start !important;
+  overflow-y: auto !important;
+}
+#tab-friends.active > :first-child { margin-top: auto; }
+#tab-friends.active > :last-child { margin-bottom: auto; }
+#play-panel-social.active > :first-child { margin-block: auto; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .tab-content:not(#tab-play) { padding: 10px !important; }
+  #tab-friends.active { gap: 8px !important; }
+  #tab-friends > div:first-child { font-size: 2rem !important; }
 }
 @media (min-width: 780px) {
   .bottom-nav { max-width: 820px; width: 100%; align-self: center; }

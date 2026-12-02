@@ -10,11 +10,11 @@ const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
 test('viewport meta enables viewport-fit=cover so env(safe-area-inset-*) works on notched devices', () => {
   const html = read('public', 'index.html');
   assert.match(html, /<meta\s+name="viewport"\s+content="[^"]*\bviewport-fit=cover\b/);
-  assert.match(html, /href="\/adventure\/adventure\.css\?v=4"/);
-  assert.match(html, /href="\/deep-dig\.css\?v=4"/);
+  assert.match(html, /href="\/adventure\/adventure\.css\?v=5"/);
+  assert.match(html, /href="\/deep-dig\.css\?v=5"/);
   assert.match(html, /href="\/guide\.css\?v=1"/);
-  assert.match(html, /href="\/platform\.css\?v=25"/);
-  assert.match(html, /href="\/game-showcase-arena\.css\?v=5"/);
+  assert.match(html, /href="\/platform\.css\?v=26"/);
+  assert.match(html, /href="\/game-showcase-arena\.css\?v=6"/);
 });
 
 test('all modified stylesheets have balanced braces', () => {
@@ -88,4 +88,37 @@ test('cave hub, arena showdown and app shell apply safe-area insets and 320px co
   assert.match(showcase, /#platform-scene\.scene-lobby #platform-goals\s*\{[^}]*left:\s*max\(10px,\s*env\(safe-area-inset-left,\s*0px\)\)\s*!important;/s);
   assert.match(live, /#platform-scene\.scene-live \.mine-controls\s*\{[^}]*env\(safe-area-inset-left,\s*0px\)/s);
   assert.match(arena, /@media\s*\(max-width:\s*380px\)\s*\{[\s\S]*?#tab-arena \.ar-showdown-profile/);
+});
+
+test('arena showdown, cave mining, adventure world, and secondary panels avoid mobile portrait and short-landscape overlaps', () => {
+  const arena = read('public', 'game-showcase-arena.css');
+  const expedition = read('public', 'mine-expedition.css');
+  const adv = read('public', 'adventure', 'adventure.css');
+  const redesign = read('public', 'ui-redesign.css');
+  const platform = read('public', 'platform.css');
+  const showcase = read('public', 'game-showcase.css');
+  const layout = read('public', 'platform-layout.css');
+
+  // Arena: bottom-nav grid, arena-more stage preservation, header/x-bar clearance, ar-log z-index, and compact duel/landscape rules
+  assert.match(arena, /body\.arena-live:not\(\.duel-live\)\s+\.bottom-nav\s*\{[\s\S]*?display:\s*grid\s*!important;/);
+  assert.match(arena, /body\.arena-live:not\(\.arena-more\)\s+#tab-arena:not\(\.arena-fighting\)\s+\.arena-stage/);
+  assert.match(arena, /body\.arena-live\.arena-more\s+#tab-arena:not\(\.arena-fighting\)\s+\.arena-stage\s*\{[\s\S]*?flex:\s*0\s+0\s+auto\s*!important;/);
+  assert.match(arena, /body\.arena-live:not\(\.arena-more\)\s+#tab-arena\s+\.ar-showdown-header\s*\{[\s\S]*?top:\s*max\(46px,/);
+  assert.match(arena, /#tab-arena\s+\.ar-log\s*\{[\s\S]*?z-index:\s*28\s*!important;/);
+  assert.match(arena, /@media\s*\(max-width:\s*430px\)\s*\{[\s\S]*?body\.duel-live:not\(\.pad-stick\)\s+\.arena-pad/);
+
+  // Cave mining: portrait flow ordering (HUD -> energy -> nodes -> area -> actions -> nav) and short-landscape padding
+  assert.match(expedition, /body\.ck-cave\s+#ck-stage\s+\.ck-actions\s*\{[\s\S]*?position:\s*relative\s*!important;[\s\S]*?order:\s*3\s*!important;/);
+  assert.match(expedition, /body\.ck-cave\s+#energy-container\s*\{[\s\S]*?top:\s*calc\(48px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)\s*!important;/);
+  assert.match(expedition, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*520px\)\s*\{[\s\S]*?body\.ck-cave\s+#ck-stage\s*\{[\s\S]*?padding:\s*calc\(50px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)/);
+
+  // Adventure world: status toast clears left/right HUD on <=460px portrait and royal cards scroll cleanly
+  assert.match(adv, /\.adv-royal-card\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-status\s*\{[\s\S]*?inset-block-start:\s*auto;[\s\S]*?inset-block-end:\s*calc\(var\(--adv-bottom\)\s*\+\s*144px\);/);
+
+  // Secondary tabs, workshop, summary, coach, and control settings modal
+  assert.match(redesign, /#tab-friends\.active,\s*#play-panel-social\.active\s*\{[\s\S]*?justify-content:\s*flex-start\s*!important;[\s\S]*?overflow-y:\s*auto\s*!important;/);
+  assert.match(platform, /\.coach-card\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(showcase, /#platform-scene\.scene-lobby\s+#platform-summary:not\(\[hidden\]\)\s*\{[\s\S]*?bottom:\s*100px\s*!important;/);
+  assert.match(layout, /\.ctl-modal-card\s*\{\s*max-height:\s*88dvh;/);
 });
