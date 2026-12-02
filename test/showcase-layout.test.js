@@ -115,4 +115,30 @@ test('mobile live stage uses clean cavern artwork and non-overlapping status ban
   assert.match(gameJs, /if \(!live\) clearStatusFade\(\);/, 'status toast remains visible outside active live play');
 });
 
+test('mobile lobby top header, XP bar, and hero strip stay compact without RTL XP reversal or duplicate Guide button', () => {
+  assert.match(html, /<span class="lobby-level-badge" dir="ltr">Lv\.12<\/span>/, 'level badge isolates LTR text');
+  assert.match(html, /<span class="lobby-xp-text" dir="ltr">520 \/ 800 XP<\/span>/, 'XP progress text isolates LTR order');
+  assert.match(css, /\.lobby-xp-text\s*\{[\s\S]*?direction:\s*ltr;\s*unicode-bidi:\s*isolate;/, 'XP text enforces LTR isolation');
+  assert.match(css, /#platform-scene\.scene-lobby \.mine-heading-actions #open-guide-top\s*\{\s*display:\s*none !important;\s*\}/,
+    'lobby hides duplicate topbar guide button because #open-guide is shown inside the stage');
+  assert.match(liveCss, /body #platform-scene\.scene-live \.mine-heading-actions #open-guide-top/,
+    'live gameplay retains the topbar guide button once the lobby overlay hides');
+  assert.match(
+    css,
+    /@media \(max-width: 600px\)\s*\{\s*#platform-scene\.scene-lobby\s*\{\s*gap:\s*3px !important;/,
+    'mobile portrait lobby reduces vertical stack gap between top bars',
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 600px\)[\s\S]*?#platform-scene\.scene-lobby \.mine-heading-actions button\s*\{\s*width:\s*32px !important;\s*height:\s*28px !important;/,
+    'mobile portrait lobby topbar actions use compact 32x28 buttons',
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 600px\)[\s\S]*?#platform-scene\.scene-lobby \.mine-hero-btn\s*\{[\s\S]*?min-height:\s*36px !important;/,
+    'mobile portrait lobby hero cards use compact 36px height',
+  );
+});
+
+
 

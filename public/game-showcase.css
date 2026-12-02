@@ -139,6 +139,10 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   border-color: #ffd36b;
   transform: translateY(-1px);
 }
+/* In lobby mode, #open-guide is already displayed in the stage corner; avoid showing a duplicate guide button in the top bar. */
+#platform-scene.scene-lobby .mine-heading-actions #open-guide-top {
+  display: none !important;
+}
 
 /* --- شريط الملف الشخصي والمهمة والمؤشرات (Sub-header) --- */
 .lobby-subbar {
@@ -191,6 +195,8 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   color: #0f172a;
   font-size: 10px;
   font-weight: 900;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .lobby-profile-details {
   display: flex;
@@ -206,18 +212,19 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   position: relative;
   width: 120px;
   height: 15px;
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 204, 77, 0.3);
   border-radius: 999px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  direction: ltr;
 }
 .lobby-xp-fill {
   position: absolute;
-  top: 0; right: 0; bottom: 0;
-  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  top: 0; left: 0; right: auto; bottom: 0;
+  background: linear-gradient(90deg, #0284c7, #4f46e5);
   border-radius: 999px;
 }
 .lobby-xp-text {
@@ -225,8 +232,12 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   z-index: 1;
   font-size: 8px;
   font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
   color: #f8fafc;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.98), 0 0 4px rgba(2, 6, 23, 0.85);
 }
 
 .lobby-subbar-quest {
@@ -1017,23 +1028,31 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 /* Mobile Portrait (<= 600px): compact topbar/subbar/hero strip + crisp bottom stack */
 @media (max-width: 600px) {
   #platform-scene.scene-lobby {
-    gap: 5px !important;
+    gap: 3px !important;
   }
   #platform-scene.scene-lobby .adv-topbar-brand {
     display: none !important;
   }
   #platform-scene.scene-lobby .mine-topbar {
-    gap: 4px !important;
-    padding: 5px 8px !important;
+    gap: 3px !important;
+    padding: 4px 7px !important;
     min-height: 0 !important;
-    border-radius: 13px !important;
+    border-radius: 11px !important;
+  }
+  #platform-scene.scene-lobby .mine-title {
+    gap: 5px !important;
   }
   #platform-scene.scene-lobby .mine-badge {
-    width: 26px !important;
-    height: 26px !important;
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 7px !important;
+  }
+  #platform-scene.scene-lobby .mine-badge .badge-icon {
+    width: 13px !important;
+    height: 13px !important;
   }
   #platform-scene.scene-lobby .mine-title-text h2 {
-    font-size: 12.5px !important;
+    font-size: 11.5px !important;
     line-height: 1.15 !important;
   }
   #platform-scene.scene-lobby .mine-kicker {
@@ -1041,77 +1060,86 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   }
   #platform-scene.scene-lobby .mine-topbar .mine-gold,
   #platform-scene.scene-lobby .mine-topbar .mine-energy {
-    padding: 3px 8px !important;
-    font-size: 11px !important;
-    gap: 4px !important;
+    padding: 2px 7px !important;
+    font-size: 10.5px !important;
+    gap: 3px !important;
   }
   #platform-scene.scene-lobby .mine-topbar .mine-gold .econ-icon,
   #platform-scene.scene-lobby .mine-topbar .mine-energy .econ-icon {
-    width: 13px !important;
-    height: 13px !important;
+    width: 12px !important;
+    height: 12px !important;
   }
   #platform-scene.scene-lobby .mine-heading-actions {
     position: static !important;
+    gap: 6px !important;
   }
   #platform-scene.scene-lobby .mine-heading-actions button {
-    width: 34px !important;
-    height: 34px !important;
-    min-height: 34px !important;
+    width: 32px !important;
+    height: 28px !important;
+    min-height: 28px !important;
     padding: 0 !important;
     justify-content: center !important;
-    border-radius: 10px !important;
+    border-radius: 8px !important;
+  }
+  #platform-scene.scene-lobby .mine-heading-actions button .ui-icon {
+    width: 15px !important;
+    height: 15px !important;
   }
   #platform-scene.scene-lobby .mine-heading-actions #open-guide-top {
-    position: relative !important;
-  }
-  #platform-scene.scene-lobby .mine-heading-actions #open-guide-top .guide-dot {
-    top: 2px !important;
-    inset-inline-start: 2px !important;
-  }
-  #platform-scene.scene-lobby .mine-heading-actions #open-guide-top .guide-new {
     display: none !important;
   }
 
-  /* Subbar: fit profile + truncated quest cleanly without clipping chips */
+  /* Subbar: compact profile + LTR XP track + truncated quest cleanly without clipping chips */
   #platform-scene.scene-lobby .lobby-subbar {
     height: auto !important;
-    min-height: 40px !important;
-    padding: 4px 8px !important;
-    gap: 8px !important;
-    border-radius: 12px !important;
+    min-height: 0 !important;
+    padding: 3px 7px !important;
+    gap: 6px !important;
+    border-radius: 10px !important;
   }
   #platform-scene.scene-lobby .lobby-subbar-profile {
-    gap: 6px !important;
+    gap: 5px !important;
     flex: 0 0 auto !important;
   }
   #platform-scene.scene-lobby .lobby-avatar-wrap {
-    width: 34px !important;
-    height: 34px !important;
+    width: 28px !important;
+    height: 28px !important;
   }
   #platform-scene.scene-lobby .lobby-level-badge {
     bottom: -2px !important;
     left: -2px !important;
-    padding: 0 4px !important;
-    font-size: 8.5px !important;
+    padding: 0 3px !important;
+    font-size: 7.5px !important;
+    line-height: 1.2 !important;
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
+  }
+  #platform-scene.scene-lobby .lobby-profile-details {
+    gap: 2px !important;
   }
   #platform-scene.scene-lobby .lobby-player-name {
-    font-size: 10.5px !important;
-    line-height: 1.15 !important;
+    font-size: 9.5px !important;
+    line-height: 1.1 !important;
   }
   #platform-scene.scene-lobby .lobby-xp-track {
-    width: 84px !important;
-    height: 12px !important;
+    width: 78px !important;
+    height: 11px !important;
+    direction: ltr !important;
   }
   #platform-scene.scene-lobby .lobby-xp-text {
     font-size: 7.5px !important;
+    line-height: 1 !important;
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
   }
   #platform-scene.scene-lobby .lobby-subbar-quest {
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    padding: 4px 8px !important;
-    gap: 5px !important;
-    border-radius: 10px !important;
-    font-size: 9.5px !important;
+    padding: 3px 7px !important;
+    gap: 4px !important;
+    border-radius: 8px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
     overflow: hidden !important;
   }
   #platform-scene.scene-lobby .lobby-quest-text {
@@ -1127,9 +1155,9 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   /* Compact 3-hero horizontal strip */
   #platform-scene.scene-lobby .mine-hero-bar {
     display: flex !important;
-    gap: 5px !important;
-    padding: 4px !important;
-    border-radius: 12px !important;
+    gap: 4px !important;
+    padding: 3px !important;
+    border-radius: 10px !important;
     background: rgba(10, 22, 46, .92) !important;
     border: 1px solid rgba(255, 204, 77, .35) !important;
   }
@@ -1137,9 +1165,9 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     position: relative !important;
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    min-height: 46px !important;
-    padding: 4px 6px !important;
-    border-radius: 10px !important;
+    min-height: 36px !important;
+    padding: 3px 5px !important;
+    border-radius: 8px !important;
     border: 1.5px solid rgba(135, 174, 231, .28) !important;
     background: rgba(15, 25, 48, .85) !important;
     display: flex !important;
@@ -1151,40 +1179,40 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     box-shadow: 0 0 12px rgba(245, 169, 42, .4) !important;
   }
   #platform-scene.scene-lobby .hero-card-inner {
-    gap: 5px !important;
+    gap: 4px !important;
     min-width: 0 !important;
   }
   #platform-scene.scene-lobby .hero-card-img {
-    width: 28px !important;
-    height: 28px !important;
-    border-radius: 7px !important;
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 6px !important;
   }
   #platform-scene.scene-lobby .hero-card-meta {
     min-width: 0 !important;
     text-align: right !important;
-    gap: 1px !important;
+    gap: 0 !important;
   }
   #platform-scene.scene-lobby .hero-name {
-    font-size: 10px !important;
-    line-height: 1.15 !important;
+    font-size: 9.5px !important;
+    line-height: 1.1 !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
   #platform-scene.scene-lobby .hero-desc {
     font-size: 7.5px !important;
-    line-height: 1.15 !important;
+    line-height: 1.1 !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
   #platform-scene.scene-lobby .hero-card-check {
     position: absolute !important;
-    top: 3px !important;
-    inset-inline-end: 3px !important;
-    width: 14px !important;
-    height: 14px !important;
-    font-size: 9px !important;
+    top: 2px !important;
+    inset-inline-end: 2px !important;
+    width: 12px !important;
+    height: 12px !important;
+    font-size: 8px !important;
   }
 
   /* Stage background keeps aspect ratio without horizontal squishing */
@@ -1414,6 +1442,17 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 
 /* Tablet & mid-width portrait/desktop (601px–1199px, tall): prevent side cards from colliding with CTA */
 @media (min-width: 601px) and (max-width: 1199px) and (min-height: 521px) {
+  #platform-scene.scene-lobby .mine-topbar {
+    height: 54px !important;
+    min-height: 54px !important;
+    padding: 4px 12px !important;
+    gap: 8px !important;
+  }
+  #platform-scene.scene-lobby .lobby-subbar {
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 4px 10px !important;
+  }
   #platform-scene.scene-lobby .lobby-subbar-chips {
     display: none !important;
   }
@@ -1481,6 +1520,13 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   }
 }
 
+@media (min-width: 601px) and (max-width: 899px) and (min-height: 521px) {
+  #platform-scene.scene-lobby .adv-topbar-brand,
+  #platform-scene.scene-lobby .mine-kicker {
+    display: none !important;
+  }
+}
+
 /* Mobile Landscape (any phone landscape <= 520px tall): slim header + single hero strip + open stage */
 @media (max-height: 520px) and (orientation: landscape) {
   #platform-scene.scene-lobby {
@@ -1533,13 +1579,6 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
     display: none !important;
   }
   #platform-scene.scene-lobby .mine-heading-actions #open-guide-top {
-    position: relative !important;
-  }
-  #platform-scene.scene-lobby .mine-heading-actions #open-guide-top .guide-dot {
-    top: 1px !important;
-    inset-inline-start: 1px !important;
-  }
-  #platform-scene.scene-lobby .mine-heading-actions #open-guide-top .guide-new {
     display: none !important;
   }
 
