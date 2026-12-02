@@ -30,6 +30,8 @@ test('PWA manifest, service worker, icons, and fullscreen controls are wired cle
 
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/, 'service worker never intercepts API traffic');
   assert.match(sw, /url\.pathname\.startsWith\('\/ws'\)/, 'service worker never intercepts WebSocket upgrades');
+  assert.doesNotMatch(sw, /clients\.claim\s*\(/, 'service worker avoids mid-session clients.claim()');
+  assert.match(sw, /request\.mode !== 'navigate' && !SHELL_ASSETS\.includes\(url\.pathname\)/, 'service worker only handles navigations and explicit shell assets');
 });
 
 test('AppPwa toggles fullscreen and updates install guidance without crashing in non-PWA browsers', async () => {
