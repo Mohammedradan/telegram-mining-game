@@ -41,3 +41,52 @@ test('mobile portrait and landscape fixes keep live HUD/controls visible and lob
   assert.match(liveCss, /body #platform-scene\.scene-live \.mine-heading-actions #open-guide-top \{\s*position: relative !important;/);
 });
 
+test('lobby wrapper removes blank ck-hud space, positions resume cleanly, and preserves landscape hero bar', () => {
+  const layoutCss = fs.readFileSync(path.join(root, 'public/platform-layout.css'), 'utf8');
+  assert.match(
+    layoutCss,
+    /body:has\(#tab-play\.active #play-panel-adventure\.active #platform-scene:not\(\[hidden\]\)\) \.ck-hud \{\s*display: none !important;/,
+    'empty .ck-hud flex bar is hidden across both lobby and live platform views',
+  );
+  assert.match(
+    css,
+    /#platform-scene\.scene-lobby #platform-start,\s*#platform-scene\.scene-lobby #platform-resume,\s*#platform-scene\.scene-lobby \.adv-golden-cta \{\s*position: absolute !important;/,
+    'resume CTA shares absolute positioning instead of collapsing at top-left behind guide icon',
+  );
+  assert.match(
+    css,
+    /#platform-scene\.scene-lobby:has\(#platform-overlay:not\(\[hidden\]\)\) > \.mine-hero-bar,\s*#platform-scene\.scene-lobby \.mine-hero-bar \{/,
+    'landscape lobby hero selector outranks platform-polish overlay hide rule',
+  );
+});
+
+test('live mobile jump button and status banner keep clean specificity over desktop layout', () => {
+  const gameJs = fs.readFileSync(path.join(root, 'public/platform-game.js'), 'utf8');
+  assert.match(
+    liveCss,
+    /#platform-scene\.scene-live \.mine-controls-actions \.action-btn\.jump-btn:not\(\.climb-btn\) \{[\s\S]*?position: relative !important;/,
+    'mobile touch grid resets .jump-btn:not(.climb-btn) with >= (1,5,0) specificity',
+  );
+  assert.match(
+    liveCss,
+    /@media \(max-width: 600px\)[\s\S]*?#platform-scene\.scene-live \.mine-controls-actions \.action-btn\.jump-btn:not\(\.climb-btn\) \{\s*width: 46px !important;\s*height: 46px !important;/,
+    'portrait phone sizing overrides 88px desktop jump dimensions',
+  );
+  assert.match(
+    liveCss,
+    /@media \(max-height: 520px\) and \(orientation: landscape\)[\s\S]*?#platform-scene\.scene-live \.mine-controls-actions \.action-btn\.jump-btn:not\(\.climb-btn\) \{\s*width: 40px !important;\s*height: 40px !important;/,
+    'landscape phone sizing overrides 88px desktop jump dimensions',
+  );
+  assert.match(
+    liveCss,
+    /#platform-scene\.scene-live #platform-status\.mine-status--hint,[\s\S]*?display: none !important;/,
+    'desktop keyboard hint banner stays hidden on mobile with >= (2,2,0) specificity',
+  );
+  assert.match(
+    gameJs,
+    /skillBtn\.style\.opacity\s*=\s*cd\s*>\s*0\s*\?\s*'0\.56'\s*:\s*'';/,
+    'skill button clears inline opacity when ready so --ctl-opacity applies uniformly',
+  );
+});
+
+

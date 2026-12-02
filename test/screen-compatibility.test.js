@@ -28,6 +28,7 @@ test('all modified stylesheets have balanced braces', () => {
     'public/platform.css',
     'public/ui-redesign.css',
     'public/mine-expedition.css',
+    'public/platform-layout.css',
     'public/game-showcase.css',
     'public/game-showcase-live.css',
     'public/game-showcase-arena.css',
