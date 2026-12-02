@@ -1317,11 +1317,11 @@ body.ck-cave #tap-hint { display: none !important; }
     width: min(160px, calc(100vw - 196px)) !important;
   }
   body.ck-cave #ck-stage .ck-machine-console {
-    top: calc(174px + env(safe-area-inset-top, 0px)) !important;
+    top: auto !important;
     left: max(8px, env(safe-area-inset-left, 0px)) !important;
     right: auto !important;
-    bottom: auto !important;
-    width: min(168px, 46vw) !important;
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(160px, 44vw) !important;
   }
 }
 
@@ -1401,15 +1401,16 @@ body.ck-cave #tap-hint { display: none !important; }
   }
   body.ck-cave .ck-expedition-rail {
     top: calc(52px + env(safe-area-inset-top, 0px)) !important;
-    right: max(50px, calc(env(safe-area-inset-right, 0px) + 46px)) !important;
-    width: 146px !important;
+    right: max(54px, calc(env(safe-area-inset-right, 0px) + 50px)) !important;
+    width: 132px !important;
+    gap: 2px !important;
   }
   body.ck-cave #ck-stage .ck-machine-console {
-    top: auto !important;
-    bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
-    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    top: 6px !important;
+    bottom: auto !important;
+    right: 6px !important;
     left: auto !important;
-    width: 186px !important;
+    width: 156px !important;
   }
   body.ck-cave #ck-stage .ck-actions {
     align-self: center !important;
