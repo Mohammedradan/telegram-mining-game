@@ -1612,8 +1612,8 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   #platform-scene.scene-lobby #platform-goals {
     position: absolute !important;
     top: auto !important;
-    bottom: 8px !important;
-    left: 10px !important;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
     right: auto !important;
     transform: none !important;
     width: min(370px, 49%) !important;
@@ -1657,9 +1657,9 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   #platform-scene.scene-lobby #platform-resume,
   #platform-scene.scene-lobby .adv-golden-cta {
     top: auto !important;
-    bottom: 52px !important;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
     left: auto !important;
-    right: 10px !important;
+    right: max(10px, env(safe-area-inset-right, 0px)) !important;
     transform: none !important;
     width: min(260px, 38%) !important;
     height: 42px !important;
@@ -1691,8 +1691,8 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 
   #platform-scene.scene-lobby .overlay-row {
     position: absolute !important;
-    bottom: 8px !important;
-    right: 10px !important;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+    right: max(10px, env(safe-area-inset-right, 0px)) !important;
     left: auto !important;
     transform: none !important;
     width: min(260px, 38%) !important;

@@ -1,0 +1,90 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
+
+test('viewport meta enables viewport-fit=cover so env(safe-area-inset-*) works on notched devices', () => {
+  const html = read('public', 'index.html');
+  assert.match(html, /<meta\s+name="viewport"\s+content="[^"]*\bviewport-fit=cover\b/);
+  assert.match(html, /href="\/adventure\/adventure\.css\?v=4"/);
+  assert.match(html, /href="\/deep-dig\.css\?v=4"/);
+  assert.match(html, /href="\/guide\.css\?v=1"/);
+  assert.match(html, /href="\/platform\.css\?v=25"/);
+  assert.match(html, /href="\/game-showcase-arena\.css\?v=5"/);
+});
+
+test('all modified stylesheets have balanced braces', () => {
+  const files = [
+    'public/index.html',
+    'public/app-shell.css',
+    'public/adventure/adventure.css',
+    'public/station.css',
+    'public/deep-dig.css',
+    'public/guide.css',
+    'public/platform.css',
+    'public/ui-redesign.css',
+    'public/mine-expedition.css',
+    'public/game-showcase.css',
+    'public/game-showcase-live.css',
+    'public/game-showcase-arena.css',
+  ];
+  for (const rel of files) {
+    if (!rel.endsWith('.css')) continue;
+    const text = read(rel);
+    const cleaned = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+    const opens = (cleaned.match(/\{/g) || []).length;
+    const closes = (cleaned.match(/\}/g) || []).length;
+    assert.equal(opens, closes, `${rel} must have balanced braces (${opens} vs ${closes})`);
+  }
+});
+
+test('adventure mine adapts safely across notched landscape, narrow 320px portrait, short screens and tablets', () => {
+  const adv = read('public', 'adventure', 'adventure.css');
+  assert.match(adv, /--adv-left:\s*max\(8px,\s*env\(safe-area-inset-left,\s*0px\)\)/);
+  assert.match(adv, /--adv-right:\s*max\(8px,\s*env\(safe-area-inset-right,\s*0px\)\)/);
+  assert.match(adv, /\.adv-hud--top\s*\{[^}]*left:\s*var\(--adv-left\);[^}]*right:\s*var\(--adv-right\);/s);
+  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-hud--top\s*\{[^}]*flex-wrap:\s*wrap;/);
+  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-hud--left\s*\{[^}]*inset-block-start:\s*calc\(var\(--adv-top\)\s*\+\s*92px\);/);
+  assert.match(adv, /@media\s*\(max-width:\s*520px\)\s*and\s*\(max-height:\s*700px\)\s*\{[\s\S]*?\.adv-stack\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*44px\)/);
+  assert.match(adv, /@media\s*\(max-height:\s*520px\)\s*and\s*\(orientation:\s*landscape\)\s*\{[\s\S]*?\.adv-stack\s*\{[^}]*max-width:\s*152px;/);
+  assert.match(adv, /@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*?\.adv-ctrl-grid\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);\s*\}/);
+});
+
+test('station, deep-dig, guide, workshop and mines overlays preserve safe-areas and short-landscape layouts', () => {
+  const station = read('public', 'station.css');
+  const dig = read('public', 'deep-dig.css');
+  const guide = read('public', 'guide.css');
+  const platform = read('public', 'platform.css');
+
+  assert.match(station, /@media\s*\(max-width:\s*520px\)\s*and\s*\(orientation:\s*portrait\)[\s\S]*?#station-view \.station-controls\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/);
+  assert.match(dig, /\.dd-hud\s*\{[^}]*env\(safe-area-inset-left,\s*0px\)/s);
+  assert.match(dig, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.dd-pad\s*\{[^}]*width:\s*88px;\s*height:\s*88px;/);
+  assert.match(dig, /@media\s*\(max-width:\s*360px\)[\s\S]*?\.dd-rope\s*\{[^}]*min-width:\s*88px;/);
+  assert.match(dig, /@media\s*\(max-height:\s*560px\)[\s\S]*?\.dd-pad\s*\{[^}]*env\(safe-area-inset-bottom,\s*0px\)/);
+  assert.match(guide, /@media\s*\(max-height:\s*480px\),\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*520px\)/);
+  assert.match(guide, /\.gd-body\s*\{[^}]*env\(safe-area-inset-bottom,\s*0px\)/s);
+  assert.match(platform, /@media\(max-height:480px\),\(orientation:landscape\) and \(max-height:520px\)\{[\s\S]*?\.ws-card\{[^}]*overflow-y:auto\}/);
+  assert.match(platform, /\.mines-top\{[^}]*env\(safe-area-inset-top,0px\)/);
+});
+
+test('cave hub, arena showdown and app shell apply safe-area insets and 320px compact fixes without losing precedence', () => {
+  const shell = read('public', 'app-shell.css');
+  const redesign = read('public', 'ui-redesign.css');
+  const expedition = read('public', 'mine-expedition.css');
+  const showcase = read('public', 'game-showcase.css');
+  const live = read('public', 'game-showcase-live.css');
+  const arena = read('public', 'game-showcase-arena.css');
+
+  assert.match(shell, /body\.duel-live #tab-arena > #arena-pad\s*\{[^}]*env\(safe-area-inset-left,\s*0px\)/s);
+  assert.match(redesign, /@media\s*\(max-width:\s*360px\)\s*and\s*\(max-height:\s*620px\)[\s\S]*?\.bottom-nav button\s*\{\s*min-height:\s*46px\s*!important;/);
+  const compact320Index = expedition.lastIndexOf('@media (max-width: 340px) and (orientation: portrait)');
+  const mobileFlowIndex = expedition.lastIndexOf('/* Mobile cave flow');
+  assert.ok(compact320Index > mobileFlowIndex, '320px portrait cave node spacing override comes after the generic <=520px flow block');
+  assert.match(showcase, /#platform-scene\.scene-lobby #platform-goals\s*\{[^}]*left:\s*max\(10px,\s*env\(safe-area-inset-left,\s*0px\)\)\s*!important;/s);
+  assert.match(live, /#platform-scene\.scene-live \.mine-controls\s*\{[^}]*env\(safe-area-inset-left,\s*0px\)/s);
+  assert.match(arena, /@media\s*\(max-width:\s*380px\)\s*\{[\s\S]*?#tab-arena \.ar-showdown-profile/);
+});

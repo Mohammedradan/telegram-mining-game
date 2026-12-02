@@ -598,7 +598,7 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
   body.ck-cave .ck-node-tag { display: none; }
   .ck-fullscreen-toggle { width: 36px; height: 29px; }
   .ck-fullscreen-toggle .ui-icon { width: 16px; height: 16px; }
-  .ck-expedition-rail { top: 37px; left: 4px; width: min(188px, 29vw); gap: 3px; }
+  .ck-expedition-rail { top: calc(37px + env(safe-area-inset-top, 0px)); left: max(4px, env(safe-area-inset-left, 0px)); width: min(188px, 29vw); gap: 3px; }
   .ck-expedition-sheet summary { min-height: 25px; padding: 1px 5px; }
   .ck-expedition-sheet summary > .ui-icon { width: 13px; height: 13px; }
   .ck-sheet-title { font-size: 7px; }
@@ -606,15 +606,15 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
   .ck-goals-count { font-size: 6px; max-width: 46px; }
   .ck-map-body,
   .ck-goals-list { max-height: 43vh; }
-  body.ck-cave .ck-machine-console { top: 3px !important; right: 3px !important; width: min(190px, 29vw) !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; padding: 3px !important; gap: 2px !important; }
+  body.ck-cave .ck-machine-console { top: max(3px, env(safe-area-inset-top, 0px)) !important; right: max(3px, env(safe-area-inset-right, 0px)) !important; width: min(190px, 29vw) !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; padding: 3px !important; gap: 2px !important; }
   body.ck-cave .ck-machine-console-title { display: none; }
   body.ck-cave .ck-machine-status { grid-column: 1 / -1; min-height: 8px !important; font-size: 5.8px !important; }
   body.ck-cave .ck-machine-console button { min-height: 25px !important; font-size: 5.8px !important; }
-  body.ck-cave .ck-actions { margin-inline-start: auto; margin-inline-end: 4px; width: 148px; padding-inline: 2px !important; flex-direction: column; }
+  body.ck-cave .ck-actions { margin-inline-start: auto; margin-inline-end: max(4px, env(safe-area-inset-right, 0px)); width: 148px; padding-inline: 2px !important; flex-direction: column; }
   body.ck-cave .ck-go,
   body.ck-cave .ck-boost { width: 100%; min-height: 40px !important; flex: none; }
-  body.ck-cave .ck-pad { --pad: 62px; left: 4px !important; bottom: 4px !important; }
-  body.ck-cave .ck-dig { --dig: 56px; right: calc(146px + env(safe-area-inset-right, 0px)) !important; bottom: 4px !important; }
+  body.ck-cave .ck-pad { --pad: 62px; left: max(4px, env(safe-area-inset-left, 0px)) !important; bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important; }
+  body.ck-cave .ck-dig { --dig: 56px; right: calc(146px + env(safe-area-inset-right, 0px)) !important; bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important; }
   .ck-cache { width: 34px; height: 34px; border-radius: 9px; }
   .ck-cache-art .ui-icon { width: 16px; height: 16px; }
   .ck-cache-label { display: none; }
@@ -1261,3 +1261,19 @@ body.ck-cave #tap-hint { display: none !important; }
 #tab-mining.active { pointer-events: none !important; }
 #tab-mining.active > #ck-stage,
 #tab-mining.active > #adv-scene { pointer-events: auto !important; }
+
+/* Ensure 320px portrait compact node spacing wins over generic <=520px rule */
+@media (max-width: 340px) and (orientation: portrait) {
+  body.ck-cave #ck-stage .ck-nodes {
+    height: 44px !important;
+    min-height: 44px !important;
+    margin-top: calc(48px + env(safe-area-inset-top, 0px)) !important;
+    margin-bottom: 4px !important;
+  }
+  body.ck-cave #ck-stage .ck-node {
+    --ck-node: 44px !important;
+  }
+  body.ck-cave #ck-stage .ck-area {
+    min-height: 185px !important;
+  }
+}

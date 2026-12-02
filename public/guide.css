@@ -54,10 +54,10 @@
   background: radial-gradient(ellipse at 50% 6%, #3a2d58 0%, #191630 46%, #0a0a17 100%);
 }
 .guide-overlay .ws-cave { opacity: .4; }
-.gd-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 12px 14px 6px; width: min(640px, 100%); margin-inline: auto; }
+.gd-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px)); width: min(640px, 100%); margin-inline: auto; }
 .gd-top h2 { margin: 0; margin-inline-end: auto; font-size: 19px; font-weight: 900; color: #ffdf8a; line-height: 1.2; }
 .gd-top h2 small { display: block; font-size: 10.5px; font-weight: 700; color: #cdb8ff; }
-.gd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 14px 8px; width: min(640px, 100%); margin-inline: auto; }
+.gd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px max(14px, env(safe-area-inset-right, 0px)) 8px max(14px, env(safe-area-inset-left, 0px)); width: min(640px, 100%); margin-inline: auto; }
 .gd-tab {
   padding: 9px 6px; border-radius: 11px; font-size: 12px; font-weight: 800; color: #cfc2ea; cursor: pointer;
   background: rgba(40, 32, 66, .85); border: 1px solid rgba(154, 132, 204, .35);
@@ -65,7 +65,7 @@
 .gd-tab.active { color: #2a1d12; background: linear-gradient(135deg, #f5bc60, #e09a2d); border-color: #ffe2a2; }
 .gd-body {
   position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 20px; width: min(640px, 100%); margin-inline: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 2px max(14px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); width: min(640px, 100%); margin-inline: auto;
 }
 
 /* ---------- الهدف: العم سراج يتكلم ---------- */
@@ -146,10 +146,15 @@
 .gd-chapter footer > * { flex: 1 1 140px; }
 .gd-back { padding: 11px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 800; color: #e5dcf6; cursor: pointer; background: rgba(40, 32, 66, .9); border: 1px solid rgba(154, 132, 204, .45); }
 
-@media (max-height: 480px) {
-  .gd-top { padding: 6px 12px 2px; }
+@media (max-width: 360px) {
+  .gd-tab { padding: 8px 4px; font-size: 11px; }
+  .gd-figure { height: 108px; }
+  .gd-bubble { padding: 10px 11px; }
+}
+@media (max-height: 480px), (orientation: landscape) and (max-height: 520px) {
+  .gd-top { padding: calc(6px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 2px max(12px, env(safe-area-inset-left, 0px)); }
   .gd-top h2 { font-size: 15px; }
-  .gd-tabs { padding-bottom: 4px; }
+  .gd-tabs { padding: 0 max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px)); }
   .gd-tab { padding: 6px 4px; font-size: 11px; }
   .gd-figure { height: 96px; }
   .gd-bubble { padding: 9px 11px; margin-bottom: 8px; }

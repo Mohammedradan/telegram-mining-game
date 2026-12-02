@@ -1110,9 +1110,9 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
   }
   #platform-scene.scene-live .mine-hud--overlay {
     top: 6px !important;
-    left: 8px !important;
-    right: 8px !important;
-    inset: 6px 8px auto 8px !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    inset: 6px max(8px, env(safe-area-inset-right, 0px)) auto max(8px, env(safe-area-inset-left, 0px)) !important;
     grid-template-areas: "hearts center right" !important;
     grid-template-columns: auto minmax(0, 1fr) auto !important;
   }
@@ -1157,7 +1157,7 @@ body #platform-scene.scene-live .mine-heading-actions button .ui-icon { width: 1
     min-height: 34px !important;
   }
   #platform-scene.scene-live .mine-controls {
-    padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 4px max(10px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)) !important;
   }
   #platform-scene.scene-live .mine-controls .virtual-joystick {
     width: 78px !important;
