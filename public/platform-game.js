@@ -1172,42 +1172,13 @@
   });
   syncGoalButtons();
 
-  // إرشاد أول مرة: ثلاث خطوات قصيرة، قابل للتخطّي، ولا يتكرر على الجهاز.
-  const coachSteps = [
-    { title: 'اختر هدفك أولًا', text: 'لكل جولة هدف: جمع خام، أو كسر العرق النادر، أو الوصول قبل 75 ثانية. الهدف يغيّر ما تفعله داخل المنجم لا الشكل فقط.' },
-    { title: 'في الطريق: عرق ومفترق', text: 'على أرض المفترق شيءان: العرق النادر (ثلاث ضربات متتابعة قبل أن يتصلّب) وصندوق المخاطرة (ضربة = فتح آمن، ثلاث ضربات سريعة = جيب غني مع حارسين).' },
-    { title: 'ثم البوابة', text: 'اجمع 3 بلورات واكسر صخرة ليُفتح الخروج. في الختام ترى ملخص قراراتك وخاماتك، وما الترقية التي تقربك من جولة أقوى.' },
-  ];
-  let coachIndex = 0;
-  const coachKey = 'platform-coach:v1';
-  const coachSeen = () => { try { return localStorage.getItem(coachKey) === '1'; } catch (_) { return true; } };
-  function showCoachStep() {
-    const step = coachSteps[coachIndex];
-    const box = el('platform-coach');
-    if (!box || !step) return;
-    box.hidden = false;
-    const n = el('coach-step'), t = el('coach-title'), x = el('coach-text'), next = el('coach-next');
-    if (n) n.textContent = `${coachIndex + 1}/${coachSteps.length}`;
-    if (t) t.textContent = step.title;
-    if (x) x.textContent = step.text;
-    if (next) next.textContent = coachIndex === coachSteps.length - 1 ? 'ابدأ' : 'التالي';
-  }
-  function closeCoach() {
-    const box = el('platform-coach');
-    if (box) box.hidden = true;
-    try { localStorage.setItem(coachKey, '1'); } catch (_) {}
-  }
-  function maybeCoach() {
-    const box = el('platform-coach');
-    if (!box) return;
-    if (coachSeen() || running || pending) { box.hidden = true; return; }
-    coachIndex = 0; showCoachStep();
-  }
-  el('coach-next')?.addEventListener('click', () => {
-    coachIndex++;
-    if (coachIndex >= coachSteps.length) closeCoach(); else showCoachStep();
-  });
-  el('coach-skip')?.addEventListener('click', closeCoach);
+  // First-run onboarding UI is isolated from the simulation controller.
+  const coachController = window.PlatformGameCoach?.create?.({
+    el,
+    getRunning: () => running,
+    getPending: () => pending,
+  }) || null;
+  coachController?.bind?.();
 
   el('platform-start').addEventListener('click', () => { controlUi.setLayoutEditing(false); start(); });
   el('platform-resume').addEventListener('click', resume);
@@ -1278,7 +1249,7 @@
     stickState: duelController.stickState, duelInspect: duelController.duelInspect,
     // حالة المسرح الاستعراضي (لاختبار بصري حقيقي: هل يتقدّم؟ من الخصم المعروض؟)
     arenaInspect: arenaPreview.inspect,
-    arenaSnapshot, arenaSnapshotOff, setHero, setZone, setGoal, refresh: refreshPreview, getZone: () => selectedZone, getGoal: () => selectedGoal, getHero: () => currentHero, unlockedMines, coach: maybeCoach,
+    arenaSnapshot, arenaSnapshotOff, setHero, setZone, setGoal, refresh: refreshPreview, getZone: () => selectedZone, getGoal: () => selectedGoal, getHero: () => currentHero, unlockedMines, coach: () => coachController?.maybe?.() ?? false,
     // تخطيط بلا تمرير: حالة المشهد ونافذة الإعدادات (عرض فقط، للاختبارات والتنسيق)
     syncSceneState, openCtlSettings: controlUi.openCtlSettings, closeCtlSettings: controlUi.closeCtlSettings, layoutEditing: controlUi.layoutEditing,
     // Races reuse the original cart scene; restore the side-scroller afterwards.
@@ -1356,7 +1327,7 @@
     restoring = false; el('platform-start').disabled = Boolean(pending);
     refreshPreview();
     // إرشاد أول مرة بعد جاهزية المشهد فقط (لا يحجب زر البدء ولا يتكرر بعد التخطّي).
-    maybeCoach();
+    coachController?.maybe?.();
     window.dispatchEvent(new CustomEvent('platform-config-change', { detail: { ready: true } }));
   });
 })();
