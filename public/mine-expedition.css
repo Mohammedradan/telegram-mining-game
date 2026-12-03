@@ -1331,7 +1331,7 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage {
     display: grid !important;
     padding: calc(50px + env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)) !important;
-    grid-template-columns: minmax(96px, 13vw) minmax(0, 1fr) minmax(112px, 14vw) !important;
+    grid-template-columns: minmax(88px, 12vw) minmax(0, 1fr) minmax(108px, 13vw) !important;
   }
   body.ck-cave #ck-stage .ck-area {
     position: relative !important;
