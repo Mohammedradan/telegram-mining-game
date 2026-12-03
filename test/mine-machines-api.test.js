@@ -10,15 +10,15 @@ const { mountMineMachines, MACHINE_INTERVAL_MS, MACHINE_DAILY_CAP, MAX_CLAIM_INT
 const AT = 1_800_000_000_000;
 const DAY = new Date(AT).toISOString().slice(0, 10);
 
-function harness({ gold = 0, machines = [], produced = 0 } = {}) {
+function harness({ gold = 0, machines = [], produced = 0, mineMap = null, wins = null } = {}) {
   let clock = AT;
   const routes = new Map();
   const ledger = [];
   const user = {
     id: 'yard-player', name: 'Miner',
-    state: { gold, ores: {}, equipment: {}, mines: { wins: [0, 0, 0, 0, 0, 0] } },
+    state: { gold, ores: {}, equipment: {}, mines: { wins: wins || [0, 0, 0, 0, 0, 0] } },
     // machineDay = يوم الساعة: بذور produced يجب ألا تُصفَّر عند أول مطالبة (وإلا فشل اختبار السقف)
-    sync: { machineFleet: MM.normalizeFleet(machines, AT), machineDay: new Date(AT).toISOString().slice(0, 10), machineProduced: produced },
+    sync: { machineFleet: MM.normalizeFleet(machines, AT), machineDay: new Date(AT).toISOString().slice(0, 10), machineProduced: produced, ...(mineMap ? { mineMap } : {}) },
     revision: 0, updatedAt: clock,
   };
   const store = {
@@ -216,4 +216,60 @@ test('the status view never trusts the client: prices and statuses come from the
   const nextDay = await h.call('GET', '/api/mine-machines/status');
   assert.equal(nextDay.body.fleet.daily.produced, 0);
   assert.equal(nextDay.body.fleet.daily.day, new Date(AT + 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+});
+// ── منجم مترابط (المرحلة 6): الساحة تعمل في منجم القاعدة — القافلة توقف الآلات وتبدّل الخام ──
+const MineMap = require('../public/mine-map');
+
+test('the yard halts while the caravan is on the road and resumes its clocks at arrival', async () => {
+  const h = harness({
+    machines: [drill('m-travel')],
+    mineMap: { base: 0, travel: { from: 0, to: 2, departsAt: AT - 60000, arrivesAt: AT + 300000 } },
+  });
+  // رصيد دورتين قبل المغادرة: يُجمَّد على الطريق ولا يُدفع عند الوصول
+  h.user.sync.machineFleet[0].lastRunAt = AT - 2 * MACHINE_INTERVAL_MS;
+  const early = await h.call('POST', '/api/mine-machines/claim');
+  assert.equal(early.status, 409);
+  assert.match(early.body.error, /القافلة/);
+  assert.equal(early.body.travelSeconds, 300, 'the refusal carries the journey countdown');
+  h.advance(400000); // بعد الوصول
+  const paused = await h.call('POST', '/api/mine-machines/claim');
+  assert.equal(paused.status, 409, 'the pre-travel backlog does not pay after arrival');
+  assert.ok(paused.body.waitSeconds > 0, 'the clock resumes from the arrival moment');
+  assert.equal(h.user.sync.mineMap.base, 2, 'the lazy settle moved the base');
+  assert.equal(h.user.sync.mineMap.travel, null);
+  h.advance(MACHINE_INTERVAL_MS);
+  const paid = await h.call('POST', '/api/mine-machines/claim');
+  assert.equal(paid.status, 200);
+  assert.equal(paid.body.produced, MM.yieldOf({ type: 'drill', level: 1, condition: 100 }), 'one clean cycle after arrival');
+  assert.equal(paid.body.ore, 'iron', 'the yard now works the gold mine common ore');
+  assert.equal(paid.body.base, 2);
+  assert.equal(paid.body.level, 1);
+  assert.equal(h.ledger.at(-1).detail.to, 'pit');
+});
+
+test('the base mine level multiplies the cycle yield before the single rounding', async () => {
+  // مستوى 6 (25 فوزاً في منجم الذهب): +20% — الدورة الأولى 3×1.2=3.6→4، والثانية بحالة 96: 2.88×1.2=3.456→3
+  const h = harness({
+    machines: [drill('m-level')],
+    mineMap: { base: 2, travel: null },
+    wins: [0, 0, 25, 0, 0, 0],
+  });
+  h.user.sync.machineFleet[0].lastRunAt = AT - 2 * MACHINE_INTERVAL_MS;
+  const claim = await h.call('POST', '/api/mine-machines/claim');
+  assert.equal(claim.status, 200);
+  assert.equal(claim.body.level, 6);
+  assert.equal(claim.body.levelBonusPct, 20);
+  assert.equal(claim.body.produced, 7, 'worn condition feeds the same single rounding as the boost');
+  assert.equal(claim.body.ore, 'iron');
+});
+
+test('machine status reports the base mine, its ladder and the journey', async () => {
+  const h = harness({
+    mineMap: { base: 1, travel: { from: 1, to: 3, departsAt: AT - 60000, arrivesAt: AT + 240000 } },
+  });
+  const status = await h.call('GET', '/api/mine-machines/status');
+  assert.equal(status.status, 200);
+  assert.equal(status.body.map.base, 1, 'the base stays put while the caravan moves');
+  assert.equal(status.body.map.baseOre, 'copper');
+  assert.deepEqual(status.body.map.traveling, { to: 3, arrivesInSeconds: 240 });
 });

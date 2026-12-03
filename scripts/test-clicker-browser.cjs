@@ -1067,6 +1067,35 @@ async function main() {
     await page.evaluate(() => { MineProductionPanel.close(); });
     report.chainPanel = { panel: true, flow: true, links: true, claim: true, reject: true };
 
+    // ---- المرحلة 6: خريطة المناجم — ست عقد على درب الجبال، القاعدة معلَّمة والمقفلة بشروطها، ورفض القافلة للمقفل خادمي ----
+    await page.evaluate(() => { MineMapPanel.show(); });
+    await page.waitForFunction(() => !document.getElementById('mine-map-overlay').hidden
+      && document.querySelectorAll('#mine-map-path .map-node').length === 6, null, { timeout: 8000 });
+    const mapPanel = await page.evaluate(() => ({
+      nodes: document.querySelectorAll('#mine-map-path .map-node').length,
+      base: document.querySelector('#mine-map-path .map-node--base')?.dataset.mineZone,
+      locked: document.querySelectorAll('#mine-map-path .map-node--locked').length,
+      connectors: document.querySelectorAll('#mine-map-path .map-connector').length,
+      home: document.getElementById('map-base-name').textContent,
+      level: document.getElementById('map-base-level').textContent,
+      roadHidden: document.getElementById('map-road').hidden,
+      badgeHidden: document.getElementById('map-badge').hidden,
+    }));
+    assert.equal(mapPanel.nodes, 6, 'the mountain road carries all six mines');
+    assert.equal(mapPanel.base, '0', 'a player without wins bases at the stone mine');
+    assert.equal(mapPanel.locked, 5, 'every deeper mine stays locked until the previous one is won');
+    assert.equal(mapPanel.connectors, 5, 'five connectors link the six nodes');
+    assert.ok(mapPanel.home.length > 0, 'the header names the base mine');
+    assert.equal(mapPanel.level, 'المستوى 1', 'no wins means level one');
+    assert.equal(mapPanel.roadHidden, true, 'no journey means no road banner');
+    assert.equal(mapPanel.badgeHidden, true, 'no journey means no badge');
+    // السفر إلى منجم مقفل: الرفض خادمي («locked») واللوحة تعرضه بلغة اللاعب
+    await page.evaluate(() => { enqueueOp({ type: 'travel_mine', id: '1' }); });
+    await settle(page);
+    await page.waitForFunction(() => /مقفل/.test(document.getElementById('mine-map-note').textContent), null, { timeout: 8000 });
+    await page.evaluate(() => { MineMapPanel.close(); });
+    report.mineMap = { panel: true, nodes: true, locked: true, reject: true };
+
     // ---- المرحلة 2: التنقل بين الطوابق — زر اللمس يصعد فعلياً عبر مسار MineWorld القائم، والقفص والبئر يتبعانه ----
     await page.evaluate(() => { DigSite.debug.setMineProgress(0); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); });
     await page.evaluate(() => { DigSite.debug.setRock({ x: 0.68, y: 0.46 }, 12); DigSite.debug.place({ x: 0.84, y: 0.8 }); });

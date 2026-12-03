@@ -1621,3 +1621,112 @@ test('prestige: the chain stockpiles and the machine fleet survive — they are 
   assert.equal(afterSync.machineFleet.length, 1, 'the machine fleet survives prestige');
   assert.equal(afterSync.machineFleet[0].type, 'cart');
 });
+
+// ---------------------------------------------------------------------------
+// المرحلة 6 — المناجم المترابطة: سفر القوافل (عملية مزامنة)، وصول كسول، وخام قاعدة جديد للآلات
+// ---------------------------------------------------------------------------
+const MineMapModel = require('../public/mine-map');
+const mapStatus = async (id) => {
+  const res = await fetch(`${BASE}/api/mine-map/status`, { headers: guest(id) });
+  return { status: res.status, body: await res.json() };
+};
+
+test('travel_mine: a fresh player is refused at every deeper mine and never at home', async () => {
+  const id = uid('map-locked');
+  await me(id);
+  const locked = await sendOps(id, [{ type: 'travel_mine', id: '1' }], { session: 'map' });
+  assert.equal(locked.body.results[0].status, 'rejected');
+  assert.equal(locked.body.results[0].reason, 'locked', 'iron needs a win in the stone mine');
+  const here = await sendOps(id, [{ type: 'travel_mine', id: '0' }], { session: 'map', from: 5 });
+  assert.equal(here.body.results[0].status, 'rejected');
+  assert.equal(here.body.results[0].reason, 'here');
+  const bogus = await sendOps(id, [{ type: 'travel_mine', id: '9' }], { session: 'map', from: 9 });
+  assert.equal(bogus.body.results[0].status, 'rejected');
+  assert.equal(bogus.body.results[0].reason, 'invalid');
+  const status = await mapStatus(id);
+  assert.equal(status.body.map.base, 0, 'refusals never move the base');
+  assert.equal(status.body.map.traveling, null);
+});
+
+test('travel_mine: the caravan departs, a second journey is refused, and arrival re-bases the yard', async () => {
+  const id = uid('map-travel');
+  await fund(id); // 1000 ذهب: دريل 400 يكفي
+  await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard6' });
+  // الفتح: فوز في الحديد (يفتح الذهب: win:1 + فأس 1)
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.mines.wins = [1, 1, 0, 0, 0, 0];
+    u.state.equipment = { ...u.state.equipment, pickaxe: 1 };
+  });
+  const go = await sendOps(id, [{ type: 'travel_mine', id: '2' }], { session: 'map6' });
+  assert.equal(go.body.results[0].status, 'ok');
+  assert.equal(go.body.results[0].from, 0);
+  assert.equal(go.body.results[0].to, 2);
+  assert.equal(go.body.results[0].minutes, 6, 'two hops at three minutes each');
+  assert.ok(go.body.results[0].arrivesAt > Date.now());
+  const replay = await sendOps(id, [{ type: 'travel_mine', id: '2' }], { session: 'map6' });
+  assert.equal(replay.body.results[0].status, 'duplicate', 'the session sequence makes replay safe');
+  const second = await sendOps(id, [{ type: 'travel_mine', id: '3' }], { session: 'map6', from: 9 });
+  assert.equal(second.body.results[0].status, 'rejected');
+  assert.equal(second.body.results[0].reason, 'traveling', 'one caravan at a time');
+  const moving = await mapStatus(id);
+  assert.equal(moving.body.map.base, 0, 'the base stays put on the road');
+  assert.equal(moving.body.map.traveling.to, 2);
+  // رصيد دورات قبل المغادرة + رحلة «انتهت قديماً»: البوابة تجمّد الساعات وتعيد التسعير من الوصول.
+  // departsAt يجب أن يبقى قبل arrivesAt (شرط صلاحية الرحلة) — نزيح الاثنين معاً إلى الماضي
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.machineFleet[0].lastRunAt = Date.now() - 10 * MineMachines.MACHINE_INTERVAL_MS;
+    u.sync.mineMap.travel = {
+      from: 0, to: 2,
+      departsAt: Date.now() - 730000,
+      arrivesAt: Date.now() - 725000,
+    };
+  });
+  const arrived = await machinesClaim(id);
+  assert.equal(arrived.status, 200);
+  assert.equal(arrived.body.base, 2, 'the lazy settle moved the yard to the gold mine');
+  assert.equal(arrived.body.ore, 'iron', 'the yard works the new base common ore');
+  assert.equal(arrived.body.produced, 2 * MineMachines.yieldOf({ type: 'drill', level: 1, condition: 100 }), 'two cycles since the arrival gate');
+  const settled = await mapStatus(id);
+  assert.equal(settled.body.map.base, 2);
+  assert.equal(settled.body.map.traveling, null);
+});
+
+test('travel while on the road halts the yard with a countdown', async () => {
+  const id = uid('map-halt');
+  await fund(id);
+  await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard6h' });
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.mines.wins = [1, 0, 0, 0, 0, 0]; // الحديد مفتوح (win:0)
+  });
+  const go = await sendOps(id, [{ type: 'travel_mine', id: '1' }], { session: 'map6h' });
+  assert.equal(go.body.results[0].status, 'ok');
+  await patchUser(`guest_${id}`, (u) => { u.sync.machineFleet[0].lastRunAt = Date.now() - 5 * MineMachines.MACHINE_INTERVAL_MS; });
+  const halted = await machinesClaim(id);
+  assert.equal(halted.status, 409);
+  assert.match(halted.body.error, /القافلة/);
+  assert.ok(halted.body.travelSeconds > 0);
+});
+
+test('prestige leaves the map alone: base, journey and wins are capital', async () => {
+  const id = uid('map-prestige');
+  await me(id);
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.owned.bot = 15;
+    u.state.owned.rig = 3;
+    u.state.mines.wins = [2, 0, 0, 0, 0, 0];
+  });
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.mineMap = { base: 0, travel: { from: 0, to: 0, departsAt: Date.now() - 1000, arrivesAt: Date.now() + 60000 } };
+  });
+  // note: travel to 0 would be rejected by the model — seed the journey directly as "already departed"
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.mineMap = { base: 0, travel: { from: 0, to: 1, departsAt: Date.now() - 1000, arrivesAt: Date.now() + 600000 } };
+  });
+  const done = await sendOps(id, [{ type: 'prestige' }], { session: 'prestige6' });
+  assert.equal(done.body.results[0].status, 'ok');
+  const after = await mapStatus(id);
+  assert.equal(after.body.map.base, 0, 'prestige never relocates the yard');
+  assert.equal(after.body.map.traveling.to, 1, 'the journey survives prestige');
+  const wins = await me(id);
+  assert.equal(wins.state.mines.wins[0], 2, 'win counts survive prestige');
+});
