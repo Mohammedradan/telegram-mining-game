@@ -11,6 +11,8 @@
 
   // نفس سقف الطاقم الظاهر في clicker-fx.js (CREW_MAX): ما يزيد يُختصر في الشارة «+N» هناك
   const CREW_MAX = Object.freeze({ bot: 5, rig: 2 });
+  // ساحة الآلات (المرحلة 4): ما يزيد عن 3 آلات عاملة يُختصر في المشهد (عتادات CSS ثلاث)
+  const FLEET_MAX = 3;
 
   // المقطع الرأسي الثابت لمنجم المركز. depthFraction نسبة عمق المستوى إلى عمق المنجم الحالي
   // (لكل منجم عمقه الخاص: 120م ← 1500م)، فيبقى الترميز صحيحاً عند التنقل بين المناجم.
@@ -140,6 +142,10 @@
       rigs: clamp(int(owned.rig, 0), 0, CREW_MAX.rig),
       robot: flagOn(owned.robot),
     };
+    // ساحة الآلات (المرحلة 4): آلات عاملة تشعل عتاد المشهد تدريجياً (1=الحفارة، 2=السير، 3=التخزين).
+    // لا عدّاد قديم يعوّضها: null/undefined = «لا ساحة بعد» → 0 (عتادات الوردية القديمة يقيدها machinery وحدها)
+    const fleetRaw = src.crew ? src.crew.machines : undefined;
+    const fleet = fleetRaw !== null && fleetRaw !== undefined && Number.isFinite(Number(fleetRaw)) ? clamp(Math.max(0, Math.floor(Number(fleetRaw))), 0, FLEET_MAX) : 0;
 
     const quality = src.quality === 'low' ? 'low' : 'high';
     const motion = !src.reducedMotion;
@@ -168,6 +174,7 @@
       floor, mode, breaks,
       machines: Object.freeze(machines),
       crew: Object.freeze(crew),
+      fleet,
       quality, motion,
       levels,
       fx: Object.freeze(fx),
@@ -175,7 +182,7 @@
   }
 
   return Object.freeze({
-    CREW_MAX, LEVELS, LEVEL_IDS, DEFAULT_MINES, THEMES, THEME_IDS,
+    CREW_MAX, FLEET_MAX, LEVELS, LEVEL_IDS, DEFAULT_MINES, THEMES, THEME_IDS,
     themeFor, levelById, depthOf, depthLabel, normalizeMines, levelState, deriveWorldState,
   });
 });

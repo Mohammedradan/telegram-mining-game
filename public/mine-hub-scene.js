@@ -139,6 +139,8 @@
       ds.shift = machines.shiftActive ? 'on' : 'off';
       ds.workers = String(Math.max(0, num(crew.workers, 0)));
       ds.robot = crew.robot ? '1' : '0';
+      // ساحة الآلات (المرحلة 4): 0..3 آلات عاملة — CSS يشعل العتاد تدريجياً بلا عناصر جديدة
+      ds.fleet = String(Math.max(0, Math.min(3, num(plan.fleet, 0))));
       ds.fxDust = fx.dust ? '1' : '0';
       ds.fxSparks = fx.sparks ? '1' : '0';
       ds.fxSteam = fx.steam ? '1' : '0';

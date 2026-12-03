@@ -96,7 +96,11 @@
     } catch (e) {
       if (open) note(e && e.message ? e.message : 'تعذر الاتصال بخدمة الطاقم');
       return null;
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+      // إعادة العرض بعد انتهاء السحب: قائمة الإسناد رسمت داخل pull أثناء busy فبقيت معطلة
+      if (open && !disposed) render();
+    }
   }
 
   // ---------- العرض ----------
@@ -147,7 +151,7 @@
           const role = MW.roleById(w.role);
           if (!role) return '';
           const status = statusOf(w);
-          const level = num(w.level) + 1;
+          const level = num(w.level) || 1;
           const xpNext = MW.xpForNext(level);
           const xpPct = level >= MW.MAX_LEVEL ? 100 : Math.min(100, (num(w.xp) / Math.max(1, xpNext)) * 100);
           const zoneOpts = mines.map((m, z) => `<option value="${z}" ${w.zone === z ? 'selected' : ''}>${m.name}</option>`).join('');

@@ -147,6 +147,21 @@ test('deriveWorldState: a null real-crew feed falls back to the legacy counts, a
   assert.equal(zero.crew.workers, 0, 'an explicit zero is a real statement and wins');
 });
 
+test('deriveWorldState: the machine yard feed is null-safe, clamped to the scene ceiling and never traps Number(null)===0', () => {
+  // null/undefined = «لا ساحة بعد» → 0 (لا عدّاد قديم يعوّض الآلات، بخلاف الطاقم)
+  assert.equal(HW.deriveWorldState({ crew: { bot: 3, workers: null, machines: null } }).fleet, 0);
+  assert.equal(HW.deriveWorldState({ crew: { bot: 3, workers: null, machines: undefined } }).fleet, 0);
+  assert.equal(HW.deriveWorldState({}).fleet, 0, 'a missing crew has no fleet');
+  assert.equal(HW.deriveWorldState({ crew: 'nope' }).fleet, 0, 'a hostile crew never throws and never yields a fleet');
+  // عدد حقيقي يفوز، والصريح صفر قرار حقيقي، وما فوق السقف يُختصر (عتادات CSS ثلاث)
+  assert.equal(HW.deriveWorldState({ crew: { machines: 2 } }).fleet, 2);
+  assert.equal(HW.deriveWorldState({ crew: { machines: 0 } }).fleet, 0);
+  assert.equal(HW.deriveWorldState({ crew: { machines: 9 } }).fleet, HW.FLEET_MAX);
+  assert.equal(HW.FLEET_MAX, 3);
+  assert.equal(HW.deriveWorldState({ crew: { machines: -4 } }).fleet, 0, 'a negative feed clamps to zero');
+  assert.equal(HW.deriveWorldState({ crew: { machines: NaN } }).fleet, 0, 'NaN never reaches the scene');
+});
+
 test('deriveWorldState: determinism, freezing and hostile input never throw and never produce NaN', () => {
   const input = { mineIndex: '3', floor: 'UPPER', mode: 'mine', breaks: 7, machinery: { drill: 'yes', conveyor: 0, worker: null }, crew: { bot: 1.7, rig: 'x', robot: 0 }, quality: 'HIGH', reducedMotion: 0 };
   const a = HW.deriveWorldState(input);

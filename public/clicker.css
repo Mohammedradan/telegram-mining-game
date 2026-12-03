@@ -1347,3 +1347,17 @@ body.ck-cave .ck-sound { display: grid; }
 .crew-claim-btn:disabled{opacity:.5;cursor:default}
 .adv-round--crew{position:relative}
 @media(prefers-reduced-motion:reduce){.crew-hire-btn{transition:none}}
+
+/* ==== ساحة الآلات (المرحلة 4) — تعيد استخدام بنية لوحة الطاقم + إضافات الساحة ==== */
+.yard-overlay{z-index:70}
+.yard-condition{display:block;height:5px;border-radius:3px;background:#3a2e1a;overflow:hidden;max-width:160px}
+.yard-condition>i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#9fd6a2,#5dbb77)}
+.yard-condition--warn>i{background:linear-gradient(90deg,#e7c268,#d99a2b)}
+.yard-condition--bad>i{background:linear-gradient(90deg,#e08f8f,#c05656)}
+.crew-row-status--broken{background:#3a1f1f;color:#e08f8f}
+.yard-row-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:46%}
+.yard-act-btn{padding:5px 9px;border:1px solid #7c6234;border-radius:10px;background:linear-gradient(160deg,#241c12,#17110a);color:#f4e3b8;font:inherit;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap}
+.yard-act-btn:not(:disabled):hover{border-color:#e7c268}
+.yard-act-btn:disabled{opacity:.45;cursor:default}
+.yard-act-btn--warn{border-color:#a3543f;color:#ffb59e}
+.adv-round .adv-badge--warn{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,.85)}

@@ -1378,3 +1378,141 @@ test('workers: the full roster is maxed out and hiring beyond it is rejected wit
   assert.equal(res.body.results[0].reason, 'max');
   assert.equal((await me(id)).state.gold, before, 'a rejected hire never spends');
 });
+
+// ── آلات المنجم (المرحلة 4): شراء/ترقية/صيانة عبر عمليات المزامنة، إنتاج عبر REST — الخادم مصدر الحقيقة ──
+const MineMachines = require('../public/mine-machines');
+
+const machinesStatus = async (id) => {
+  const res = await fetch(`${BASE}/api/mine-machines/status`, { headers: guest(id) });
+  return { status: res.status, body: await res.json() };
+};
+const machinesClaim = async (id) => {
+  const res = await fetch(`${BASE}/api/mine-machines/claim`, { method: 'POST', headers: guest(id) });
+  return { status: res.status, body: await res.json() };
+};
+
+test('machines: buying costs server-priced gold, refuses unknown types and the client cost field is ignored', async () => {
+  const id = uid('machines-buy');
+  await fund(id);
+  const start = (await me(id)).state.gold;
+  const ok = await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard' });
+  assert.equal(ok.body.results[0].status, 'ok');
+  assert.equal(ok.body.results[0].cost, MineMachines.buyCost('drill', []));
+  assert.equal(ok.body.state.gold, start - MineMachines.buyCost('drill', []));
+  assert.equal(ok.body.results[0].machine.type, 'drill');
+  assert.equal(ok.body.results[0].machine.condition, 100, 'a fresh machine starts pristine');
+  assert.equal(ok.body.results[0].machine.level, 1);
+  assert.ok(ok.body.results[0].machine.id, 'the server mints the machine id');
+  // التكرار بنفس التسلسل لا يُنفَّذ مرتين
+  const dup = await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard' });
+  assert.equal(dup.body.results[0].status, 'duplicate');
+  const bad = await sendOps(id, [{ type: 'buy_machine', item: 'wizard' }], { session: 'yard', from: 9 });
+  assert.equal(bad.body.results[0].status, 'invalid');
+  // حقل cost من العميل غير مُدرج في القائمة البيضاء — السعر يحسبه الخادم وحده
+  const cheat = await sendOps(id, [{ type: 'buy_machine', item: 'cart', cost: 1 }], { session: 'yard', from: 12 });
+  assert.equal(cheat.body.results[0].status, 'ok');
+  assert.equal(cheat.body.results[0].cost, MineMachines.buyCost('cart', []), 'the server price, not the client one');
+  // اللقطة الخادمية تسري في /api/me وفي حالة status
+  const profile = await me(id);
+  assert.equal(profile.mineMachines.machines.length, 2);
+  assert.equal(profile.mineMachines.machines[0].condition, 100);
+  const status = await machinesStatus(id);
+  assert.equal(status.body.fleet.count, 2);
+  assert.equal(status.body.fleet.buy.find((b) => b.id === 'drill').cost, MineMachines.buyCost('drill', status.body.fleet.machines), 'the per-type ladder escalates');
+});
+
+test('machines: upgrading raises the yield for a server-priced gold cost and stops at the level cap', async () => {
+  const id = uid('machines-upgrade');
+  await fund(id);
+  await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard' });
+  const realId = (await machinesStatus(id)).body.fleet.machines[0].id;
+  const up = await sendOps(id, [{ type: 'upgrade_machine', id: realId }], { session: 'yard', from: 5 });
+  assert.equal(up.body.results[0].status, 'ok');
+  assert.equal(up.body.results[0].cost, MineMachines.upgradeCost({ type: 'drill', level: 1 }));
+  assert.equal(up.body.results[0].machine.level, 2);
+  assert.equal(up.body.results[0].machine.condition, 100, 'upgrading never touches condition');
+  const ghost = await sendOps(id, [{ type: 'upgrade_machine', id: 'ghost-machine' }], { session: 'yard', from: 9 });
+  assert.equal(ghost.body.results[0].status, 'invalid');
+  // سقف المستويات: ترقية ترفض بلا إنفاق
+  await patchUser(`guest_${id}`, (u) => { u.sync.machineFleet[0].level = MineMachines.MAX_LEVEL; });
+  const before = (await me(id)).state.gold;
+  const top = await sendOps(id, [{ type: 'upgrade_machine', id: realId }], { session: 'yard', from: 12 });
+  assert.equal(top.body.results[0].status, 'rejected');
+  assert.equal(top.body.results[0].reason, 'max');
+  assert.equal((await me(id)).state.gold, before, 'a rejected upgrade never spends');
+  // الإنتاج يعكس المستوى الجديد في العرض
+  const after = (await machinesStatus(id)).body.fleet;
+  assert.equal(after.machines[0].level, MineMachines.MAX_LEVEL);
+  assert.equal(after.machines[0].yield, MineMachines.yieldOf({ type: 'drill', level: MineMachines.MAX_LEVEL, condition: 100 }));
+});
+
+test('machines: servicing restores condition for its gold cost, refuses a pristine machine and never overcharges', async () => {
+  const id = uid('machines-service');
+  await fund(id);
+  await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard' });
+  const realId = (await machinesStatus(id)).body.fleet.machines[0].id;
+  const fresh = await sendOps(id, [{ type: 'service_machine', id: realId }], { session: 'yard', from: 5 });
+  assert.equal(fresh.body.results[0].status, 'rejected');
+  assert.equal(fresh.body.results[0].reason, 'fresh', 'a pristine machine needs no service');
+  // تآكل في قاعدة البيانات (محاكاة مرور الوقت) ثم صيانة
+  await patchUser(`guest_${id}`, (u) => { u.sync.machineFleet[0].condition = 40; });
+  const before = (await me(id)).state.gold;
+  const svc = await sendOps(id, [{ type: 'service_machine', id: realId }], { session: 'yard', from: 9 });
+  assert.equal(svc.body.results[0].status, 'ok');
+  assert.equal(svc.body.results[0].cost, MineMachines.serviceCost({ type: 'drill', condition: 40 }));
+  assert.equal(svc.body.results[0].machine.condition, 100);
+  assert.equal((await me(id)).state.gold, before - MineMachines.serviceCost({ type: 'drill', condition: 40 }));
+  // رصيد لا يكفي: رفض بلا إنفاق
+  await patchUser(`guest_${id}`, (u) => { u.state.gold = 1; u.sync.machineFleet[0].condition = 50; });
+  const poor = await sendOps(id, [{ type: 'service_machine', id: realId }], { session: 'yard', from: 12 });
+  assert.equal(poor.body.results[0].status, 'rejected');
+  assert.equal(poor.body.results[0].reason, 'insufficient');
+  assert.equal((await me(id)).state.gold, 1);
+  const ghost = await sendOps(id, [{ type: 'service_machine', id: 'ghost' }], { session: 'yard', from: 15 });
+  assert.equal(ghost.body.results[0].status, 'invalid');
+});
+
+test('machines: claim pays elapsed cycles with wear, and the daily cap trims the payout without storing credit', async () => {
+  const id = uid('machines-claim');
+  await fund(id);
+  await sendOps(id, [{ type: 'buy_machine', item: 'drill' }], { session: 'yard' });
+  const early = await machinesClaim(id);
+  assert.equal(early.status, 409, 'a fresh machine owes nothing');
+  await patchUser(`guest_${id}`, (u) => { u.sync.machineFleet[0].lastRunAt = Date.now() - MineMachines.MACHINE_INTERVAL_MS * 2; });
+  const before = (await me(id)).state;
+  const claim = await machinesClaim(id);
+  assert.equal(claim.status, 200);
+  const drillWear = MineMachines.machineById('drill').wear;
+  assert.equal(claim.body.produced, 2 * MineMachines.yieldOf({ type: 'drill', level: 1, condition: 100 }));
+  assert.equal(claim.body.ore, 'copper', 'the yard works the home mine');
+  const after = (await me(id)).state;
+  assert.equal(after.ores.copper - before.ores.copper, 2 * MineMachines.yieldOf({ type: 'drill', level: 1, condition: 100 }));
+  assert.equal(after.gold, before.gold, 'machines never mint gold');
+  const st = (await machinesStatus(id)).body.fleet;
+  assert.equal(st.machines[0].condition, 100 - 2 * drillWear, 'the consumed cycles wore the machine');
+  assert.equal(st.daily.produced, claim.body.produced);
+  const again = await machinesClaim(id);
+  assert.equal(again.status, 409, 'nothing is stored for later claims');
+  // السقف اليومي: مكان متبقٍ واحد فقط — الدورة تُستهلك والدفع يُقلَّم
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.machineDay = MineMachines.dayKey(Date.now());
+    u.sync.machineProduced = MineMachines.MACHINE_DAILY_CAP - 1;
+    u.sync.machineFleet[0].lastRunAt = Date.now() - MineMachines.MACHINE_INTERVAL_MS;
+  });
+  const capped = await machinesClaim(id);
+  assert.equal(capped.status, 200);
+  assert.equal(capped.body.produced, 1, 'only the remaining room is paid');
+  await patchUser(`guest_${id}`, (u) => { u.sync.machineFleet[0].lastRunAt = Date.now() - MineMachines.MACHINE_INTERVAL_MS; });
+  const blocked = await machinesClaim(id);
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.body.error, /سقف/);
+  assert.equal(blocked.body.waitSeconds, undefined, 'this is the cap path, not the wait path');
+  // اليوم الجديد يفتح الإنتاج من جديد
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.machineDay = '';
+    u.sync.machineProduced = 0;
+    u.sync.machineFleet[0].lastRunAt = Date.now() - MineMachines.MACHINE_INTERVAL_MS;
+  });
+  const freshDay = await machinesClaim(id);
+  assert.equal(freshDay.status, 200, 'a new day opens the flow again');
+});
