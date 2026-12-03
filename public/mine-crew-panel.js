@@ -15,7 +15,7 @@
   let open = false, busy = false, timer = 0, lastRoster = null, disposed = false;
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
   const note = (text) => { if (els.note) els.note.textContent = String(text || ''); };
-  const rules = () => (window.MineWorkers && window.PlatformRules) || null;
+  const rules = () => (window.MineWorkers || null);
   const goldNow = () => num(state && state.gold);
   const crewCount = () => {
     if (lastRoster && Number.isFinite(lastRoster.count)) return lastRoster.count;
