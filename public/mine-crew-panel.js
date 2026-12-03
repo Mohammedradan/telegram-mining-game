@@ -48,6 +48,29 @@
     render();
   }
 
+  // ---------- ارتباط الآلة (المرحلة 5): ميكانيكي/مشغّل — عملية مزامنة بلا ذهب، والخادم يحكم بالوجود ----------
+  function linkMachine(workerId, machineId) {
+    if (!serverMode) { note('الارتباط يتطلب اتصالاً بالخادم'); return; }
+    if (busy) return;
+    const id = String(workerId);
+    // تفاؤل محلي للواجهة فقط: اعتماد الخادم (mergeServerState) يستبدل السجل المؤكداً
+    if (state && Array.isArray(state.sync?.workers)) {
+      const w = state.sync.workers.find((x) => x && x.id === id);
+      if (w) w.machine = machineId || null;
+    }
+    if (typeof enqueueOp === 'function') enqueueOp({ type: 'assign_worker', id, machine: machineId || null });
+    else { note('لا يمكن إرسال الارتباط الآن'); return; }
+    const MM = window.MineMachines;
+    const m = machineId && MM ? MM.machineById((localFleet().find((x) => x && x.id === machineId) || {}).type) : null;
+    note(machineId ? `ارتبط ${workerName(id)} بالآلة — أثره يسري في الحساب الخادم` : 'فُك ارتباط الآلة');
+    render();
+  }
+  const localFleet = () => (state && Array.isArray(state.sync?.machines) ? state.sync.machines : []);
+  const workerName = (id) => {
+    const view = lastRoster && Array.isArray(lastRoster.workers) ? lastRoster.workers.find((w) => w && w.id === id) : null;
+    return (view && view.name) || (state && Array.isArray(state.sync?.workers) ? (state.sync.workers.find((w) => w && w.id === id) || {}).name : '') || 'العامل';
+  };
+
   // ---------- الاستلام: REST /claim — الخام يُضاف للمحفظة عبر حالة الخادم الموثوقة ----------
   async function claim() {
     if (busy) return;
@@ -147,6 +170,13 @@
         els.list.innerHTML = '<p class="crew-empty">لا عمال بعد — وظّف أول عامل من الأعلى ليبدأ الإنتاج.</p>';
       } else {
         const mines = (window.PlatformRules && window.PlatformRules.MINES) || [];
+        const machineOpts = Array.isArray(roster.machineOptions) && roster.machineOptions.length
+          ? roster.machineOptions
+          : localFleet().map((m) => {
+            const MM = window.MineMachines;
+            const type = MM && MM.machineById ? MM.machineById(m.type) : null;
+            return { id: m.id, name: `${type ? type.name : m.type} ${num(m.serial) || ''}`.trim(), broken: num(m.condition) <= 20 };
+          });
         els.list.innerHTML = workers.map((w) => {
           const role = MW.roleById(w.role);
           if (!role) return '';
@@ -155,27 +185,41 @@
           const xpNext = MW.xpForNext(level);
           const xpPct = level >= MW.MAX_LEVEL ? 100 : Math.min(100, (num(w.xp) / Math.max(1, xpNext)) * 100);
           const zoneOpts = mines.map((m, z) => `<option value="${z}" ${w.zone === z ? 'selected' : ''}>${m.name}</option>`).join('');
+          // المرحلة 5: لكل دور أداة إسناد مختلفة — المعدّن بالمنجم، وميكانيكي/مشغّل بآلة الساحة،
+          // وناقل/معالج على الخط بلا إسناد (عملهما يسري من التوظيف)
+          let side;
+          if (role.id === 'miner') {
+            side = `<select class="crew-row-zone" data-crew-zone="${w.id}" aria-label="إسناد ${w.name}" ${busy ? 'disabled' : ''}>
+              <option value="-1" ${(w.zone === null || w.zone === undefined) ? 'selected' : ''}>الرصيف</option>
+              ${zoneOpts}
+            </select>`;
+          } else if (role.id === 'transporter' || role.id === 'processor') {
+            side = `<span class="crew-row-line" title="يعمل على خط الإنتاج من التوظيف">${role.id === 'transporter' ? 'على خط النقل' : 'على خط المعالجة'}</span>`;
+          } else {
+            const opts = machineOpts.map((m) => `<option value="${m.id}" ${w.machine === m.id ? 'selected' : ''}>${m.name}${m.broken ? ' (معطلة)' : ''}</option>`).join('');
+            side = `<select class="crew-row-zone" data-crew-machine="${w.id}" aria-label="ربط ${w.name} بآلة" ${busy ? 'disabled' : ''}>
+              <option value="-1" ${!w.machine ? 'selected' : ''}>بلا آلة</option>
+              ${opts}
+            </select>`;
+          }
           return `<div class="crew-row" data-crew-id="${w.id}">
             <svg class="ui-icon crew-row-icon" aria-hidden="true"><use href="#${role.icon}"/></svg>
             <div class="crew-row-main">
               <b class="crew-row-name">${w.name || role.name}</b>
-              <small class="crew-row-role">${role.name} · المستوى ${level}</small>
+              <small class="crew-row-role">${role.name} · المستوى ${level}${w.machineName ? ` · ${w.machineName}` : ''}</small>
               <i class="crew-row-xp"><i style="width:${xpPct}%"></i></i>
               <small class="crew-row-produced">${num(w.produced)} خام · إنتاج ${num(w.yield)}/دورة</small>
             </div>
             <div class="crew-row-side">
               <span class="crew-row-status crew-row-status--${status}">${status === 'working' ? 'يعمل' : status === 'locked' ? 'مقفل' : 'راحة'}</span>
-              <select class="crew-row-zone" data-crew-zone="${w.id}" aria-label="إسناد ${w.name}" ${busy ? 'disabled' : ''}>
-                <option value="-1" ${(w.zone === null || w.zone === undefined) ? 'selected' : ''}>الرصيف</option>
-                ${zoneOpts}
-              </select>
+              ${side}
             </div>
           </div>`;
         }).join('');
       }
     }
-    // زر الاستلام: يظهر عند وجود عاملين على الأقل جاهزين معاً (nextClaimInSeconds <= 0)
-    const working = Array.isArray(roster.workers) ? roster.workers.filter((w) => w && w.status === 'working') : [];
+    // زر الاستلام: المطالبة الفردية للمعدّنين فقط (المرحلة 5) — عاملان معدّنيان جاهزان معاً
+    const working = Array.isArray(roster.workers) ? roster.workers.filter((w) => w && w.status === 'working' && w.role === 'miner') : [];
     const ready = working.length >= 2 && num(roster.nextClaimInSeconds) <= 0;
     if (els.claim) els.claim.hidden = !ready;
     if (els.claimAmount) {
@@ -200,10 +244,17 @@
       if (btn && !btn.disabled) hire(btn.getAttribute('data-crew-hire'));
     });
     if (els.list) els.list.addEventListener('change', (e) => {
-      const sel = e.target && e.target.closest ? e.target.closest('[data-crew-zone]') : null;
-      if (!sel) return;
-      const zone = Number(sel.value);
-      assign(sel.getAttribute('data-crew-zone'), zone === -1 ? null : zone);
+      const zoneSel = e.target && e.target.closest ? e.target.closest('[data-crew-zone]') : null;
+      if (zoneSel) {
+        const zone = Number(zoneSel.value);
+        assign(zoneSel.getAttribute('data-crew-zone'), zone === -1 ? null : zone);
+        return;
+      }
+      const machSel = e.target && e.target.closest ? e.target.closest('[data-crew-machine]') : null;
+      if (machSel) {
+        const mid = machSel.value;
+        linkMachine(machSel.getAttribute('data-crew-machine'), mid === '-1' ? null : mid);
+      }
     });
     if (els.claim) els.claim.addEventListener('click', claim);
     if (els.crewBtn) els.crewBtn.addEventListener('click', () => { open ? close() : show(); });

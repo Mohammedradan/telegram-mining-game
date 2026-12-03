@@ -1319,7 +1319,9 @@ test('workers: assignment opens a production cycle, claim pays the daily-capped 
   assert.equal(claim.body.produced, MineWorkers.WORKER_INTERVAL_MS > 0 ? 3 * MineWorkers.yieldOf({ role: 'miner', level: 1 }) : 0);
   assert.equal(claim.body.entries[0].ore, 'copper');
   const after = (await me(id)).state;
-  assert.equal(after.ores.copper - before.ores.copper, 3 * 2, 'a level-1 miner yields 2 per 5-minute cycle');
+  const pit = (await prodOf(id)).pit;
+  assert.equal(after.ores.copper, before.ores.copper, 'the wallet keeps nothing from a worker claim');
+  assert.equal(pit.copper, 3 * 2, 'a level-1 miner yields 2 per 5-minute cycle into the pit');
   assert.equal(after.gold, before.gold, 'workers never mint gold');
   const again = await workersClaim(id);
   assert.equal(again.status, 409, 'nothing is stored for later claims');
@@ -1333,7 +1335,7 @@ test('workers: assignment opens a production cycle, claim pays the daily-capped 
 test('workers: the daily cap blocks production the same day and resets at midnight UTC', async () => {
   const id = uid('workers-cap');
   await fund(id);
-  await sendOps(id, [{ type: 'hire_worker', item: 'transporter' }], { session: 'crew' });
+  await sendOps(id, [{ type: 'hire_worker', item: 'miner' }], { session: 'crew' });
   const realId = (await workersStatus(id)).body.roster.workers[0].id;
   await sendOps(id, [{ type: 'assign_worker', id: realId, zone: 0 }], { session: 'crew', from: 4 });
   await patchUser(`guest_${id}`, (u) => {
@@ -1359,7 +1361,7 @@ test('workers: the daily cap blocks production the same day and resets at midnig
   });
   const fresh = await workersClaim(id);
   assert.equal(fresh.status, 200, 'a new day opens the flow again');
-  assert.equal(fresh.body.produced, 2, 'the fresh day pays the transporter again');
+  assert.equal(fresh.body.produced, 4, 'two cycles at yield 2: the fresh day pays the miner again');
 });
 
 test('workers: the full roster is maxed out and hiring beyond it is rejected without spending', async () => {
@@ -1486,7 +1488,8 @@ test('machines: claim pays elapsed cycles with wear, and the daily cap trims the
   assert.equal(claim.body.produced, 2 * MineMachines.yieldOf({ type: 'drill', level: 1, condition: 100 }));
   assert.equal(claim.body.ore, 'copper', 'the yard works the home mine');
   const after = (await me(id)).state;
-  assert.equal(after.ores.copper - before.ores.copper, 2 * MineMachines.yieldOf({ type: 'drill', level: 1, condition: 100 }));
+  const pit = (await prodOf(id)).pit;
+  assert.equal(pit.copper, 2 * MineMachines.yieldOf({ type: 'drill', level: 1, condition: 100 }), 'the drill payload lands in the pit');
   assert.equal(after.gold, before.gold, 'machines never mint gold');
   const st = (await machinesStatus(id)).body.fleet;
   assert.equal(st.machines[0].condition, 100 - 2 * drillWear, 'the consumed cycles wore the machine');
@@ -1515,4 +1518,106 @@ test('machines: claim pays elapsed cycles with wear, and the daily cap trims the
   });
   const freshDay = await machinesClaim(id);
   assert.equal(freshDay.status, 200, 'a new day opens the flow again');
+});
+
+// ---------------------------------------------------------------------------
+// المرحلة 5 — اقتصاد خط الإنتاج: بيع السبائك ضمن السقف اليومي، تسليم الخام،
+// والتبجيل لا يصفّر السلسلة ولا الأسطول (رأس مال لا يُستعاد به التبجيل)
+// ---------------------------------------------------------------------------
+const MineProduction = require('../public/mine-production');
+
+const chainPatch = (id, mutate) => patchUser(`guest_${id}`, (u) => {
+  const prod = MineProduction.normalizeProd(u.sync.prod, Date.now());
+  mutate(prod);
+  u.sync.prod = prod;
+});
+// قراءة sync.prod مباشرة من القاعدة (استجابة /api/ops لا تحمل الدفتر كاملاً)
+const prodOf = async (id) => {
+  let prod;
+  await store.withUsers([`guest_${id}`], async () => { prod = (await store.getUser(`guest_${id}`)).sync.prod; });
+  return prod;
+};
+
+test('sell_prod: ingots sell at three times the raw price, clamped to stock and idempotent', async () => {
+  const id = uid('prod-sell');
+  await me(id);
+  const empty = await sendOps(id, [{ type: 'sell_prod', count: 1 }]);
+  assert.equal(empty.body.results[0].status, 'rejected');
+  assert.equal(empty.body.results[0].reason, 'empty', 'no ingots means no sale');
+  chainPatch(id, (prod) => { prod.ingots = { copper: 5 }; });
+  const sold = await sendOps(id, [{ type: 'sell_prod', count: 1 }], { session: 'prod-sell' });
+  assert.equal(sold.body.results[0].status, 'ok');
+  assert.equal(sold.body.results[0].count, 5);
+  assert.equal(sold.body.results[0].gold, 5 * ORE_PRICES.copper * MineProduction.INGOT_MULTIPLIER);
+  assert.deepEqual(sold.body.results[0].byOre, { copper: 5 });
+  assert.equal(sold.body.state.gold, sold.body.results[0].gold, 'a fresh wallet receives exactly the ingot value');
+  assert.equal((await prodOf(id)).ingots.copper, undefined, 'the ingots left the warehouse');
+  const again = await sendOps(id, [{ type: 'sell_prod', count: 1 }], { session: 'prod-sell' });
+  assert.equal(again.body.results[0].status, 'duplicate', 'a replayed batch is not paid twice');
+});
+
+test('sell_prod: the daily gold cap bounds ingot sales just like raw ore sales', async () => {
+  const id = uid('prod-cap');
+  await me(id);
+  const day = new Date().toISOString().slice(0, 10);
+  const ingotPrice = ORE_PRICES.copper * MineProduction.INGOT_MULTIPLIER;
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.platformDay = day;
+    u.sync.platformGold = DAILY_GOLD_CAP - ingotPrice; // room for exactly one ingot
+  });
+  chainPatch(id, (prod) => { prod.ingots = { copper: 5 }; });
+  const capped = await sendOps(id, [{ type: 'sell_prod', count: 1 }], { session: 'prod-cap' });
+  assert.equal(capped.body.results[0].status, 'ok');
+  assert.equal(capped.body.results[0].count, 1, 'only the remaining daily quota converts');
+  assert.equal(capped.body.results[0].capped, true);
+  assert.equal((await prodOf(id)).ingots.copper, 4, 'the unsellable ingots stay in the warehouse');
+  const blocked = await sendOps(id, [{ type: 'sell_prod', count: 1 }], { session: 'prod-cap', from: 2 });
+  assert.equal(blocked.body.results[0].status, 'rejected');
+  assert.equal(blocked.body.results[0].reason, 'daily_cap');
+});
+
+test('ship_raw: warehouse ore lands in the wallet and the store empties; an empty store is refused', async () => {
+  const id = uid('ship-raw');
+  await me(id);
+  const empty = await sendOps(id, [{ type: 'ship_raw' }]);
+  assert.equal(empty.body.results[0].status, 'rejected');
+  assert.equal(empty.body.results[0].reason, 'empty');
+  chainPatch(id, (prod) => { prod.store = { copper: 7, iron: 2 }; });
+  const shipped = await sendOps(id, [{ type: 'ship_raw' }], { session: 'ship' });
+  assert.equal(shipped.body.results[0].status, 'ok');
+  assert.equal(shipped.body.results[0].count, 9);
+  assert.deepEqual(shipped.body.results[0].ores, { copper: 7, iron: 2 });
+  assert.equal(shipped.body.state.ores.copper, 7);
+  assert.equal(shipped.body.state.ores.iron, 2);
+  assert.equal(shipped.body.state.gold, 0, 'shipping is an internal ledger move, never gold');
+  assert.equal((await prodOf(id)).store.copper, undefined, 'the store is empty after shipping');
+});
+
+test('prestige: the chain stockpiles and the machine fleet survive — they are capital, like equipment', async () => {
+  const id = uid('prod-prestige');
+  await me(id);
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.owned.bot = 15;
+    u.state.owned.rig = 3;
+  });
+  chainPatch(id, (prod) => { prod.ingots = { copper: 3 }; prod.pit = { iron: 8 }; });
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.machineFleet = [{ id: 'm-cap', type: 'cart', serial: 1, level: 2, condition: 80, lastRunAt: Date.now() }];
+  });
+  const done = await sendOps(id, [{ type: 'prestige' }], { session: 'prestige' });
+  assert.equal(done.body.results[0].status, 'ok');
+  assert.equal(done.body.results[0].level, 1);
+  assert.equal(done.body.state.owned.bot, 0, 'bots reset by prestige');
+  assert.equal(done.body.state.owned.rig, 0);
+  const sync = done.body.state.sync || null;
+  void sync;
+  const afterSync = await (async () => {
+    let u;
+    await store.withUsers([`guest_${id}`], async () => { u = await store.getUser(`guest_${id}`); });
+    return u.sync;
+  })();
+  assert.equal(afterSync.prod.ingots.copper, 3, 'ingots are capital: never reset');
+  assert.equal(afterSync.prod.pit.iron, 8, 'pit stock survives prestige');
+  assert.equal(afterSync.machineFleet.length, 1, 'the machine fleet survives prestige');
+  assert.equal(afterSync.machineFleet[0].type, 'cart');
 });

@@ -1361,3 +1361,21 @@ body.ck-cave .ck-sound { display: grid; }
 .yard-act-btn:disabled{opacity:.45;cursor:default}
 .yard-act-btn--warn{border-color:#a3543f;color:#ffb59e}
 .adv-round .adv-badge--warn{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,.85)}
+
+/* ==== خط الإنتاج (المرحلة 5) — مخزون السلسلة ونبضات الوصل + إسناد آلات لطاقم الصيانة/التشغيل ==== */
+.chain-overlay{z-index:70}
+.chain-flow{display:flex;align-items:stretch;justify-content:center;gap:4px;flex-wrap:wrap;padding:8px 12px 2px}
+.chain-card{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:7px 9px;border:1px solid #6b5836;border-radius:12px;background:linear-gradient(160deg,#241c12,#17110a)}
+.chain-card .ui-icon{width:16px;height:16px;color:#e7c268}
+.chain-card b{font-size:13px;font-weight:900;color:#ffd76e}
+.chain-card small{font-size:9px;color:#c9b483}
+.chain-arrow{align-self:center;font-size:14px;font-weight:900;color:#a89468;padding:0 1px}
+.chain-links{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 14px 2px}
+.chain-link{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border:1px dashed #57452a;border-radius:10px;background:rgba(23,17,10,.55)}
+.chain-link b{font-size:10px;font-weight:900;color:#f6e2ac}
+.chain-link span{font-size:9px;color:#c9b483}
+.chain-link small{font-size:8px;color:#a89468}
+.chain-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 14px 2px}
+.chain-actions .yard-act-btn b{color:#ffd76e}
+.crew-row-line{font-size:9px;font-weight:800;color:#c9b483;padding:2px 7px;border:1px dashed #57452a;border-radius:999px;white-space:nowrap}
+@media(max-width:380px){.chain-links{grid-template-columns:1fr}.chain-card{min-width:56px}}
