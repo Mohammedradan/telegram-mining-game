@@ -188,7 +188,7 @@
   // عالم المنجم الحي (المرحلة 1 — عرض فقط): يُبنى من public/mine-hub-scene.js من واقع الحالة
   // (المنجم/الطابق/الآلات/الطاقم) ولا يقرأ ولا يلمس أي اقتصاد: الذهب والطاقة قرارهما الخادم.
   let hubScene = null;
-  const hubCrew = { bot: 0, rig: 0, robot: 0 };
+  const hubCrew = { bot: 0, rig: 0, robot: 0, workers: null };
   let hubQuality = 'high';
   let lastHubMine = -1;
   // المرحلة 2 — التنقل بين الطوابق: الضغط المطوّل على زر الطوابق يقود المعدّن لأقرب سلم/مصعد
@@ -961,8 +961,10 @@
     const bot = Math.max(0, Math.floor(num(crew.bot, 0)));
     const rig = Math.max(0, Math.floor(num(crew.rig, 0)));
     const robot = Math.max(0, Math.floor(num(crew.robot, 0))) > 0 ? 1 : 0;
-    if (bot === hubCrew.bot && rig === hubCrew.rig && robot === hubCrew.robot) return false;
-    hubCrew.bot = bot; hubCrew.rig = rig; hubCrew.robot = robot;
+    // null/undefined = لا طاقم حقيقي (يعود لعدّادات bot/rig) — لا Number(null)===0
+    const workers = crew.workers !== null && crew.workers !== undefined && Number.isFinite(Number(crew.workers)) ? Math.max(0, Math.floor(Number(crew.workers))) : null;
+    if (bot === hubCrew.bot && rig === hubCrew.rig && robot === hubCrew.robot && workers === hubCrew.workers) return false;
+    hubCrew.bot = bot; hubCrew.rig = rig; hubCrew.robot = robot; hubCrew.workers = workers;
     pushHub();
     return true;
   }

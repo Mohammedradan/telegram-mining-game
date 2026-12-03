@@ -1259,3 +1259,122 @@ test('phase 3 rules cost table is what the server charges for every item and lev
     }
   }
 });
+
+// ── عمال المنجم (المرحلة 3): توظيف/إسناد عبر عمليات المزامنة، إنتاج عبر REST — الخادم مصدر الحقيقة ──
+const MineWorkers = require('../public/mine-workers');
+
+const workersStatus = async (id) => {
+  const res = await fetch(`${BASE}/api/mine-workers/status`, { headers: guest(id) });
+  return { status: res.status, body: await res.json() };
+};
+const workersClaim = async (id) => {
+  const res = await fetch(`${BASE}/api/mine-workers/claim`, { method: 'POST', headers: guest(id) });
+  return { status: res.status, body: await res.json() };
+};
+
+test('workers: hiring costs server-priced gold, refuses unknown roles and the empty crew cannot claim', async () => {
+  const id = uid('workers-hire');
+  await fund(id);
+  const start = (await me(id)).state.gold;
+  const ok = await sendOps(id, [{ type: 'hire_worker', item: 'miner' }], { session: 'crew' });
+  assert.equal(ok.body.results[0].status, 'ok');
+  assert.equal(ok.body.results[0].cost, MineWorkers.hireCost('miner', 0));
+  assert.equal(ok.body.state.gold, start - MineWorkers.hireCost('miner', 0));
+  assert.equal(ok.body.results[0].worker.role, 'miner');
+  assert.ok(ok.body.results[0].worker.name, 'the identity is server-minted, never client-supplied');
+  const dup = await sendOps(id, [{ type: 'hire_worker', item: 'miner' }], { session: 'crew' });
+  assert.equal(dup.body.results[0].status, 'duplicate');
+  const bad = await sendOps(id, [{ type: 'hire_worker', item: 'wizard' }], { session: 'crew', from: 9 });
+  assert.equal(bad.body.results[0].status, 'invalid');
+  const status = await workersStatus(id);
+  assert.equal(status.status, 200);
+  assert.equal(status.body.roster.count, 1);
+  assert.equal(status.body.roster.workers[0].status, 'idle');
+  assert.equal(status.body.roster.hire.find((h) => h.id === 'miner').cost, MineWorkers.hireCost('miner', 1), 'the price escalates with the roster');
+  const claim = await workersClaim(id);
+  assert.equal(claim.status, 409, 'an idle worker produces nothing');
+});
+
+test('workers: assignment opens a production cycle, claim pays the daily-capped ore and ledger records it', async () => {
+  const id = uid('workers-claim');
+  await fund(id);
+  await sendOps(id, [{ type: 'hire_worker', item: 'miner' }], { session: 'crew' });
+  // معرّف مجهول يُرفض ولا يلمس شيئاً
+  const unknown = await sendOps(id, [{ type: 'assign_worker', id: 'ghost-worker', zone: 0 }], { session: 'crew', from: 5 });
+  assert.equal(unknown.body.results[0].status, 'invalid');
+  const roster = (await workersStatus(id)).body.roster;
+  assert.equal(roster.workers.length, 1);
+  const realId = roster.workers[0].id;
+  const placed = await sendOps(id, [{ type: 'assign_worker', id: realId, zone: 0 }], { session: 'crew', from: 9 });
+  assert.equal(placed.body.results[0].status, 'ok');
+  assert.equal(placed.body.results[0].zone, 0);
+  const locked = await sendOps(id, [{ type: 'assign_worker', id: realId, zone: 5 }], { session: 'crew', from: 12 });
+  assert.equal(locked.body.results[0].status, 'rejected', 'a locked mine refuses the assignment');
+  assert.equal(locked.body.results[0].reason, 'locked');
+  // دورة إنتاج قديمة: lastWorkAt قبل 3 دورات (5 دقائق لكل دورة) في قاعدة البيانات
+  await patchUser(`guest_${id}`, (u) => { u.sync.workers[0].lastWorkAt = Date.now() - MineWorkers.WORKER_INTERVAL_MS * 3; });
+  const before = (await me(id)).state;
+  const claim = await workersClaim(id);
+  assert.equal(claim.status, 200);
+  assert.equal(claim.body.produced, MineWorkers.WORKER_INTERVAL_MS > 0 ? 3 * MineWorkers.yieldOf({ role: 'miner', level: 1 }) : 0);
+  assert.equal(claim.body.entries[0].ore, 'copper');
+  const after = (await me(id)).state;
+  assert.equal(after.ores.copper - before.ores.copper, 3 * 2, 'a level-1 miner yields 2 per 5-minute cycle');
+  assert.equal(after.gold, before.gold, 'workers never mint gold');
+  const again = await workersClaim(id);
+  assert.equal(again.status, 409, 'nothing is stored for later claims');
+  const daily = (await workersClaim(id)).body;
+  void daily;
+  const st = (await workersStatus(id)).body.roster;
+  assert.equal(st.daily.produced, 6);
+  assert.equal(st.daily.cap, MineWorkers.WORKER_DAILY_CAP);
+});
+
+test('workers: the daily cap blocks production the same day and resets at midnight UTC', async () => {
+  const id = uid('workers-cap');
+  await fund(id);
+  await sendOps(id, [{ type: 'hire_worker', item: 'transporter' }], { session: 'crew' });
+  const realId = (await workersStatus(id)).body.roster.workers[0].id;
+  await sendOps(id, [{ type: 'assign_worker', id: realId, zone: 0 }], { session: 'crew', from: 4 });
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.workers[0].lastWorkAt = Date.now() - MineWorkers.WORKER_INTERVAL_MS * 2;
+    u.sync.workersDay = MineWorkers.dayKey(Date.now());
+    u.sync.workersProduced = MineWorkers.WORKER_DAILY_CAP - 1;
+  });
+  const claim = await workersClaim(id);
+  assert.equal(claim.status, 200);
+  assert.equal(claim.body.produced, 1, 'only the remaining room is paid');
+  // دورتان قديمتان استُهلكتا في المطالبة الأولى — نضيف دورتين أخريين قبل المطالبة المحظورة
+  await patchUser(`guest_${id}`, (u) => { u.sync.workers[0].lastWorkAt = Date.now() - MineWorkers.WORKER_INTERVAL_MS * 2; });
+  const blocked = await workersClaim(id);
+  assert.equal(blocked.status, 409);
+  assert.ok(blocked.body.daily, 'the cap error carries its daily summary');
+  assert.equal(blocked.body.daily.produced, MineWorkers.WORKER_DAILY_CAP);
+  assert.equal(blocked.body.waitSeconds, undefined, 'this is the cap path, not the wait path');
+  // منتصف الليل: اليوم يتبدّل فيبدأ الإنتاج من جديد
+  await patchUser(`guest_${id}`, (u) => {
+    u.sync.workersDay = '';
+    u.sync.workersProduced = 0;
+    u.sync.workers[0].lastWorkAt = Date.now() - MineWorkers.WORKER_INTERVAL_MS * 2;
+  });
+  const fresh = await workersClaim(id);
+  assert.equal(fresh.status, 200, 'a new day opens the flow again');
+  assert.equal(fresh.body.produced, 2, 'the fresh day pays the transporter again');
+});
+
+test('workers: the full roster is maxed out and hiring beyond it is rejected without spending', async () => {
+  const id = uid('workers-max');
+  await me(id); // التهيئة أولاً: patchUser يحتاج سجلاً موجوداً
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.gold = 1e7;
+    u.sync.workers = Array.from({ length: MineWorkers.MAX_WORKERS }, (_, i) => MineWorkers.createWorker({ id: `seed-${i}`, role: 'miner', seed: i, at: Date.now() }));
+  });
+  await me(id);
+  const status = await workersStatus(id);
+  assert.ok(status.body.roster.hire.every((h) => h.maxed && !h.affordable));
+  const before = (await me(id)).state.gold;
+  const res = await sendOps(id, [{ type: 'hire_worker', item: 'miner' }], { session: 'crew' });
+  assert.equal(res.body.results[0].status, 'rejected');
+  assert.equal(res.body.results[0].reason, 'max');
+  assert.equal((await me(id)).state.gold, before, 'a rejected hire never spends');
+});

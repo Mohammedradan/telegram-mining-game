@@ -135,6 +135,18 @@ test('deriveWorldState: crew counts clamp to the display caps and survive hostil
   assert.deepEqual(HW.CREW_MAX, { bot: 5, rig: 2 });
 });
 
+test('deriveWorldState: a null real-crew feed falls back to the legacy counts, a real number wins (no Number(null)===0 trap)', () => {
+  //null يعني «لا طاقم حقيقي بعد» — يجب ألا يسكت عدّادات bot/rig القديمة (Number(null)===0 خدعة)
+  const nullFeed = HW.deriveWorldState({ crew: { bot: 3, rig: 1, robot: 0, workers: null } });
+  assert.equal(nullFeed.crew.workers, 3, 'null falls back to the bought bots');
+  const undefinedFeed = HW.deriveWorldState({ crew: { bot: 2, workers: undefined } });
+  assert.equal(undefinedFeed.crew.workers, 2, 'undefined falls back too');
+  const real = HW.deriveWorldState({ crew: { bot: 3, workers: 1 } });
+  assert.equal(real.crew.workers, 1, 'an assigned real crew outranks the legacy bot count');
+  const zero = HW.deriveWorldState({ crew: { bot: 3, workers: 0 } });
+  assert.equal(zero.crew.workers, 0, 'an explicit zero is a real statement and wins');
+});
+
 test('deriveWorldState: determinism, freezing and hostile input never throw and never produce NaN', () => {
   const input = { mineIndex: '3', floor: 'UPPER', mode: 'mine', breaks: 7, machinery: { drill: 'yes', conveyor: 0, worker: null }, crew: { bot: 1.7, rig: 'x', robot: 0 }, quality: 'HIGH', reducedMotion: 0 };
   const a = HW.deriveWorldState(input);

@@ -101,6 +101,7 @@
     <symbol id="i-boss" viewBox="0 0 24 24"><path d="M4 4c0 4 1.5 6 3.5 7M20 4c0 4-1.5 6-3.5 7M7 10h10l1 6.5-3 3.5h-6l-3-3.5zM9.5 14.5h.01M14.5 14.5h.01M10.5 18h3"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5c3-1 6-.8 9 1.2 3-2 6-2.2 9-1.2v13c-3-1-6-.8-9 1.2-3-2-6-2.2-9-1.2zM12 6.7v13M6 9.5c1.1-.2 2.2-.1 3.2.3M6 12.5c1.1-.2 2.2-.1 3.2.3M15 9.8c1-.4 2.1-.5 3.2-.3M15 12.8c1-.4 2.1-.5 3.2-.3"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+    <symbol id="i-helm" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 16 0"/><path d="M2.5 14h19v2.4a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/><path d="M12 6V3.5M9.5 6.2 8 4.4M14.5 6.2 16 4.4"/></symbol>
     <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><path d="M3 3l6.5 6.5M21 3l-6.5 6.5M3 21l6.5-6.5M21 21l-6.5-6.5"/></symbol>
   </svg>
 
@@ -689,6 +690,7 @@
         <div class="adv-stack">
           <button id="adv-btn-control" class="adv-round adv-round--blue" type="button" aria-label="غرفة التحكم المركزية"><svg class="adv-icon" aria-hidden="true"><use href="#i-gear"/></svg><span class="adv-badge adv-badge--alert" id="adv-control-badge" hidden></span></button>
           <button id="adv-btn-assign" class="adv-round adv-round--gold" type="button" aria-label="تكليف العامل"><svg class="adv-icon" aria-hidden="true"><use href="#i-users"/></svg><span class="adv-badge" id="adv-crew-badge" hidden></span></button>
+          <button id="adv-btn-crew" class="adv-round adv-round--crew" type="button" aria-label="طاقم المنجم — توظيف وإنتاج"><svg class="adv-icon" aria-hidden="true"><use href="#i-helm"/></svg><span class="adv-badge adv-badge--gold" id="crew-hire-badge" hidden></span></button>
           <button id="adv-btn-machine" class="adv-round" type="button" aria-label="تشغيل الآلة"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></button>
           <button id="adv-btn-lift" class="adv-round" type="button" aria-label="نداء المصعد"><svg class="adv-icon" aria-hidden="true"><use href="#i-dive"/></svg></button>
           <button id="adv-btn-cart" class="adv-round" type="button" aria-label="نداء العربة"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
@@ -1560,6 +1562,33 @@
     </div>
   </div>
 
+  <script src="/mine-workers.js?v=1"></script>
+  <!-- طاقم المنجم الحي (المرحلة 3): عمال تُوظَّف بالذهب ويعيّنها الخادم في المناجم المفتوحة — الإنتاج على الخادم فقط -->
+  <div id="crew-overlay" class="ws-overlay crew-overlay" hidden role="dialog" aria-modal="true" aria-label="طاقم المنجم">
+    <div class="ws-cave" aria-hidden="true"></div>
+    <div class="ws-top">
+      <div class="ws-chip ws-gold"><svg class="ck-coin-art" aria-hidden="true" focusable="false"><use href="#a-coin"/></svg><span id="crew-gold">0</span></div>
+      <div class="ws-chip" id="crew-cap-chip" title="سقف إنتاج العمال اليومي"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg><span id="crew-daily">0/60</span></div>
+      <div class="ws-top-actions">
+        <button id="crew-close" class="ws-icon-btn" type="button" aria-label="إغلاق"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <p class="ws-note crew-note" aria-live="polite">وظّف العمال بالذهب — التسعير والإنتاج والتقاضي من الخادم وحده، والسقف اليومي يتجدّد منتصف الليل UTC.</p>
+    <div class="crew-body">
+      <section class="crew-section" aria-label="التوظيف">
+        <h3 class="crew-section-title">التوظيف <span id="crew-count" class="crew-count">0/8</span></h3>
+        <div id="crew-hire" class="crew-hire"></div>
+      </section>
+      <section class="crew-section" aria-label="الطاقم الحالي">
+        <h3 class="crew-section-title">الطاقم <button id="crew-claim" class="crew-claim-btn" type="button" hidden>استلام الخام <b id="crew-claim-amount">0</b></button></h3>
+        <div id="crew-list" class="crew-list"></div>
+      </section>
+    </div>
+    <p id="crew-note" class="ws-note" aria-live="polite"></p>
+  </div>
+  <!-- بعد بناء الطبقة حتى تلتقط اللوحة عناصرها؛ ودالة init تُنفَّذ عند DOMContentLoaded بعد السكربت الرئيسي -->
+  <script src="/mine-crew-panel.js?v=1"></script>
+
   <!-- خريطة المناجم (المرحلة 3): ستة مناجم تُفتح بالفوز بالسابق وبمعدات كافية؛ يتحقق الخادم من الفتح عند بدء الجولة -->
   <div id="mines-overlay" class="mines-overlay" hidden role="dialog" aria-modal="true" aria-label="خريطة المناجم">
     <div class="ws-cave" aria-hidden="true"></div>
@@ -1884,7 +1913,7 @@
       persistSyncQueue();
     }
 
-    const mergeServerState = (srv) => ({
+    const mergeServerState = (srv, mineWorkers) => ({
       ...DEFAULT_STATE, ...srv,
       costs: { ...DEFAULT_STATE.costs, ...(srv.costs || {}) },
       owned: { ...DEFAULT_STATE.owned, ...(srv.owned || {}) },
@@ -1892,6 +1921,9 @@
       ores: { ...DEFAULT_STATE.ores, ...(srv.ores || {}) },
       equipment: { ...DEFAULT_STATE.equipment, ...(srv.equipment || {}) },
       mines: { wins: (DEFAULT_STATE.mines?.wins || [0, 0, 0, 0, 0, 0]).map((v, i) => Number(srv.mines?.wins?.[i]) || v) },
+      // دفتر المزامنة يبقى حياً بين الاعتمادات: لقطة الطاقم الخادمية (جذر الرد، لا داخل state)
+      // تسري هنا، وما لم يؤكَّد بعد يعيد applyOpLocally تطبيقه فوقها (نفس نمط بقية العمليات)
+      sync: { ...(state.sync || {}), workers: Array.isArray(mineWorkers?.workers) ? mineWorkers.workers : ((state.sync || {}).workers || []) },
     });
 
     // إعادة تطبيق عملية غير مؤكدة محلياً فوق حالة الخادم (نفس قواعد الواجهة)
@@ -1935,6 +1967,18 @@
         s.gold -= cost.gold;
         for (const [k, n] of Object.entries(cost.ores)) s.ores[k] = (Number(s.ores[k]) || 0) - n;
         s.equipment = { ...(s.equipment || {}), [op.key]: lvl + 1 };
+      } else if (op.type === 'hire_worker') {
+        // توظيف تفاؤلي: ذهب بالسعر المحلي المؤقت؛ الخادم يحسم بسعره الحقيقي ويعيد الطاقم بهويته الخاديمية
+        const cost = Math.max(0, Math.floor(Number(op.cost) || 0));
+        if (!(s.gold >= cost)) return;
+        s.gold -= cost;
+      } else if (op.type === 'assign_worker') {
+        // إسناد تفاؤلي: بلا ذهب — ينقل صف العامل فقط؛ حكم الخادم (منجم مفتوح/مقفل) يحسم عند المزامنة
+        const rows = s.sync && Array.isArray(s.sync.workers) ? s.sync.workers : null;
+        if (!rows) return;
+        const row = rows.find((w) => w && w.id === op.id);
+        if (!row) return;
+        row.zone = Number.isInteger(op.zone) ? op.zone : null;
       } else if (op.type === 'boost') {
         const now = Date.now();
         if (now < (s.boostUntil || 0) || now < (s.boostCooldownUntil || 0)) return;
@@ -1950,7 +1994,7 @@
     function adoptServerState(data) {
       if (!data || !data.state) return;
       if (Number.isFinite(data.revision)) SYNC.revision = data.revision;
-      const next = mergeServerState(data.state);
+      const next = mergeServerState(data.state, data.mineWorkers);
       for (const op of SYNC.pending) applyOpLocally(next, op);
       applyOpLocally(next, { type: 'mine', clicks: SYNC.clicks, boosted: SYNC.boostedClicks });
       state = next;
@@ -2023,6 +2067,7 @@
         adoptServerState(data);
         const results = data.results || [];
         if (typeof noteEquipResults === 'function') noteEquipResults(results.filter((r) => r.type === 'buy_equip'));
+        if (typeof window !== 'undefined' && window.MineCrewPanel) window.MineCrewPanel.noteCrewResults(results.filter((r) => r.type === 'hire_worker' || r.type === 'assign_worker'));
         const refused = results.filter((r) => r.status === 'rejected' || r.status === 'clamped');
         const runs = results.filter((r) => r.type === 'run');
         const missionsDone = results.filter((r) => r.type === 'mission' && r.status === 'ok');
@@ -2644,8 +2689,13 @@
         costs: state.costs, owned: state.owned, passive: passiveGain(), level, levelSource: prog ? 'server' : 'local', now,
         workshop: workshopHint(), deepDive: deepDiveHint(), robot: Math.max(0, Math.floor(Number(state.equipment && state.equipment.robot) || 0)),
       });
-      // عالم المنجم الحي: عدّ الطاقم الظاهر (عامل آلي/منصة/روبوت) من الحالة الحقيقية — عرض فقط
-      window.DigSite?.setHubCrew?.({ bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot });
+      // عالم المنجم الحي: الطاقم الحقيقي المؤسَّد في مناجم مفتوحة يقود المشهد؛ غيابه (أو عدم
+      // إسناد أي عامل) يُعيد العدّادات القديمة bot/rig — null وليس 0 حتى لا يُسكَت المشهد خطأً
+      const assignedCrew = Array.isArray(state.sync?.workers)
+        ? state.sync.workers.filter((w) => w && w.zone !== null && w.zone !== undefined).length
+        : 0;
+      const crewWorkers = assignedCrew > 0 ? assignedCrew : null;
+      window.DigSite?.setHubCrew?.({ bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot, workers: crewWorkers });
       window.AdvMine?.scene?.refreshHud?.();
       window.Guide?.refresh?.();
     }

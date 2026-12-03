@@ -131,8 +131,12 @@
     };
     machines.shiftActive = machines.drill && machines.conveyor && machines.worker;
 
+    // طاقم حقيقي (المرحلة 3): عمال مؤسَّدون من لوحة الطاقم يتقدمون على عدّادات bot/rig القديمة.
+    // null/undefined يعني «لا طاقم حقيقي» فيرجع للعدادات القديمة — Number(null)===0 لا يخدعنا
+    const crewRaw = src.crew ? src.crew.workers : undefined;
+    const realWorkers = crewRaw !== null && crewRaw !== undefined && Number.isFinite(Number(crewRaw)) ? Math.max(0, Math.floor(Number(crewRaw))) : null;
     const crew = {
-      workers: clamp(int(owned.bot, owned.workers || 0), 0, CREW_MAX.bot),
+      workers: realWorkers === null ? clamp(int(owned.bot, owned.workers || 0), 0, CREW_MAX.bot) : realWorkers,
       rigs: clamp(int(owned.rig, 0), 0, CREW_MAX.rig),
       robot: flagOn(owned.robot),
     };

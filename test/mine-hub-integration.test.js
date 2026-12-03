@@ -22,7 +22,7 @@ test('page wiring: the world modules load before the dig site and the stylesheet
 });
 
 test('page wiring: the crew badge feeds the living scene from the real owned state (display only)', () => {
-  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot \}\);/);
+  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers \}\);/);
   const syncIdx = html.indexOf('window.ClickerFX?.sync({');
   const crewIdx = html.indexOf('setHubCrew');
   assert.ok(syncIdx > 0 && crewIdx > syncIdx, 'the crew feeds arrive with the regular UI refresh');
