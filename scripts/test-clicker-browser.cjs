@@ -914,6 +914,54 @@ async function main() {
     await page.evaluate(() => { DigSite.debug.setMachinery({ drill: false, conveyor: false, worker: false }); });
     report.hubWorld = { mounted: true, followsCrew: true, followsMine: true, followsMachines: true, scenery: true, noScroll: true };
 
+    // ---- المرحلة 3: لوحة طاقم المنجم — التوظيف يعرض الطاقم في المشهد الحي، والاستلام يعتمد رد الخادم ----
+    // التوظيف عبر مسار الواجهة الحقيقي: applyOpLocally (تفاؤل الذهب) + enqueueOp، والخادم يؤكد عند المزامنة
+    await page.evaluate(() => { window.applyOpLocally(state, { type: 'hire_worker', item: 'miner', cost: 240 }); enqueueOp({ type: 'hire_worker', item: 'miner' }); });
+    await settle(page);
+    const hired = await page.evaluate(() => ({
+      count: Array.isArray(state.sync?.workers) ? state.sync.workers.length : 0,
+      name: state.sync?.workers?.[0]?.name || '',
+      id: state.sync?.workers?.[0]?.id || '',
+    }));
+    assert.ok(hired.count >= 1, 'the server accepted the hire op');
+    assert.ok(hired.name && hired.id, 'the worker carries the server-minted identity');
+    await page.evaluate(() => { MineCrewPanel.show(); });
+    await page.waitForFunction(() => !document.getElementById('crew-overlay').hidden && document.querySelectorAll('#crew-list .crew-row').length >= 1, null, { timeout: 8000 });
+    const crewPanel = await page.evaluate(() => ({
+      count: document.getElementById('crew-count').textContent,
+      rows: document.querySelectorAll('#crew-list .crew-row').length,
+      hire: document.querySelectorAll('#crew-hire .crew-hire-btn').length,
+      status: document.querySelector('.crew-row-status')?.textContent,
+    }));
+    assert.equal(crewPanel.count, `${hired.count}/8`, 'the panel header shows the real crew size');
+    assert.equal(crewPanel.rows, hired.count, 'every hired worker has a row');
+    assert.equal(crewPanel.hire, 5, 'every role is hireable from the panel');
+    assert.equal(crewPanel.status, 'راحة', 'an unassigned worker is resting');
+    // الإسناد إلى منجم مفتوح عبر REST: الخادم يعتمد الإسناد واللقطة تحدّث الطاقم الحي في المشهد
+    await page.evaluate((id) => { const sel = document.querySelector(`[data-crew-zone="${id}"]`); sel.value = '0'; sel.dispatchEvent(new Event('change', { bubbles: true })); }, hired.id);
+    await page.waitForFunction((id) => {
+      const w = (state.sync?.workers || []).find((x) => x.id === id);
+      return w && w.zone === 0;
+    }, hired.id, { timeout: 8000 });
+    await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '1'; }, null, { timeout: 5000 });
+    const assigned = await page.evaluate(() => ({
+      zone: state.sync.workers.find((w) => w.id && w.zone === 0)?.zone,
+      status: document.querySelector('.crew-row-status')?.textContent,
+    }));
+    assert.equal(assigned.zone, 0, 'the assignment sticks through the server path');
+    assert.equal(assigned.status, 'يعمل', 'the row flips to working');
+    // المشهد الحي يعكس الطاقم الحقيقي: عامل مؤسَّد واحد = شخصية عاملة واحدة
+    const hubRealCrew = await page.evaluate(() => {
+      const s = document.querySelector('.mhw-scene');
+      return { workers: s.dataset.workers, badge: document.getElementById('crew-hire-badge')?.textContent, hidden: document.getElementById('crew-hire-badge')?.hidden };
+    });
+    assert.equal(hubRealCrew.workers, '1', 'the real assigned crew drives the living scene, not just the bought bots');
+    assert.equal(hubRealCrew.badge, '1', 'the crew button badge counts the hired workers');
+    assert.equal(hubRealCrew.hidden, false, 'the badge shows with a live crew');
+    await page.evaluate(() => { MineCrewPanel.close(); });
+    await settle(page);
+    report.crewPanel = { panel: true, liveCrew: true, badge: true, assign: true, hire: true };
+
     // ---- المرحلة 2: التنقل بين الطوابق — زر اللمس يصعد فعلياً عبر مسار MineWorld القائم، والقفص والبئر يتبعانه ----
     await page.evaluate(() => { DigSite.debug.setMineProgress(0); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); });
     await page.evaluate(() => { DigSite.debug.setRock({ x: 0.68, y: 0.46 }, 12); DigSite.debug.place({ x: 0.84, y: 0.8 }); });

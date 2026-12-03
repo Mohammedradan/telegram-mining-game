@@ -11,6 +11,8 @@ const ArenaRules = require('./public/arena-rules');
 const { mountPlatform, dailyQuota, dailyGoldView, ORE_PRICES } = require('./platform-api');
 const { mountDeepDig } = require('./deep-dig-api');
 const { mountMineMachinery } = require('./mine-machinery-api');
+const MineWorkers = require('./public/mine-workers');
+const { mountMineWorkers } = require('./mine-workers-api');
 const { mountStation } = require('./station-api');
 const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava, mountAdventureLegendary } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
@@ -255,7 +257,7 @@ function deriveStats(s) {
 // تعزيز، مكافأة جولة) بأرقام تسلسلية لكل جلسة، والخادم يحاكي القيود الفيزيائية
 // (الطاقة وتجددها، معدل النقر، الأسعار المشتقة، نافذة التعزيز) ويتجاهل التكرار.
 // ---------------------------------------------------------------------------
-const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige']);
+const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker']);
 // جولة مغامرة: الوضع يحدد المدة القصوى وسقف المكافأة ومعاملها (مطابق للواجهة)
 const ADV_RUN_MODES = {
   classic: { maxSec: 60, scale: 1, cap: 100 },
@@ -489,6 +491,10 @@ function ensureSync(user) {
     mineMachinery: normalizeMineMachinery(sync.mineMachinery),
     mineMachineryDay: typeof sync.mineMachineryDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sync.mineMachineryDay) ? sync.mineMachineryDay : '',
     mineMachineryProduced: Math.max(0, Math.floor(Number(sync.mineMachineryProduced) || 0)),
+    // ورشة العمال (المرحلة 3): سجل عاملين تطبيعي بنفس قاعدة ensureSync — لا يُسقط مفاتيح جديدة.
+    workers: MineWorkers.normalizeRoster(sync.workers, base, PlatformRules.MINES.length),
+    workersDay: typeof sync.workersDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sync.workersDay) ? sync.workersDay : '',
+    workersProduced: Math.max(0, Math.floor(Number(sync.workersProduced) || 0)),
   };
   user.revision = Number.isFinite(user.revision) ? user.revision : 0;
   user.state = deriveStats(sanitizeState(user.state, defaultState()));
@@ -528,17 +534,25 @@ function parseOpsRequest(body) {
     if (typeof raw.type !== 'string' || !OP_TYPES.has(raw.type)) return { error: 'نوع عملية غير معروف' };
     prev = seq;
     const str = (v) => (typeof v === 'string' ? v.slice(0, 32) : '');
-    ops.push({
-      seq, type: raw.type, clicks: raw.clicks, boosted: raw.boosted, item: str(raw.item), key: str(raw.key), id: str(raw.id), game: str(raw.game),
-      score: raw.score, mode: str(raw.mode), boss: raw.boss === true, count: raw.count,
-      difficulty: str(raw.difficulty), gems: raw.gems, combo: raw.combo, duration: raw.duration, race: raw.race === true, ago: raw.ago,
-      matchNo: raw.matchNo, moves: Array.isArray(raw.moves) ? raw.moves.slice(0, ArenaRules.CONFIG.maxRounds + 1).map((m) => str(m)) : undefined,
-    });
+      ops.push({
+        seq, type: raw.type, clicks: raw.clicks, boosted: raw.boosted, item: str(raw.item), key: str(raw.key), id: str(raw.id), game: str(raw.game),
+        score: raw.score, mode: str(raw.mode), boss: raw.boss === true, count: raw.count,
+        difficulty: str(raw.difficulty), gems: raw.gems, combo: raw.combo, duration: raw.duration, race: raw.race === true, ago: raw.ago,
+        matchNo: raw.matchNo, moves: Array.isArray(raw.moves) ? raw.moves.slice(0, ArenaRules.CONFIG.maxRounds + 1).map((m) => str(m)) : undefined,
+        // الإسناد عبر عمليات المزامنة (المرحلة 3): zone قد يكون null (إلغاء إسناد) أو 0 — لا يُطوى إلى undefined
+        zone: 'zone' in raw ? (raw.zone === null ? null : Math.floor(Number(raw.zone))) : undefined,
+      });
   }
   return { session, ops, revision: Number.isSafeInteger(body.revision) ? body.revision : null };
 }
 
 // تطبيق دفعة عمليات على حالة موثوقة. يجب استدعاؤها داخل معاملة اللاعب وبعد settlePassive.
+// أعلام المناجم المفتوحة (للأسعار والعروض في applyOps) — نفس قواعد mineStatus
+function mineUnlockFlags(state) {
+  const loadout = PlatformRules.normalizeLoadout(state.equipment);
+  return PlatformRules.MINES.map((_mine, zone) => !!PlatformRules.mineStatus(zone, state.mines, loadout).unlocked);
+}
+
 function applyOps(user, session, ops, now, ctx = {}) {
   const s = user.state; const sync = user.sync;
   const prevSeq = Number(sync.sessions[session]?.seq) || 0;
@@ -631,6 +645,53 @@ function applyOps(user, session, ops, now, ctx = {}) {
         r.xp = grantXp(s, cost.gold / XP_RULES.costPerXp);
         trackMission(user, 'buy', 1, now);
         goldDelta = -cost.gold; detail = { key: op.key, level: lvl + 1, ores: cost.ores };
+        break;
+      }
+      case 'hire_worker': {
+        // توظيف عامل (المرحلة 3): الذهب وحده من الخادم (MineWorkers.hireCost حسب حجم الفريق)،
+        // الهوية (اسم/بذرة) تُشتق هنا من تسلسل الفريق فلا يستطيع العميل تمرير هوية مزيفة.
+        const roster = MineWorkers.normalizeRoster(sync.workers, now, PlatformRules.MINES.length);
+        if (roster.length >= MineWorkers.MAX_WORKERS) { r.status = 'rejected'; r.reason = 'max'; break; }
+        const role = MineWorkers.roleById(typeof op.item === 'string' ? op.item : '');
+        if (!role) { r.status = 'invalid'; break; }
+        const cost = MineWorkers.hireCost(role.id, roster.length);
+        r.cost = cost;
+        if (!cost) { r.status = 'rejected'; r.reason = 'max'; break; }
+        if (s.gold < cost) { r.status = 'rejected'; r.reason = 'insufficient'; flagged = true; break; }
+        s.gold -= cost;
+        const worker = MineWorkers.createWorker({
+          id: `w-${(sync.sessions[session]?.seq || 0) + 1}-${roster.length}-${op.seq}`,
+          role: role.id, seed: op.seq * 31 + roster.length * 7 + (lastSeq % 97), at: now,
+        });
+        if (!worker) { r.status = 'invalid'; break; }
+        sync.workers = MineWorkers.normalizeRoster([...roster, worker], now, PlatformRules.MINES.length);
+        r.worker = MineWorkers.workerView(worker, now, { unlocked: mineUnlockFlags(s) });
+        goldDelta = -cost; detail = { role: role.id, id: worker.id, level: 1 };
+        break;
+      }
+      case 'assign_worker': {
+        // إسناد عامل لمنجم مفتوح أو إلغاء إسناد (id سالب). التكلفة صفر: الإسناد قرار تنظيمي بحت.
+        const roster = MineWorkers.normalizeRoster(sync.workers, now, PlatformRules.MINES.length);
+        const id = typeof op.id === 'string' ? op.id : '';
+        const index = roster.findIndex((w) => w.id === id);
+        if (index < 0) { r.status = 'invalid'; break; }
+        const zone = Number.isInteger(op.zone) ? op.zone : null;
+        if (zone === null) {
+          const idle = roster[index]; idle.zone = null;
+          sync.workers = roster;
+          detail = { id, zone: null };
+          r.zone = null;
+          break;
+        }
+        if (zone < 0 || zone >= PlatformRules.MINES.length) { r.status = 'invalid'; break; }
+        const loadout = PlatformRules.normalizeLoadout(s.equipment);
+        const status = PlatformRules.mineStatus(zone, s.mines, loadout);
+        if (!status.unlocked) { r.status = 'rejected'; r.reason = 'locked'; break; }
+        const worker = roster[index];
+        worker.zone = zone; worker.lastWorkAt = now; // دورة الإنتاج تبدأ من الإسناد، لا من التوظيف
+        sync.workers = roster;
+        detail = { id, zone, role: worker.role };
+        r.zone = zone;
         break;
       }
       case 'prestige': {
@@ -844,6 +905,12 @@ function profileOf(user, isNew = false, extra = {}) {
     dailyGold: dailyGoldView(user.sync, now),
     quests: questsView(user),
     platformLogistics: { ...user.sync.platformLogistics },
+    // طاقم المنجم الحي (المرحلة 3): لقطة اللوحة كما يراها الخادم — تُبنى من سجل sync.workers
+    mineWorkers: {
+      workers: MineWorkers.normalizeRoster(user.sync.workers, now, PlatformRules.MINES.length),
+      day: user.sync.workersDay || '',
+      produced: Math.max(0, Math.floor(Number(user.sync.workersProduced) || 0)),
+    },
     isNew,
     serverTime: now,
     ...extra,
@@ -1188,6 +1255,7 @@ app.get('/api/arena-leaderboard', rateLimit('arena-board', 120), asyncRoute(asyn
 mountPlatform({ app, store, requireAuth, rateLimit, asyncRoute, prepare, profileOf, grantXp, trackMission, trackQuests: (user, facts) => Quests.addRun(user.sync.quests, facts), now: Date.now });
 mountDeepDig({ app, store, requireAuth, rateLimit, asyncRoute, prepare, profileOf, now: Date.now });
 mountMineMachinery({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountMineWorkers({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountStation({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureIron({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });

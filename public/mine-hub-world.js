@@ -131,8 +131,10 @@
     };
     machines.shiftActive = machines.drill && machines.conveyor && machines.worker;
 
+    // طاقم حقيقي (المرحلة 3): عمال مؤسَّدون من لوحة الطاقم يتقدمون على عدّادات bot/rig القديمة
+    const realWorkers = src.crew && Number.isFinite(Number(src.crew.workers)) ? Math.max(0, Math.floor(Number(src.crew.workers))) : null;
     const crew = {
-      workers: clamp(int(owned.bot, owned.workers || 0), 0, CREW_MAX.bot),
+      workers: realWorkers === null ? clamp(int(owned.bot, owned.workers || 0), 0, CREW_MAX.bot) : realWorkers,
       rigs: clamp(int(owned.rig, 0), 0, CREW_MAX.rig),
       robot: flagOn(owned.robot),
     };

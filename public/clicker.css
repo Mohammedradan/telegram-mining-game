@@ -1310,3 +1310,40 @@ body.ck-cave .ck-sound { display: grid; }
 @media(prefers-reduced-motion:reduce){.ck-overland-world *{scroll-behavior:auto}}
 #ck-stage[data-route-mode="overland"] .ck-dig{visibility:hidden;pointer-events:none}
 #ck-stage[data-route-mode="overland"] #tap-hint{visibility:hidden}
+
+/* ==== لوحة طاقم المنجم (المرحلة 3) — فوق أنماط ws-overlay الموروثة ==== */
+.crew-overlay{z-index:70}
+.crew-note{margin:2px 14px 0}
+.crew-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:10px 14px 16px}
+.crew-section-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:14px;font-weight:900;color:#f6e2ac}
+.crew-count{font-size:11px;font-weight:800;color:#9fd6a2}
+.crew-hire{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.crew-hire-btn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border:1px solid #7c6234;border-radius:14px;background:linear-gradient(160deg,#241c12,#17110a);color:#f4e3b8;cursor:pointer;font:inherit;transition:transform .12s ease,border-color .12s ease}
+.crew-hire-btn:not(:disabled):hover{transform:translateY(-2px);border-color:#e7c268}
+.crew-hire-btn:not(:disabled):active{transform:translateY(0) scale(.98)}
+.crew-hire-btn:disabled{opacity:.45;cursor:default}
+.crew-hire-btn .ui-icon{width:26px;height:26px}
+.crew-hire-name{font-size:12px;font-weight:900}
+.crew-hire-desc{font-size:9px;line-height:1.5;color:#c9b483;min-height:26px}
+.crew-hire-cost{font-size:12px;font-weight:900;color:#ffd76e}
+.crew-list{display:flex;flex-direction:column;gap:8px}
+.crew-empty{margin:0;padding:14px;border:1px dashed #6b5836;border-radius:12px;color:#c9b483;font-size:11px;text-align:center}
+.crew-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #5c4b2c;border-radius:14px;background:linear-gradient(160deg,#20180f,#15100a)}
+.crew-row-icon{width:26px;height:26px;flex:none;color:#ffd76e}
+.crew-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.crew-row-name{font-size:12px;font-weight:900;color:#f6e2ac;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crew-row-role{font-size:9px;color:#c9b483}
+.crew-row-xp{display:block;height:4px;border-radius:3px;background:#3a2e1a;overflow:hidden}
+.crew-row-xp>i{display:block;height:100%;background:linear-gradient(90deg,#9fd6a2,#5dbb77);border-radius:3px}
+.crew-row-produced{font-size:9px;color:#a89468}
+.crew-row-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.crew-row-status{font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px}
+.crew-row-status--working{background:#1d3524;color:#9fd6a2}
+.crew-row-status--idle{background:#33301f;color:#d8c98a}
+.crew-row-status--locked{background:#3a1f1f;color:#e08f8f}
+.crew-row-zone{max-width:130px;padding:4px 6px;border:1px solid #6b5836;border-radius:9px;background:#17110a;color:#f4e3b8;font:inherit;font-size:10px}
+.crew-claim-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border:1px solid #e7c268;border-radius:999px;background:linear-gradient(160deg,#3d2f14,#241a08);color:#ffd76e;font:inherit;font-size:11px;font-weight:900;cursor:pointer}
+.crew-claim-btn:not(:disabled):hover{background:linear-gradient(160deg,#4d3c1a,#2c200a)}
+.crew-claim-btn:disabled{opacity:.5;cursor:default}
+.adv-round--crew{position:relative}
+@media(prefers-reduced-motion:reduce){.crew-hire-btn{transition:none}}
