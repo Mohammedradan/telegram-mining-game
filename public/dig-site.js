@@ -191,6 +191,10 @@
   const hubCrew = { bot: 0, rig: 0, robot: 0 };
   let hubQuality = 'high';
   let lastHubMine = -1;
+  // المرحلة 2 — التنقل بين الطوابق: الضغط المطوّل على زر الطوابق يقود المعدّن لأقرب سلم/مصعد
+  // (نفس مسار MineWorld.step المعتمد)؛ ولا حلقة جديدة: الدفع لطبقة العالم يحدث عند التغيّر فقط.
+  let climbHold = false;
+  let lastHubClimb = '';
   let routeStore = null;
   // Progress belongs to the route-only store; it never authorizes rewards or server production.
   let routePositionRestored = false, lastRouteSavedProgress = 0;
@@ -364,6 +368,22 @@
       const face = miner.face > 0 ? '1' : '-1';
       if (els.miner.dataset.face !== face) els.miner.dataset.face = face;
     }
+    // زر الطوابق: يظهر حين تكون الصخرة في طابق آخر، واتجاهه نحو طابق الصخرة (كتابة عند التغيّر فقط)
+    if (els.climb) {
+      const cds = els.climb.dataset;
+      const needFloor = api.active && !paused() && !!mineWorld && mineWorld.mode === 'mine' && !!rock && ((rock.y < 0.56) !== (mineWorld.floor === 'upper'));
+      if (cds && els.climb.hidden === needFloor) els.climb.hidden = !needFloor;
+      if (cds && needFloor && rock) {
+        const dir = rock.y < 0.56 ? 'up' : 'down';
+        if (cds.dir !== dir) {
+          cds.dir = dir;
+          els.climb.textContent = dir === 'up' ? '▲' : '▼';
+          if (els.climb.setAttribute) els.climb.setAttribute('aria-label', dir === 'up'
+            ? 'اصعد: اضغط مطوّلاً ليصعد المعدّن بالسلم أو المصعد إلى الممر العلوي حيث الصخرة'
+            : 'انزل: اضغط مطوّلاً لينزل المعدّن بالسلم أو المصعد إلى طابق الاستخراج حيث الصخرة');
+        }
+      }
+    }
   }
 
   function paintRock() {
@@ -412,6 +432,7 @@
   }
 
   function pulseLift() {
+    hubPulse('climb');                       // قفص المصعد في طبقة العالم ينتقل إلى الطابق الجديد (انتقال CSS ببطاقة)
     if (!els || !els.world || !els.world.querySelector || !root.setTimeout) return;
     const elevator = els.world.querySelector('.ck-lift-shaft');
     if (!elevator || !elevator.dataset) return;
@@ -593,12 +614,14 @@
     stick = { x: 0, y: 0, mag: 0 };
     keys.l = keys.r = keys.u = keys.d = false;
     digHeld = false; digKey = false; padPointer = null; digPointer = null;
+    climbHold = false;
     pendingShow = 0;
     approachUntil = 0;
     if (els) {
       setVar(els.stick, '--sx', '0px'); setVar(els.stick, '--sy', '0px');
       if (els.dig && els.dig.classList) els.dig.classList.remove('is-down');
       if (els.pad && els.pad.classList) els.pad.classList.remove('is-on');
+      if (els.climb && els.climb.classList) els.climb.classList.remove('is-down');
     }
   }
 
@@ -621,7 +644,7 @@
     const dig = wantsDig();
     let steer = { x: ix, y: iy };
     // اقتراب تلقائي: زر الحفر مضغوط (أو لُمست الصخرة من بعيد) والعصا في المنتصف
-    if ((!mineWorld || mineWorld.mode !== 'overland') && !manual && rk && (!rockOnFloor || !inReach(miner, rk, aspect, R.reach)) && (dig || clock < approachUntil)) {
+    if ((!mineWorld || mineWorld.mode !== 'overland') && !manual && rk && (!rockOnFloor || !inReach(miner, rk, aspect, R.reach)) && (dig || climbHold || clock < approachUntil)) {
       let target = rk;
       if (mineWorld && mineWorld.mode === 'mine' && (rk.y < 0.56) !== (mineWorld.floor === 'upper')) {
         const shafts = [0.14, 0.84];
@@ -640,6 +663,9 @@
         ? MineWorld.step(mineWorld, miner, steer, dt, aspect, band, CFG.SPEED, CFG.DEPTH_SPEED)
         : (stepMiner(miner, steer, dt, aspect, band), { moved: Math.hypot(miner.x - ox, (miner.y - oy) / aspect), transition: null, climbing: false });
       if (mineWorld && traversal.floor && traversal.floor !== lastLiftFloor) updateMineScene();
+      // طبقة العالم تعرف أي بئر يشغله المعدّن الآن (سلم/مصعد) — دفع عند التغيّر فقط، بلا حلقة رسم
+      const climbKey = traversal.climbing ? (traversal.ladder ? 'ladder' : 'lift') : '';
+      if (climbKey !== lastHubClimb) { lastHubClimb = climbKey; hubClimb(climbKey); }
       if (rockOnFloor && !traversal.transition && !traversal.overland) {
         separate(miner, rk, aspect, R.sep);
         if (mineWorld && mineWorld.mode === 'mine') {
@@ -922,6 +948,10 @@
     if (!hubScene || typeof hubScene.pulse !== 'function') return;
     try { hubScene.pulse(kind); } catch (e) { /* زينة */ }
   }
+  function hubClimb(kind) {
+    if (!hubScene || typeof hubScene.setClimb !== 'function') return;
+    try { hubScene.setClimb(kind); } catch (e) { /* زينة */ }
+  }
   function hubLive(live) {
     if (!hubScene || typeof hubScene.setLive !== 'function') return;
     try { hubScene.setLive(live); } catch (e) { /* زينة */ }
@@ -1077,7 +1107,7 @@
     els = {
       tab: $('tab-mining'), root: $('ck-stage'), world: $('ck-world'), miner: $('ck-miner'), rockBtn: $('mine-btn'), ore: $('ck-ore'),
       bob: doc.querySelector ? doc.querySelector('#mine-btn .ck-bob') : null, hp: $('ck-rockhp'), hpFill: doc.querySelector ? doc.querySelector('#ck-rockhp i') : null,
-      pad: $('ck-pad'), stick: $('ck-stick'), dig: $('ck-dig'), sheet: $('ck-sheet'),
+      pad: $('ck-pad'), stick: $('ck-stick'), dig: $('ck-dig'), climb: $('ck-climb'), sheet: $('ck-sheet'),
     };
     if (!els.tab || !els.root || !els.world || !els.miner || !els.rockBtn || !els.ore || !els.pad || !els.dig) { els = null; return false; }
     buildMineSet();
@@ -1094,6 +1124,24 @@
     els.dig.addEventListener('pointerdown', safe(onDigDown));
     els.dig.addEventListener('click', safe(onDigClick));
     const noMenu = (e) => { if (e && e.preventDefault) e.preventDefault(); };      // الضغط المطوّل على اللمس لا يفتح قائمة السياق فوق التحكم
+    if (els.climb && els.climb.addEventListener) {
+      els.climb.addEventListener('pointerdown', safe((e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        climbHold = true;
+        if (els.climb && els.climb.classList) els.climb.classList.add('is-down');
+        touched(); wake();
+      }));
+      const climbRelease = safe(() => {
+        climbHold = false;
+        if (els.climb && els.climb.classList) els.climb.classList.remove('is-down');
+      });
+      els.climb.addEventListener('pointerup', climbRelease);
+      els.climb.addEventListener('pointercancel', climbRelease);
+      els.climb.addEventListener('pointerleave', climbRelease);
+      els.climb.addEventListener('contextmenu', noMenu);
+      // بلوحة المفاتيح/القارئ: نقرة واحدة تمنح دفعة اقتراب قصيرة نحو السلم/المصعد (نفس مسار اللعب القائم)
+      els.climb.addEventListener('click', safe(() => { approachUntil = clock + CFG.APPROACH_MS * 3; touched(); wake(); }));
+    }
     els.dig.addEventListener('contextmenu', noMenu);
     els.pad.addEventListener('contextmenu', noMenu);
     if (doc.addEventListener) {
@@ -1124,7 +1172,7 @@
       fieldUnits: { rig: { x: +fieldRig.x.toFixed(4), y: +fieldRig.y.toFixed(4) }, worker: { x: +fieldWorker.x.toFixed(4), y: +fieldWorker.y.toFixed(4) } },
       miner: { x: +miner.x.toFixed(4), y: +miner.y.toFixed(4), face: miner.face, moving: miner.moving, pose: last.pose || 'idle' },
       rock: rock ? { x: +rock.x.toFixed(4), y: +rock.y.toFixed(4), hp: rock.hp, max: rock.max, stage: rockStage(rock.hp, rock.max) } : null,
-      swing: swing.phase, mode: swingMode, digHeld: wantsDig(), stick: { x: +stick.x.toFixed(3), y: +stick.y.toFixed(3) }, keys: { ...keys }, approaching: clock < approachUntil, cheering: clock < cheerUntil,
+      swing: swing.phase, mode: swingMode, digHeld: wantsDig(), climbHold, stick: { x: +stick.x.toFixed(3), y: +stick.y.toFixed(3) }, keys: { ...keys }, approaching: clock < approachUntil, cheering: clock < cheerUntil,
       inReach: !!rock && inReach(miner, rock, aspect, R.reach), stats: { ...stats }, size: { W, H }, reach: +R.reach.toFixed(4), band: { x0: +band.x0.toFixed(3), x1: +band.x1.toFixed(3) },
       hub: hubScene && typeof hubScene.snapshot === 'function' ? hubScene.snapshot() : null, hubCrew: { ...hubCrew },
     };

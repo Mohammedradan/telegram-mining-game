@@ -200,6 +200,7 @@
 .mhw-scene[data-pulse="break"] .mhw-face-recess { animation: mhw-face-flash .7s ease-out; }
 .mhw-scene[data-pulse="break"] .mhw-face-vein { animation: mhw-vein-burst .7s ease-out; }
 .mhw-scene[data-pulse="arrival"] .mhw-portal-lamp { animation: mhw-face-flash .7s ease-out; }
+.mhw-scene[data-pulse="climb"] .mhw-shaft-cable { animation: mhw-face-flash .7s ease-out; }
 
 /* ---------------- الآلات: الحفارة والسير والعربة ---------------- */
 .mhw-drill-rig { position: absolute; right: 6%; bottom: 14%; width: 26px; height: 46px; }
@@ -248,14 +249,16 @@
   background: linear-gradient(180deg, #4c5666, #232a35); }
 .mhw-shaft::before { left: 0; }
 .mhw-shaft::after { right: 0; }
-.mhw-cage { position: absolute; left: 8%; right: 8%; top: 4%; height: 20px;
+/* القفص يتبع طابق المنجم الفعلي (data-cage): انتقال transform بين محطتين — بلا حلقة خمول ولا أنيميشن دائم */
+.mhw-cage { position: absolute; left: 8%; right: 8%; top: 3%; height: 20px;
   background: linear-gradient(180deg, #5d6a7d, #2c3441);
   border: 1px solid rgba(255, 255, 255, .16); border-radius: 3px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
-  --mhw-cage-travel: 46vh;
-  animation: mhw-cage 12s ease-in-out infinite alternate; }
-@supports (height: 1cqh) {
-  .mhw-scene .mhw-cage { --mhw-cage-travel: 50cqh; }
+  transform: translateY(var(--mhw-cage-y, 0));
+  transition: transform .55s ease-in-out; }
+.mhw-scene[data-cage="lower"] .mhw-cage { --mhw-cage-y: calc(70cqh - 20px); }
+@supports not (height: 1cqh) {
+  .mhw-scene[data-cage="lower"] .mhw-cage { --mhw-cage-y: 42vh; }
 }
 .mhw-cage i { position: absolute; left: 14%; right: 14%; top: 3px; bottom: 6px;
   background: repeating-linear-gradient(90deg, var(--mhw-lamp-soft) 0 2px, transparent 2px 5px); }
@@ -314,14 +317,19 @@
 .mhw-scene[data-mode="overland"] .mhw-dust, .mhw-scene[data-mode="overland"] .mhw-vignette { opacity: .25; }
 .mhw-scene[data-floor="upper"] .mhw-level-main { filter: brightness(.82); }
 .mhw-scene[data-floor="lower"] .mhw-level-upper { filter: brightness(.86); }
+/* إضاءة البئر المشغول أثناء الصعود (المرحلة 2): القفص والكابل عند المصعد، الدرجات عند السلم — حالة لا حلقة */
+.mhw-scene[data-climbing="1"][data-shaft="lift"] .mhw-cage { border-color: #ffc75b; box-shadow: 0 0 12px #ffc75b88, 0 2px 6px rgba(0, 0, 0, .5); }
+.mhw-scene[data-climbing="1"][data-shaft="lift"] .mhw-shaft-cable { filter: brightness(1.9); opacity: 1; }
+.mhw-scene[data-climbing="1"][data-shaft="ladder"] .mhw-ladder { opacity: 1; filter: drop-shadow(0 0 5px var(--mhw-lamp-soft)); }
 
 /* ---------------- التعطيل: مخفي/متوقف، تقليل حركة، جودة منخفضة ---------------- */
-.mhw-scene[data-live="0"] *, .mhw-scene[data-motion="off"] * { animation: none !important; }
+.mhw-scene[data-live="0"] *, .mhw-scene[data-motion="off"] * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .mhw-scene *, .mhw-scene *::before, .mhw-scene *::after { animation: none !important; }
+  .mhw-scene *, .mhw-scene *::before, .mhw-scene *::after { animation: none !important; transition: none !important; }
 }
 .mhw-scene[data-quality="low"] .mhw-dust, .mhw-scene[data-quality="low"] .mhw-steam,
 .mhw-scene[data-quality="low"] .mhw-lamp::after { display: none; }
+.mhw-scene[data-quality="low"] .mhw-cage { transition: none; }
 
 /* ---------------- استجابة الشاشات ---------------- */
 /* ساحات قصيرة (أفقي قصير أو هاتف صغير): نخفف التفاصيل العمودية */
@@ -346,7 +354,6 @@
 @keyframes mhw-vein-glow { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
 @keyframes mhw-face-flash { 0% { filter: brightness(1); } 18% { filter: brightness(2.1); } 100% { filter: brightness(1); } }
 @keyframes mhw-vein-burst { 0% { box-shadow: 0 0 9px var(--mhw-vein-soft); } 25% { box-shadow: 0 0 22px 6px var(--mhw-glow); } 100% { box-shadow: 0 0 9px var(--mhw-vein-soft); } }
-@keyframes mhw-cage { 0%, 46% { transform: translateY(0); } 54%, 100% { transform: translateY(var(--mhw-cage-travel)); } }
 @keyframes mhw-cart-run {
   0% { transform: translateX(0); opacity: 1; }
   44% { transform: translateX(var(--mhw-cart-travel)); opacity: 1; }

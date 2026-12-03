@@ -116,6 +116,7 @@ test('update maps a derived plan onto the scene datasets and the depth signs', (
   const snap = scene.snapshot();
   assert.equal(snap.mine, 'crystal');
   assert.equal(snap.floor, 'upper');
+  assert.equal(snap.cage, 'upper', 'the cage waits at the floor the miner actually works');
   assert.equal(snap.mode, 'mine');
   assert.equal(snap.quality, 'high');
   assert.equal(snap.motion, 'on');
@@ -136,6 +137,7 @@ test('update maps a derived plan onto the scene datasets and the depth signs', (
   scene.update(HW.deriveWorldState({ mineIndex: 0, quality: 'low', reducedMotion: true }));
   assert.equal(scene.snapshot().quality, 'low');
   assert.equal(scene.snapshot().motion, 'off');
+  assert.equal(scene.snapshot().cage, 'lower', 'back at the extraction floor the cage rides down with the plan');
   assert.equal(scene.snapshot().fxDust, '0');
   assert.equal(scene.snapshot().fxSparks, '0');
   assert.equal(scene.snapshot().drill, 'off', 'machine truth resets with the plan');
@@ -164,6 +166,9 @@ test('pulse replays the break flash and never leaks timers', () => {
   assert.equal(env.timers.length, 1);
   env.runTimers(30);
   assert.equal(scene.snapshot().pulse, 'arrival');
+  scene.pulse('climb');
+  env.runTimers(30);
+  assert.equal(scene.snapshot().pulse, 'climb', 'a floor change pulses the shaft like any other event');
   scene.dispose();
   assert.equal(env.timers.length, 0, 'disposing cancels pending flash timers');
 });
@@ -176,6 +181,13 @@ test('setLive pauses and resumes the whole scene, and dispose cleans up', () => 
   assert.equal(scene.snapshot().live, '0');
   assert.equal(scene.setLive(true), true);
   assert.equal(scene.snapshot().live, '1');
+  // المرحلة 2: وسم البئر المشغول — السلم أو المصعد، وأي قيمة أخرى تطفئه
+  assert.equal(scene.setClimb('ladder'), true);
+  assert.deepEqual([scene.snapshot().climbing, scene.snapshot().shaft], ['1', 'ladder']);
+  assert.equal(scene.setClimb('lift'), true);
+  assert.deepEqual([scene.snapshot().climbing, scene.snapshot().shaft], ['1', 'lift']);
+  assert.equal(scene.setClimb('nonsense'), true);
+  assert.deepEqual([scene.snapshot().climbing, scene.snapshot().shaft], ['0', ''], 'an unknown shaft clears the highlight');
   assert.equal(scene.dispose(), true);
   assert.equal(scene.mounted, false);
   assert.equal(env.container.mountedScene.removed, true, 'the layer is detached from the page');
@@ -183,6 +195,7 @@ test('setLive pauses and resumes the whole scene, and dispose cleans up', () => 
   assert.equal(scene.update(HW.deriveWorldState({})), false, 'operations after dispose are no-ops');
   assert.equal(scene.pulse('break'), false);
   assert.equal(scene.setLive(true), false);
+  assert.equal(scene.setClimb('lift'), false);
 });
 
 test('the scene and the world model stay display-only: no network, no storage, no economy hooks', () => {

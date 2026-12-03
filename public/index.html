@@ -943,6 +943,8 @@
         <!-- عصا التحكم (اسحب) وزر الحفر (اضغط مطوّلاً): يظهران حين يعمل dig-site.js فقط؛ الأسهم/WASD والمسافة تؤدي الدور نفسه على الحاسوب -->
         <div id="ck-pad" class="ck-pad" role="group" aria-label="عصا تحكم المعدّن: اسحبها ليمشي" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"><span id="ck-stick" class="ck-stick"></span></div>
         <button id="ck-dig" type="button" class="ck-dig cv-btn is-hot" aria-label="احفر: اضغط مطوّلاً ليحفر المعدّن الصخرة" aria-keyshortcuts="Space"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg><span>احفر</span></button>
+        <!-- زر الطوابق (المرحلة 2): يظهر حين تكون الصخرة في طابق آخر؛ الضغط المطوّل يقود المعدّن إلى أقرب سلم/مصعد ويصعد أو ينزل -->
+        <button id="ck-climb" class="ck-climb" type="button" hidden data-dir="up" aria-label="تنقّل بين الطوابق: اضغط مطوّلاً ليصعد المعدّن أو ينزل" aria-keyshortcuts="ArrowUp ArrowDown">▲</button>
       </div>
 
       <p id="tap-hint" class="ck-hint"><span class="ck-hint-dig">حرّك العصا نحو الصخرة ليحفر المعدّن، أو </span>المس الصخرة — <span id="tap-cost">1</span> طاقة لكل ضربة</p>
@@ -1705,7 +1707,7 @@
   <script src="/mine-hub-world.js?v=1"></script>
   <script src="/mine-hub-scene.js?v=1"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
-  <script src="/dig-site.js?v=18"></script>
+  <script src="/dig-site.js?v=19"></script>
   <!-- الحفر العميق: بئر عمودي بعصا التحكم. نموذج حتمي + مُرسِم Canvas + صوت مولَّد + واجهة؛ عميل فقط (لا ذهب ولا خادم) -->
   <script src="/deep-dig.js?v=2"></script>
   <script src="/cave-sound.js?v=1"></script>
