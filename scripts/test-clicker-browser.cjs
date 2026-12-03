@@ -974,6 +974,57 @@ async function main() {
     await settle(page);
     report.crewPanel = { panel: true, liveCrew: true, badge: true, assign: true, hire: true };
 
+    // ---- المرحلة 4: ساحة الآلات — شراء آلة حقيقية يشعل الساحة في المشهد الحي، والترقية تؤكد الخادم مستواها ----
+    // التمويل من إهداء قسم الطاقم (+1000) بعد خصم المعدّن (240): دريل 400 + ترقية 200 يكفيان
+    const drillCost = await page.evaluate(() => MineMachines.buyCost('drill', state.sync?.machines || []));
+    assert.equal(drillCost, 400, 'the drill price comes from the shared model');
+    await page.evaluate(() => { const cost = MineMachines.buyCost('drill', state.sync?.machines || []); window.applyOpLocally(state, { type: 'buy_machine', item: 'drill', cost }); enqueueOp({ type: 'buy_machine', item: 'drill' }); });
+    await settle(page);
+    const yardBuy = await page.evaluate(() => ({
+      count: Array.isArray(state.sync?.machines) ? state.sync.machines.length : 0,
+      type: state.sync?.machines?.[0]?.type || '',
+      condition: state.sync?.machines?.[0]?.condition,
+    }));
+    assert.equal(yardBuy.count, 1, 'the server accepted the buy op');
+    assert.equal(yardBuy.type, 'drill');
+    assert.equal(yardBuy.condition, 100, 'a fresh machine starts pristine');
+    // اللوحة: ثمانية أزرار شراء، صف واحد بحالة تعمل، وشارة تعرض العدد بعد أول سحب
+    await page.evaluate(() => { MineMachineYard.show(); });
+    await page.waitForFunction(() => !document.getElementById('yard-overlay').hidden
+      && document.querySelectorAll('#yard-list .crew-row').length >= 1
+      && document.getElementById('yard-badge')?.textContent === '1', null, { timeout: 8000 });
+    const yardPanel = await page.evaluate(() => ({
+      count: document.getElementById('yard-count').textContent,
+      rows: document.querySelectorAll('#yard-list .crew-row').length,
+      buy: document.querySelectorAll('#yard-buy .crew-hire-btn').length,
+      status: document.querySelector('.crew-row-status')?.textContent,
+      serviceDisabled: document.querySelector('[data-yard-service]')?.disabled,
+      upgradeDisabled: document.querySelector('[data-yard-upgrade]')?.disabled,
+    }));
+    assert.equal(yardPanel.count, '1/6', 'the panel header shows the real yard size');
+    assert.equal(yardPanel.rows, 1, 'every owned machine has a row');
+    assert.equal(yardPanel.buy, 8, 'all eight machine types are buyable');
+    assert.equal(yardPanel.status, 'تعمل', 'a pristine machine is working');
+    assert.equal(yardPanel.serviceDisabled, true, 'a pristine machine cannot be serviced');
+    assert.equal(yardPanel.upgradeDisabled, false, 'a level-1 machine is upgradeable');
+    // المشهد الحي: آلة عاملة واحدة تشعل الحفارة (data-fleet) — حركة حقيقية لا dataset صامت
+    await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.fleet === '1'; }, null, { timeout: 5000 });
+    const fleetVisual = await page.evaluate(() => {
+      const s = document.querySelector('.mhw-scene');
+      return { fleet: s.dataset.fleet, rigAnim: getComputedStyle(s.querySelector('.mhw-drill-rig b')).animationName };
+    });
+    assert.equal(fleetVisual.fleet, '1', 'the working yard reaches the living scene');
+    assert.equal(fleetVisual.rigAnim, 'mhw-drill-shake', 'owned machines actually shake the drill rig');
+    // الترقية عبر المسار الحقيقي: تفاؤل الذهب + عملية، والخادم يؤكد المستوى 2 دون مساس بالحالة
+    await page.evaluate(() => { const m = state.sync.machines[0]; const cost = MineMachines.upgradeCost(m); window.applyOpLocally(state, { type: 'upgrade_machine', id: m.id, cost }); enqueueOp({ type: 'upgrade_machine', id: m.id }); });
+    await settle(page);
+    await page.evaluate(() => MineMachineYard.pull());
+    const upgraded = await page.evaluate(() => { const m = (state.sync?.machines || [])[0]; return m ? { level: m.level, condition: m.condition } : null; });
+    assert.equal(upgraded.level, 2, 'the server confirmed the upgrade');
+    assert.equal(upgraded.condition, 100, 'upgrading never touches condition');
+    await page.evaluate(() => { MineMachineYard.close(); });
+    report.machineYard = { panel: true, buy: true, upgrade: true, scene: true };
+
     // ---- المرحلة 2: التنقل بين الطوابق — زر اللمس يصعد فعلياً عبر مسار MineWorld القائم، والقفص والبئر يتبعانه ----
     await page.evaluate(() => { DigSite.debug.setMineProgress(0); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); });
     await page.evaluate(() => { DigSite.debug.setRock({ x: 0.68, y: 0.46 }, 12); DigSite.debug.place({ x: 0.84, y: 0.8 }); });

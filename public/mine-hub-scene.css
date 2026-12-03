@@ -241,6 +241,15 @@
 .mhw-storage b:first-child { left: 0; }
 .mhw-storage b:last-child { left: 12px; bottom: 9px; width: 13px; height: 11px; }
 
+/* ساحة الآلات (المرحلة 4): الآلات العاملة تشعل العتاد القائم تدريجياً — بلا عناصر جديدة،
+   وقواعد التعطيل الشاملة ([data-live="0"]، [data-motion="off"]، تفضيل النظام) تغلّف الحركات أدناه */
+.mhw-scene[data-fleet="1"] .mhw-drill-rig b,
+.mhw-scene[data-fleet="2"] .mhw-drill-rig b,
+.mhw-scene[data-fleet="3"] .mhw-drill-rig b { animation: mhw-drill-shake .14s linear infinite; }
+.mhw-scene[data-fleet="2"] .mhw-conveyor span,
+.mhw-scene[data-fleet="3"] .mhw-conveyor span { animation: mhw-belt 1.1s linear infinite; }
+.mhw-scene[data-fleet="3"] .mhw-storage b { box-shadow: inset 0 0 0 1px rgba(255, 222, 141, .18), 0 0 9px rgba(255, 214, 110, .5); }
+
 /* ---------------- المصعد والبئر الرأسي ---------------- */
 .mhw-shaft { position: absolute; left: 81%; width: 7%; top: 15%; bottom: 12%; }
 .mhw-shaft-cable { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;

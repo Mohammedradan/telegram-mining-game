@@ -13,6 +13,8 @@ const { mountDeepDig } = require('./deep-dig-api');
 const { mountMineMachinery } = require('./mine-machinery-api');
 const MineWorkers = require('./public/mine-workers');
 const { mountMineWorkers } = require('./mine-workers-api');
+const MineMachines = require('./public/mine-machines');
+const { mountMineMachines } = require('./mine-machines-api');
 const { mountStation } = require('./station-api');
 const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava, mountAdventureLegendary } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
@@ -257,7 +259,7 @@ function deriveStats(s) {
 // تعزيز، مكافأة جولة) بأرقام تسلسلية لكل جلسة، والخادم يحاكي القيود الفيزيائية
 // (الطاقة وتجددها، معدل النقر، الأسعار المشتقة، نافذة التعزيز) ويتجاهل التكرار.
 // ---------------------------------------------------------------------------
-const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker']);
+const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine']);
 // جولة مغامرة: الوضع يحدد المدة القصوى وسقف المكافأة ومعاملها (مطابق للواجهة)
 const ADV_RUN_MODES = {
   classic: { maxSec: 60, scale: 1, cap: 100 },
@@ -422,7 +424,7 @@ function normalizeMineMachinery(value) {
   if (status === 'stopped' && Number.isFinite(Number(value.stoppedAt))) job.stoppedAt = Number(value.stoppedAt);
   return job;
 }
-const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0 });
+const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0 });
 
 // تطبيع ملف لاعب (قديم أو جديد) دون تغيير أرصدته: دفتر مزامنة بقيم افتراضية، وقدرات مشتقة من المشتريات
 function ensureSync(user) {
@@ -495,6 +497,10 @@ function ensureSync(user) {
     workers: MineWorkers.normalizeRoster(sync.workers, base, PlatformRules.MINES.length),
     workersDay: typeof sync.workersDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sync.workersDay) ? sync.workersDay : '',
     workersProduced: Math.max(0, Math.floor(Number(sync.workersProduced) || 0)),
+    // ساحة الآلات (المرحلة 4): نفس القاعدة — سجل آلات تطبيعي لا يُسقط مفاتيح جديدة.
+    machineFleet: MineMachines.normalizeFleet(sync.machineFleet, base),
+    machineDay: typeof sync.machineDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sync.machineDay) ? sync.machineDay : '',
+    machineProduced: Math.max(0, Math.floor(Number(sync.machineProduced) || 0)),
   };
   user.revision = Number.isFinite(user.revision) ? user.revision : 0;
   user.state = deriveStats(sanitizeState(user.state, defaultState()));
@@ -692,6 +698,68 @@ function applyOps(user, session, ops, now, ctx = {}) {
         sync.workers = roster;
         detail = { id, zone, role: worker.role };
         r.zone = zone;
+        break;
+      }
+      case 'buy_machine': {
+        // شراء آلة (المرحلة 4): الذهب وحده من الخادم (MineMachines.buyCost حسب عدد نفس النوع وحجم الساحة)،
+        // والتسلسل يُشتق هنا فلا يمرر العميل تسعيراً ولا حالة (condition/level دائماً من الخادم).
+        const fleet = MineMachines.normalizeFleet(sync.machineFleet, now);
+        if (fleet.length >= MineMachines.MAX_MACHINES) { r.status = 'rejected'; r.reason = 'max'; break; }
+        const type = MineMachines.machineById(typeof op.item === 'string' ? op.item : '');
+        if (!type) { r.status = 'invalid'; break; }
+        const cost = MineMachines.buyCost(type.id, fleet);
+        r.cost = cost;
+        if (!cost) { r.status = 'rejected'; r.reason = 'max'; break; }
+        if (s.gold < cost) { r.status = 'rejected'; r.reason = 'insufficient'; flagged = true; break; }
+        s.gold -= cost;
+        const machine = MineMachines.createMachine({
+          id: `m-${(sync.sessions[session]?.seq || 0) + 1}-${fleet.length}-${op.seq}`,
+          type: type.id, serial: fleet.length + 1, at: now,
+        });
+        if (!machine) { r.status = 'invalid'; break; }
+        sync.machineFleet = MineMachines.normalizeFleet([...fleet, machine], now);
+        r.machine = MineMachines.machineView(machine, now);
+        goldDelta = -cost; detail = { type: type.id, id: machine.id, level: 1 };
+        break;
+      }
+      case 'upgrade_machine': {
+        // ترقية آلة (المرحلة 4): مستوى أعلى = خام أعلى (powerOf). التكلفة خادمية من النموذج،
+        // والحالة (condition) لا تتأثر بالترقية — التآكل مسار الصيانة وحده.
+        const fleet = MineMachines.normalizeFleet(sync.machineFleet, now);
+        const id = typeof op.id === 'string' ? op.id : '';
+        const index = fleet.findIndex((m) => m.id === id);
+        if (index < 0) { r.status = 'invalid'; break; }
+        const machine = fleet[index];
+        if (machine.level >= MineMachines.MAX_LEVEL) { r.status = 'rejected'; r.reason = 'max'; break; }
+        const cost = MineMachines.upgradeCost(machine);
+        r.cost = cost;
+        if (s.gold < cost) { r.status = 'rejected'; r.reason = 'insufficient'; flagged = true; break; }
+        s.gold -= cost;
+        const next = { ...machine, level: machine.level + 1 };
+        fleet[index] = next;
+        sync.machineFleet = MineMachines.normalizeFleet(fleet, now);
+        r.machine = MineMachines.machineView(next, now);
+        goldDelta = -cost; detail = { id, level: next.level };
+        break;
+      }
+      case 'service_machine': {
+        // صيانة آلة (المرحلة 4): الحالة تعود 100 مقابل ذهب يحسبه الخادم من التآكل.
+        // آلة بحالة ممتازة تُرفض (fresh) — لا ذهب يُحرق بلا أثر، والمعطلة تعود للإنتاج فوراً.
+        const fleet = MineMachines.normalizeFleet(sync.machineFleet, now);
+        const id = typeof op.id === 'string' ? op.id : '';
+        const index = fleet.findIndex((m) => m.id === id);
+        if (index < 0) { r.status = 'invalid'; break; }
+        const machine = fleet[index];
+        if (machine.condition >= 100) { r.status = 'rejected'; r.reason = 'fresh'; break; }
+        const cost = MineMachines.serviceCost(machine);
+        r.cost = cost;
+        if (s.gold < cost) { r.status = 'rejected'; r.reason = 'insufficient'; flagged = true; break; }
+        s.gold -= cost;
+        const next = { ...machine, condition: 100 };
+        fleet[index] = next;
+        sync.machineFleet = MineMachines.normalizeFleet(fleet, now);
+        r.machine = MineMachines.machineView(next, now);
+        goldDelta = -cost; detail = { id, condition: 100 };
         break;
       }
       case 'prestige': {
@@ -897,6 +965,15 @@ function mineWorkersSnapshot(user, now) {
   };
 }
 
+// لقطة ساحة الآلات (المرحلة 4) — التشترك نفسه بين /api/me و/api/ops ليعتمد العميل الساحة المؤكدة
+function mineMachineSnapshot(user, now) {
+  return {
+    machines: MineMachines.normalizeFleet(user.sync.machineFleet, now),
+    day: user.sync.machineDay || '',
+    produced: Math.max(0, Math.floor(Number(user.sync.machineProduced) || 0)),
+  };
+}
+
 function profileOf(user, isNew = false, extra = {}) {
   const now = Date.now();
   return {
@@ -917,6 +994,8 @@ function profileOf(user, isNew = false, extra = {}) {
     platformLogistics: { ...user.sync.platformLogistics },
     // طاقم المنجم الحي (المرحلة 3): لقطة اللوحة كما يراها الخادم — تُبنى من سجل sync.workers
     mineWorkers: mineWorkersSnapshot(user, now),
+    // ساحة الآلات (المرحلة 4): اللقطة نفسها من sync.machineFleet
+    mineMachines: mineMachineSnapshot(user, now),
     isNew,
     serverTime: now,
     ...extra,
@@ -1173,6 +1252,7 @@ app.post('/api/ops', requireAuth, rateLimit('ops', 120), asyncRoute(async (req, 
       dailyGold: dailyGoldView(user.sync, now),
       quests: questsView(user),
       mineWorkers: mineWorkersSnapshot(user, now),
+      mineMachines: mineMachineSnapshot(user, now),
       serverTime: now,
     };
   });
@@ -1263,6 +1343,7 @@ mountPlatform({ app, store, requireAuth, rateLimit, asyncRoute, prepare, profile
 mountDeepDig({ app, store, requireAuth, rateLimit, asyncRoute, prepare, profileOf, now: Date.now });
 mountMineMachinery({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountMineWorkers({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountStation({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureIron({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });

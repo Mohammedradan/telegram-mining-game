@@ -22,7 +22,7 @@ test('page wiring: the world modules load before the dig site and the stylesheet
 });
 
 test('page wiring: the crew badge feeds the living scene from the real owned state (display only)', () => {
-  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers \}\);/);
+  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers, machines: yardMachines \}\);/);
   const syncIdx = html.indexOf('window.ClickerFX?.sync({');
   const crewIdx = html.indexOf('setHubCrew');
   assert.ok(syncIdx > 0 && crewIdx > syncIdx, 'the crew feeds arrive with the regular UI refresh');
@@ -111,4 +111,62 @@ test('phase 2 floor navigation: the climb button, the shaft highlight and the ca
   const clickerCss = read('public', 'clicker.css');
   assert.match(clickerCss, /\.ck-climb \{[\s\S]*?touch-action: none;/, 'the climb button is touch-proof');
   assert.match(clickerCss, /\.ck-stage\[data-dig="1"\] \.ck-climb:not\(\[hidden\]\) \{ display: grid; \}/, 'it only shows inside the digging stage and only when needed');
+});
+
+test('phase 4 machine yard: the button, the layer and the panel script ship in page order, and the fleet feeds the scene', () => {
+  // الزر في شريط الأدوات السياقية بعد زر الطاقم مباشرة
+  const crewIdx = html.indexOf('id="adv-btn-crew"');
+  const yardIdx = html.indexOf('id="adv-btn-yard"');
+  assert.ok(crewIdx > 0 && yardIdx > crewIdx, 'the yard button sits with the contextual toolbar, after the crew button');
+  assert.match(html, /<button id="adv-btn-yard"[^>]*aria-label="ساحة الآلات[^>]*><svg class="adv-icon"[^>]*><use href="#i-rig"\/>/, 'the yard button carries the rig icon and an Arabic label');
+  assert.match(html, /<span class="adv-badge" id="yard-badge" hidden><\/span>/, 'the yard badge ships hidden');
+  // الرموز الثمانية معرَّفة، وكل أيقونة إما مستخدمة ساكناً في الصفحة أو حقلاً في نموذج الآلات
+  // (اللوحة ترسم الأيقونات ديناميكياً من icon: في النموذج — فلا href ساكناً لها)
+  const model = read('public', 'mine-machines.js');
+  for (const icon of ['i-drill', 'i-excavator', 'i-rig', 'i-crusher', 'i-conveyor', 'i-cart', 'i-elevator', 'i-flame']) {
+    const sym = html.indexOf(`<symbol id="${icon}"`);
+    assert.ok(sym > 0, `the ${icon} sprite symbol exists`);
+    const staticUse = html.indexOf(`href="#${icon}"`);
+    const modelUse = model.indexOf(`icon: '${icon}'`);
+    assert.ok((staticUse > 0 && staticUse > sym) || modelUse > 0, `${icon} is used statically or through the model's icon fields`);
+  }
+  // النموذج قبل اللوحة، واللوحة بعد طبقتها (نفس درس ترتيب المرحلة 3)
+  const modelIdx = html.indexOf('<script src="/mine-machines.js');
+  const layerIdx = html.indexOf('id="yard-overlay"');
+  const panelIdx = html.indexOf('<script src="/mine-machine-yard.js');
+  assert.ok(modelIdx > 0 && layerIdx > modelIdx && panelIdx > layerIdx, 'the model loads, then the layer markup, then the panel script');
+  assert.match(html, /<div id="yard-overlay" class="ws-overlay yard-overlay" hidden role="dialog" aria-modal="true"/, 'the yard layer is a hidden modal dialog');
+  // حالات التفاؤل الثلاث في applyOpLocally + الخطاف في flushOps (مُحصَّن لبيئات VM)
+  assert.match(html, /op\.type === 'buy_machine' \|\| op\.type === 'upgrade_machine' \|\| op\.type === 'service_machine'/);
+  assert.match(html, /window\.MineMachineYard\) window\.MineMachineYard\.noteMachineResults/);
+  const hookIdx = html.indexOf('noteMachineResults');
+  const guardIdx = html.lastIndexOf("typeof window !== 'undefined' && window.MineMachineYard", hookIdx);
+  assert.ok(guardIdx > 0, 'the flushOps hook is window-guarded for the VM harnesses');
+  // الساحة في السكربت الرئيسي: عدّ الآلات العاملة مع حارس حد العطل من النموذج نفسه
+  assert.match(html, /window\.MineMachines && window\.MineMachines\.WEAR_BREAK/, 'the wear threshold comes from the shared model');
+  assert.match(html, /state\.sync\.machines\.filter\(\(m\) => m && Number\(m\.condition\) > wearBreak\)\.length/, 'only working machines count for the scene');
+  assert.match(html, /runningMachines > 0 \? Math\.min\(3, runningMachines\) : null/, 'null when there is no yard, clamped 0..3 otherwise');
+  // dig-site: الحقل الجديد وحارسه
+  assert.match(dig, /const hubCrew = \{ bot: 0, rig: 0, robot: 0, workers: null, machines: null \};/);
+  assert.match(dig, /machines === hubCrew\.machines\) return false;/, 'a fleet change is detected like any other crew change');
+  assert.match(dig, /hubCrew\.machines = machines;/);
+  // نموذج العالم: fleet يُشتق بحارس null ويُصدَّر السقف
+  const world = read('public', 'mine-hub-world.js');
+  assert.match(world, /const FLEET_MAX = 3;/);
+  assert.match(world, /const fleetRaw = src\.crew \? src\.crew\.machines : undefined;/);
+  assert.match(world, /fleetRaw !== null && fleetRaw !== undefined && Number\.isFinite\(Number\(fleetRaw\)\)/, 'no Number(null)===0 trap for the fleet');
+  assert.match(world, /CREW_MAX, FLEET_MAX, LEVELS/);
+  // المشهد: ds.fleet من الخطة
+  const scene = read('public', 'mine-hub-scene.js');
+  assert.match(scene, /ds\.fleet = String\(Math\.max\(0, Math\.min\(3, num\(plan\.fleet, 0\)\)\)\);/);
+  // CSS المشهد: العتاد القائم فقط — بلا عناصر جديدة، والتعطيل الشامل يغلّف الحركات
+  assert.match(css, /\.mhw-scene\[data-fleet="1"\] \.mhw-drill-rig b,[\s\S]*?animation: mhw-drill-shake/);
+  assert.match(css, /\.mhw-scene\[data-fleet="2"\] \.mhw-conveyor span,[\s\S]*?animation: mhw-belt/);
+  assert.match(css, /\.mhw-scene\[data-fleet="3"\] \.mhw-storage b \{ box-shadow/);
+  // أنماط اللوحة في clicker.css: شريط الحالة وأزرار الإجراء وشارة التحذير
+  const clickerCss = read('public', 'clicker.css');
+  assert.match(clickerCss, /\.yard-condition>i\{display:block;height:100%;/, 'the condition bar renders its fill');
+  assert.match(clickerCss, /\.crew-row-status--broken\{background:#3a1f1f;color:#e08f8f\}/);
+  assert.match(clickerCss, /\.adv-round \.adv-badge--warn\{background:#f59e0b/, 'the warn badge outranks the base dot regardless of stylesheet order');
+  assert.match(clickerCss, /\.yard-act-btn:disabled\{opacity:\.45;cursor:default\}/);
 });
