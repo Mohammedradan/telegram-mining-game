@@ -904,13 +904,67 @@ async function main() {
     await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.drill === 'on' && s.dataset.shift === 'on' && s.dataset.workers === '0' && s.dataset.mine === 'stone'; }, null, { timeout: 5000 });
     const hubMachines = await page.evaluate(() => {
       const s = document.querySelector('.mhw-scene');
-      return { drill: s.dataset.drill, belt: getComputedStyle(s.querySelector('.mhw-conveyor span')).animationName, cage: getComputedStyle(s.querySelector('.mhw-cage')).animationName };
+      const cage = s.querySelector('.mhw-cage');
+      return { drill: s.dataset.drill, belt: getComputedStyle(s.querySelector('.mhw-conveyor span')).animationName, cageStop: s.dataset.cage, cageT: getComputedStyle(cage).transitionDuration };
     });
     assert.equal(hubMachines.drill, 'on');
     assert.equal(hubMachines.belt, 'mhw-belt', 'a running shift actually moves the belt');
-    assert.ok(hubMachines.cage !== 'none', 'the lift cage keeps riding while the tab is live');
+    assert.equal(hubMachines.cageStop, 'lower', 'the cage waits at the real floor instead of riding an idle loop');
+    assert.ok(parseFloat(hubMachines.cageT) > 0, 'the cage travels by transition when the floor changes');
     await page.evaluate(() => { DigSite.debug.setMachinery({ drill: false, conveyor: false, worker: false }); });
     report.hubWorld = { mounted: true, followsCrew: true, followsMine: true, followsMachines: true, scenery: true, noScroll: true };
+
+    // ---- المرحلة 2: التنقل بين الطوابق — زر اللمس يصعد فعلياً عبر مسار MineWorld القائم، والقفص والبئر يتبعانه ----
+    await page.evaluate(() => { DigSite.debug.setMineProgress(0); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); });
+    await page.evaluate(() => { DigSite.debug.setRock({ x: 0.68, y: 0.46 }, 12); DigSite.debug.place({ x: 0.84, y: 0.8 }); });
+    const climbBtn = await page.evaluate(() => { const b = document.getElementById('ck-climb'); return b ? { hidden: b.hidden, dir: b.dataset.dir, text: b.textContent } : null; });
+    assert.ok(climbBtn && climbBtn.hidden === false && climbBtn.dir === 'up' && climbBtn.text === '▲', 'the climb button appears pointing up when the ore sits on the upper gallery');
+    await page.evaluate(() => { document.getElementById('ck-climb').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    assert.equal(await page.evaluate(() => DigSite.inspect().climbHold), true, 'holding the button arms the climb');
+    // خطوات مرئية: نلتقط لحظة الصعود الفعلية (المصعد يوسم في طبقة العالم) ثم وصوله
+    await page.evaluate(() => {
+      window.__climbSeen = false;
+      for (let i = 0; i < 400; i++) {
+        DigSite.debug.step(0.05, 1);
+        const s = document.querySelector('.mhw-scene');
+        if (s.dataset.climbing === '1' && s.dataset.shaft === 'lift') window.__climbSeen = true;
+        if (window.__climbSeen && DigSite.inspect().mine.floor === 'upper') break;
+      }
+    });
+    const climbed = await page.evaluate(() => {
+      const i = DigSite.inspect(); const s = document.querySelector('.mhw-scene');
+      return { seen: window.__climbSeen, floor: i.mine.floor, y: i.miner.y, cage: s.dataset.cage, btnHidden: document.getElementById('ck-climb').hidden };
+    });
+    assert.equal(climbed.seen, true, 'the lift shaft is marked in the world layer while he climbs it');
+    assert.equal(climbed.floor, 'upper', 'the hold actually climbs the lift shaft through MineWorld traversal');
+    assert.ok(climbed.y < 0.56, `the miner ends above the floor split (${climbed.y})`);
+    assert.equal(climbed.cage, 'upper', 'the world cage rode to the upper stop with him');
+    assert.equal(climbed.btnHidden, true, 'with the ore on his floor the button steps aside');
+    await page.evaluate(() => { document.getElementById('ck-climb').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); DigSite.debug.setStick(0, 0); });
+    // النزول بالسلم: الخام الآن في الأسفل — الزر ينقلب إلى ▼ والدرج يضيء أثناء النزول
+    await page.evaluate(() => { DigSite.debug.setRock({ x: 0.32, y: 0.76 }, 12); DigSite.debug.place({ x: 0.14, y: 0.5 }); });
+    const downBtn = await page.evaluate(() => { const b = document.getElementById('ck-climb'); return { hidden: b.hidden, dir: b.dataset.dir, text: b.textContent }; });
+    assert.ok(downBtn.hidden === false && downBtn.dir === 'down' && downBtn.text === '▼', 'the button flips to down when the ore waits below');
+    await page.evaluate(() => { document.getElementById('ck-climb').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    await page.evaluate(() => {
+      window.__downSeen = false;
+      for (let i = 0; i < 400; i++) {
+        DigSite.debug.step(0.05, 1);
+        const s = document.querySelector('.mhw-scene');
+        if (s.dataset.climbing === '1' && s.dataset.shaft === 'ladder') window.__downSeen = true;
+        if (window.__downSeen && DigSite.inspect().mine.floor === 'lower') break;
+      }
+    });
+    const descended = await page.evaluate(() => {
+      const i = DigSite.inspect(); const s = document.querySelector('.mhw-scene');
+      return { seen: window.__downSeen, floor: i.mine.floor, cage: s.dataset.cage, btnHidden: document.getElementById('ck-climb').hidden };
+    });
+    assert.equal(descended.seen, true, 'the ladder is marked in the world layer while he climbs down it');
+    assert.equal(descended.floor, 'lower', 'the ladder descent reaches the extraction floor');
+    assert.equal(descended.cage, 'lower', 'the cage rode back down with him');
+    assert.equal(descended.btnHidden, true, 'once the floors match the button steps aside');
+    await page.evaluate(() => { document.getElementById('ck-climb').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); DigSite.debug.setStick(0, 0); DigSite.debug.step(1 / 60, 10); DigSite.debug.setMineProgress(0); });
+    report.floorNavigation = { liftClimb: true, ladderDescent: true, cageFollows: true, buttonContext: true };
 
     // The explicit adventure CTA opens the world; the in-world classic action returns to the clicker.
     await page.locator('#adv-open').tap();
@@ -944,8 +998,8 @@ async function main() {
     await rm.page.evaluate(() => { state.owned.bot = 2; state.owned.rig = 1; state.equipment = Object.assign({}, state.equipment, { robot: 1 }); updateUI(); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); DigSite.debug.setRock({ x: 0.9, y: 0.8 }, 12); DigSite.debug.step(0.05, 80); DigSite.debug.place({ x: 0.2, y: 0.8 }); DigSite.debug.setStick(1, 0); DigSite.debug.step(1 / 60, 8); });
     const rmCrew = await rm.page.evaluate(async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const cs = (sel, ps) => { const el = document.querySelector(sel); return el ? getComputedStyle(el, ps).animationName : 'none'; }; return { bot: cs('.ck-crew-bot'), rig: cs('.ck-crew-rig'), companion: cs('.ck-companion'), stride: cs('#ck-hero'), puff: cs('.ck-dust i'), act: document.getElementById('ck-miner')?.dataset.act }; });
     assert.deepEqual(rmCrew, { bot: 'none', rig: 'none', companion: 'none', stride: 'none', puff: 'none', act: 'walk' }, 'with reduced motion the crew, the companion and the stride stand still (he still walks)');
-    const rmHub = await rm.page.evaluate(() => { const s = document.querySelector('.mhw-scene'); return s && { motion: s.dataset.motion, cage: getComputedStyle(s.querySelector('.mhw-cage')).animationName, lamp: getComputedStyle(s.querySelector('.mhw-lamp-a')).animationName }; });
-    assert.ok(rmHub && rmHub.motion === 'off' && rmHub.cage === 'none' && rmHub.lamp === 'none', 'the living world freezes completely with reduced motion');
+    const rmHub = await rm.page.evaluate(() => { const s = document.querySelector('.mhw-scene'); const cage = s && s.querySelector('.mhw-cage'); return s && { motion: s.dataset.motion, cage: getComputedStyle(cage).animationName, cageT: getComputedStyle(cage).transitionDuration, lamp: getComputedStyle(s.querySelector('.mhw-lamp-a')).animationName }; });
+    assert.ok(rmHub && rmHub.motion === 'off' && rmHub.cage === 'none' && parseFloat(rmHub.cageT) === 0 && rmHub.lamp === 'none', 'the living world freezes completely with reduced motion — animations and transitions alike');
     await rm.page.evaluate(() => { DigSite.debug.setStick(0, 0); DigSite.debug.step(1 / 60, 30); state.owned.bot = 0; state.owned.rig = 0; updateUI(); });
     // the dig site honours it too: the miner still walks and digs and the rock still breaks, without pop-in, ghost or crumble particles
     const rmDig = await rm.page.evaluate(() => {

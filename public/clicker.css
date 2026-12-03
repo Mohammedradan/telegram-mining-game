@@ -577,6 +577,33 @@ body.ck-cave .ck-sound { display: grid; }
 }
 .ck-dig .ui-icon { width: 26px; height: 26px; stroke-width: 2.2; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .4)); }
 .ck-dig.is-down { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge), 0 4px 8px rgba(0, 0, 0, .5), inset 0 2px 0 rgba(255, 255, 255, .3), inset 0 -3px 6px rgba(0, 0, 0, .25); }
+/* زر الطوابق (المرحلة 2): فوق زر الحفر، يظهر فقط حين تحتاج الصخرة طابقاً آخر؛ الضغط المطوّل يقود المعدّن للسلم/المصعد */
+.ck-climb {
+  display: none;
+  position: absolute;
+  right: 6px;
+  bottom: calc(var(--dig) + 14px);
+  z-index: 6;
+  width: 46px;
+  height: 46px;
+  min-height: 0;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 17px;
+  line-height: 1;
+  color: #ffe08a;
+  background: radial-gradient(circle at 50% 38%, rgba(64, 82, 150, .55), rgba(8, 10, 30, .78) 74%);
+  border: 2px solid rgba(240, 185, 60, .75);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .5), inset 0 0 10px rgba(0, 0, 0, .5);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.ck-stage[data-dig="1"] .ck-climb:not([hidden]) { display: grid; }
+.ck-climb.is-down { transform: translateY(2px); border-color: #ffe08a; box-shadow: 0 1px 4px rgba(0, 0, 0, .5), inset 0 2px 6px rgba(0, 0, 0, .6); }
 /* اللُصيقات في وضع الحفر: الحالة تحت السلسلة (أسفل الساحة تغطيه الأزرار) واللافتة قرب الوسط */
 .ck-stage[data-dig="1"] .ck-status { top: 32px; bottom: auto; transform: translate(-50%, -6px) scale(.92); }
 .ck-stage[data-dig="1"] .ck-status.is-on { transform: translate(-50%, 0) scale(1); }

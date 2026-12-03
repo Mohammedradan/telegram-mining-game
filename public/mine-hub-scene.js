@@ -91,6 +91,7 @@
       update: update,
       pulse: pulse,
       setLive: setLive,
+      setClimb: setClimb,
       dispose: dispose,
       snapshot: snapshot,
     };
@@ -128,6 +129,7 @@
       var fx = plan.fx || {};
       ds.mine = String((plan.mine && plan.mine.id) || 'stone');
       ds.floor = plan.floor === 'upper' ? 'upper' : 'lower';
+      ds.cage = plan.floor === 'upper' ? 'upper' : 'lower'; // قفص المصعد يستقر في طابق المنجم الفعلي (انتقال CSS، بلا حلقة)
       ds.mode = plan.mode === 'overland' ? 'overland' : 'mine';
       ds.quality = plan.quality === 'low' ? 'low' : 'high';
       ds.motion = plan.motion === false ? 'off' : 'on';
@@ -159,7 +161,7 @@
       if (!api.mounted || !api.root) return false;
       var el = api.root;
       var ds = el.dataset;
-      var key = kind === 'arrival' ? 'arrival' : 'break';
+      var key = kind === 'arrival' || kind === 'climb' ? kind : 'break';
       if (pulseTimer != null && clearTimer) { clearTimer(pulseTimer); pulseTimer = null; }
       if (pulseClearTimer != null && clearTimer) { clearTimer(pulseClearTimer); pulseClearTimer = null; }
       var fire = function () {
@@ -175,6 +177,16 @@
     function setLive(live) {
       if (!api.mounted || !api.root) return false;
       api.root.dataset.live = live ? '1' : '0';
+      return true;
+    }
+
+    // أي بئر يشغله المعدّن الآن (سلم/مصعد) — إضاءة بصرية فقط، تُستدعى عند التغيّر لا كل إطار
+    function setClimb(kind) {
+      if (!api.mounted || !api.root) return false;
+      var ds = api.root.dataset;
+      var k = kind === 'ladder' || kind === 'lift' ? kind : '';
+      ds.climbing = k ? '1' : '0';
+      ds.shaft = k;
       return true;
     }
 
