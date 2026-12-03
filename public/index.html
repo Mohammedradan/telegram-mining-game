@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6">
   <link rel="stylesheet" href="/clicker.css?v=24">
+  <link rel="stylesheet" href="/mine-hub-scene.css?v=1">
   <link rel="stylesheet" href="/adventure/adventure.css?v=5">
   <link rel="stylesheet" href="/mining-layout.css?v=1">
   <link rel="stylesheet" href="/deep-dig.css?v=5">
@@ -1700,8 +1701,11 @@
   <script src="/adventure/adventure-scene.js?v=3"></script>
   <script src="/mine-world.js?v=5"></script>
   <script src="/mine-route-store.js?v=2"></script>
+  <!-- عالم المنجم الحي (المرحلة 1): بنية المستويات + طبقة العرض الحية خلف موقع الحفر. عرض فقط — لا اقتصاد -->
+  <script src="/mine-hub-world.js?v=1"></script>
+  <script src="/mine-hub-scene.js?v=1"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
-  <script src="/dig-site.js?v=17"></script>
+  <script src="/dig-site.js?v=18"></script>
   <!-- الحفر العميق: بئر عمودي بعصا التحكم. نموذج حتمي + مُرسِم Canvas + صوت مولَّد + واجهة؛ عميل فقط (لا ذهب ولا خادم) -->
   <script src="/deep-dig.js?v=2"></script>
   <script src="/cave-sound.js?v=1"></script>
@@ -2638,6 +2642,8 @@
         costs: state.costs, owned: state.owned, passive: passiveGain(), level, levelSource: prog ? 'server' : 'local', now,
         workshop: workshopHint(), deepDive: deepDiveHint(), robot: Math.max(0, Math.floor(Number(state.equipment && state.equipment.robot) || 0)),
       });
+      // عالم المنجم الحي: عدّ الطاقم الظاهر (عامل آلي/منصة/روبوت) من الحالة الحقيقية — عرض فقط
+      window.DigSite?.setHubCrew?.({ bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot });
       window.AdvMine?.scene?.refreshHud?.();
       window.Guide?.refresh?.();
     }

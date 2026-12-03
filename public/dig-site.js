@@ -185,6 +185,12 @@
   let lastLiftFloor = mineWorld ? mineWorld.floor : null;
   let liftMoveTimer = 0;
   const machinery = { drill: false, conveyor: false, worker: false };
+  // عالم المنجم الحي (المرحلة 1 — عرض فقط): يُبنى من public/mine-hub-scene.js من واقع الحالة
+  // (المنجم/الطابق/الآلات/الطاقم) ولا يقرأ ولا يلمس أي اقتصاد: الذهب والطاقة قرارهما الخادم.
+  let hubScene = null;
+  const hubCrew = { bot: 0, rig: 0, robot: 0 };
+  let hubQuality = 'high';
+  let lastHubMine = -1;
   let routeStore = null;
   // Progress belongs to the route-only store; it never authorizes rewards or server production.
   let routePositionRestored = false, lastRouteSavedProgress = 0;
@@ -533,6 +539,7 @@
       const label = rockslide.querySelector('b');
       if (label) label.textContent = finalMine ? 'نهاية الطريق' : MineWorld.canAdvance(mineWorld) ? 'الممر مفتوح' : `انهيار صخري · ${3 - mineWorld.breaks} صخور متبقية`;
     }
+    pushHub();
   }
 
   function breakRock() {
@@ -540,6 +547,7 @@
     if (mineWorld && MineWorld) { MineWorld.recordBreak(mineWorld); updateMineScene(); saveMineRoute(); }
     const p = rockPoint();
     if (!reduced) spawnGhost();           // بلا حركة مخفّضة: لا شبح ثابت يبقى أمام الصخرة الجديدة
+    hubPulse('break');                    // نبضة بصرية على جبهة الاستخراج في طبقة العالم (لا اقتصاد)
     if (fx) {
       fx.burst('rock', p.x, p.y - rockH * 0.35, { scale: 6 });
       fx.burst('milestone', p.x, p.y - rockH * 0.35, { scale: 1.1 });
@@ -601,6 +609,7 @@
     swingMode = 'none';
     miner.moving = false;
     if (els) render('idle');
+    hubLive(false);
   }
 
   function tick(dt) {
@@ -823,7 +832,8 @@
     if (raf && root.cancelAnimationFrame) root.cancelAnimationFrame(raf);
     raf = 0; lastTs = 0;
     try { if (els.world.querySelectorAll) els.world.querySelectorAll('.ck-ghost').forEach((g) => g.remove()); } catch (e) { /* زينة */ }
-    if (tabId === 'mining') { measure(); render('idle'); }
+    if (tabId === 'mining') { measure(); render('idle'); hubLive(!(root.document && root.document.hidden)); }
+    else hubLive(false);
   }
 
   let machineryClient = null;
@@ -847,6 +857,7 @@
       machinery.conveyor ? 'السير يعمل' : 'السير متوقف',
       machinery.worker ? 'العامل مكلّف بالنقل' : 'العامل غير مكلّف',
     ].join(' · ');
+    pushHub();
   }
   function getMachineryClient(set, consoleEl) {
     if (machineryClient || !root.MineMachineryClient || typeof root.MineMachineryClient.create !== 'function') return machineryClient;
@@ -868,6 +879,62 @@
     if (!client) return Promise.resolve(null);
     machineStateSynced = true;
     return client.sync();
+  }
+
+  // ---------- عالم المنجم الحي (طبقة العرض الخلفية) ----------
+  function buildHubScene() {
+    if (!root.MineHubScene || typeof root.MineHubScene.create !== 'function') return null;
+    if (!els || !els.world || typeof els.world.insertBefore !== 'function') return null;
+    try { if (els.world.querySelector && els.world.querySelector('.mhw-scene')) return null; } catch (e) { /* تابع للمحاولة */ }
+    try {
+      const scene = root.MineHubScene.create({});
+      if (!scene || typeof scene.mount !== 'function' || !scene.mount(els.world)) return null;
+      return scene;
+    } catch (e) { return null; }
+  }
+  function hubPlan() {
+    if (!root.MineHubWorld || typeof root.MineHubWorld.deriveWorldState !== 'function') return null;
+    const mw = mineWorld || { index: 0, floor: 'lower', mode: 'mine', breaks: 0 };
+    try {
+      return root.MineHubWorld.deriveWorldState({
+        mineIndex: mw.index, floor: mw.floor, mode: mw.mode, breaks: mw.breaks,
+        mines: root.MineWorld && root.MineWorld.MINES,
+        machinery,
+        crew: hubCrew,
+        reducedMotion: reduced,
+        quality: hubQuality,
+      });
+    } catch (e) { return null; }
+  }
+  function pushHub() {
+    if (!hubScene || typeof hubScene.update !== 'function') return;
+    const plan = hubPlan();
+    if (!plan) return;
+    try {
+      hubScene.update(plan);
+      if (mineWorld && mineWorld.index !== lastHubMine) {
+        if (lastHubMine >= 0) hubPulse('arrival'); // وصول إلى كهف جديد: وميض مصباح المدخل
+        lastHubMine = mineWorld.index;
+      }
+    } catch (e) { /* العرض لا يكسر اللعب */ }
+  }
+  function hubPulse(kind) {
+    if (!hubScene || typeof hubScene.pulse !== 'function') return;
+    try { hubScene.pulse(kind); } catch (e) { /* زينة */ }
+  }
+  function hubLive(live) {
+    if (!hubScene || typeof hubScene.setLive !== 'function') return;
+    try { hubScene.setLive(live); } catch (e) { /* زينة */ }
+  }
+  function setHubCrew(crew) {
+    if (!crew || typeof crew !== 'object') return false;
+    const bot = Math.max(0, Math.floor(num(crew.bot, 0)));
+    const rig = Math.max(0, Math.floor(num(crew.rig, 0)));
+    const robot = Math.max(0, Math.floor(num(crew.robot, 0))) > 0 ? 1 : 0;
+    if (bot === hubCrew.bot && rig === hubCrew.rig && robot === hubCrew.robot) return false;
+    hubCrew.bot = bot; hubCrew.rig = rig; hubCrew.robot = robot;
+    pushHub();
+    return true;
   }
 
   // المشهد الصناعي الحي: عناصر بيئية مستقلة عن اقتصاد النقر، لكنها تتحرك فعلياً داخل موقع التعدين.
@@ -1014,6 +1081,8 @@
     };
     if (!els.tab || !els.root || !els.world || !els.miner || !els.rockBtn || !els.ore || !els.pad || !els.dig) { els = null; return false; }
     buildMineSet();
+    hubScene = buildHubScene();          // طبقة عالم المنجم الحي خلف ديكور الموقع (عرض فقط)
+    pushHub();
     routeStore = MineRouteStore ? MineRouteStore.create() : null;
     mineWorld = loadMineRoute();
     updateMineScene();
@@ -1030,12 +1099,13 @@
     if (doc.addEventListener) {
       doc.addEventListener('keydown', safe((e) => onKey(e, true)));
       doc.addEventListener('keyup', safe((e) => onKey(e, false)));
-      doc.addEventListener('visibilitychange', safe(() => { if (doc.hidden) halt(); }));
+      doc.addEventListener('visibilitychange', safe(() => { if (doc.hidden) { halt(); hubLive(false); } else if (tabVisible()) hubLive(true); }));
     }
     if (root.addEventListener) root.addEventListener('blur', safe(halt));
     try { if (typeof root.ResizeObserver === 'function') new root.ResizeObserver(relayout).observe(els.world); } catch (e) { /* احتياط: resize */ }
     if (root.addEventListener) root.addEventListener('resize', relayout);
     els.root.dataset.dig = '1';           // يُظهر العصا وزر الحفر (clicker.css) ويُسكت وثبة المعدّن القديمة في ClickerFX
+    hubLive(tabVisible() && !(root.document && root.document.hidden));
     paintRock();
     measure();
     placeInitialMinerForPhone();
@@ -1056,6 +1126,7 @@
       rock: rock ? { x: +rock.x.toFixed(4), y: +rock.y.toFixed(4), hp: rock.hp, max: rock.max, stage: rockStage(rock.hp, rock.max) } : null,
       swing: swing.phase, mode: swingMode, digHeld: wantsDig(), stick: { x: +stick.x.toFixed(3), y: +stick.y.toFixed(3) }, keys: { ...keys }, approaching: clock < approachUntil, cheering: clock < cheerUntil,
       inReach: !!rock && inReach(miner, rock, aspect, R.reach), stats: { ...stats }, size: { W, H }, reach: +R.reach.toFixed(4), band: { x0: +band.x0.toFixed(3), x1: +band.x1.toFixed(3) },
+      hub: hubScene && typeof hubScene.snapshot === 'function' ? hubScene.snapshot() : null, hubCrew: { ...hubCrew },
     };
   }
 
@@ -1070,6 +1141,7 @@
     setMachinery(flags) {
       if (!flags || typeof flags !== 'object') return;
       for (const key of Object.keys(machinery)) if (Object.prototype.hasOwnProperty.call(flags, key)) machinery[key] = !!flags[key];
+      pushHub(); // خطاف اختبار: حالة الآلات تُدفع إلى طبقة العالم كما تفعل لوحة التحكم
     },
     setMineProgress(index, breaks = 0, unlocked = index) {
       if (!mineWorld || !MineWorld) return;
@@ -1085,7 +1157,7 @@
 
   Object.assign(api, {
     VERSION: 5, CFG, ORE_SITES, oreSite, stickVector, MineWorld, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, pickRockSpot, depthScale, poseFor,
-    init: safe(init), onTab: safe(onTab), onTap: safe(onTap), syncMachinery: safe(syncMachinery), setRefresh(fn) { if (opts && typeof fn === 'function') opts.refresh = fn; }, inspect, debug,
+    init: safe(init), onTab: safe(onTab), onTap: safe(onTap), syncMachinery: safe(syncMachinery), setHubCrew: safe(setHubCrew), setRefresh(fn) { if (opts && typeof fn === 'function') opts.refresh = fn; }, inspect, debug,
   });
   return api;
 });

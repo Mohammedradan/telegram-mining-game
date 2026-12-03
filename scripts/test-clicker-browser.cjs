@@ -865,6 +865,53 @@ async function main() {
     assert.deepEqual(await page.evaluate(() => [document.getElementById('ck-crew').hidden, document.getElementById('ck-stage').dataset.companion]), [true, '0'], 'selling nothing, showing nothing');
     report.crew = { shown: true, capped: true, scenery: true, companion: true, walk: true };
 
+    // ---- طبقة عالم المنجم الحي (المرحلة 1): تتبع الحالة الحقيقية، scenery لا تلمس الاقتصاد ----
+    const hubBase = await page.evaluate(() => {
+      const scene = document.querySelector('#ck-world .mhw-scene');
+      const area = document.getElementById('click-area');
+      if (!scene) return null;
+      const cs = getComputedStyle(scene);
+      const sr = scene.getBoundingClientRect(), wr = document.getElementById('ck-world').getBoundingClientRect();
+      return { first: document.getElementById('ck-world').firstElementChild === scene, pe: cs.pointerEvents, pos: cs.position,
+        covers: Math.abs(sr.left - wr.left) < 1 && Math.abs(sr.top - wr.top) < 1 && Math.abs(sr.width - wr.width) < 1 && Math.abs(sr.height - wr.height) < 1,
+        fits: area.scrollHeight <= area.clientHeight + 1, workers: scene.dataset.workers, robot: scene.dataset.robot, mine: scene.dataset.mine };
+    });
+    assert.ok(hubBase, 'the living world layer is mounted inside the play field');
+    assert.equal(hubBase.first, true, 'it sits behind the machinery set and the miner');
+    assert.equal(hubBase.pe, 'none', 'the world never eats taps');
+    assert.equal(hubBase.pos, 'absolute');
+    assert.equal(hubBase.covers, true, 'the world covers exactly the field');
+    assert.equal(hubBase.fits, true, 'the world adds no scrolling to the field');
+    assert.deepEqual([hubBase.workers, hubBase.robot, hubBase.mine], ['0', '0', 'stone'], 'an empty wallet shows an empty world at the stone mine');
+    await page.evaluate(() => { state.owned.bot = 2; state.owned.rig = 1; state.equipment = Object.assign({}, state.equipment, { robot: 1 }); updateUI(); });
+    await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '2' && s.dataset.robot === '1'; }, null, { timeout: 5000 });
+    const hubCrew = await page.evaluate(() => {
+      const shown = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).display : 'missing'; };
+      return { a: shown('.mhw-worker-a'), b: shown('.mhw-worker-b'), c: shown('.mhw-worker-c'), hub: DigSite.inspect().hub };
+    });
+    assert.deepEqual([hubCrew.a, hubCrew.b, hubCrew.c], ['block', 'block', 'none'], 'two bought workers appear in the galleries, the third stays hidden');
+    assert.equal(hubCrew.hub.workers, '2', 'inspect exposes the world snapshot');
+    await page.evaluate(() => { DigSite.debug.setMineProgress(2); });
+    await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.mine === 'gold'; }, null, { timeout: 5000 });
+    const hubMine = await page.evaluate(() => {
+      const s = document.querySelector('.mhw-scene');
+      const sign = s.querySelector('[data-depth-for="main"]');
+      return { mine: s.dataset.mine, sign: sign ? sign.textContent : '' };
+    });
+    assert.equal(hubMine.mine, 'gold');
+    assert.match(hubMine.sign, /480 م/, 'the extraction sign carries the gold mine depth');
+    await page.evaluate(() => { state.owned.bot = 0; state.owned.rig = 0; state.equipment = Object.assign({}, state.equipment, { robot: 0 }); updateUI(); DigSite.debug.setMineProgress(0); DigSite.debug.setMachinery({ drill: true, conveyor: true, worker: true }); });
+    await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.drill === 'on' && s.dataset.shift === 'on' && s.dataset.workers === '0' && s.dataset.mine === 'stone'; }, null, { timeout: 5000 });
+    const hubMachines = await page.evaluate(() => {
+      const s = document.querySelector('.mhw-scene');
+      return { drill: s.dataset.drill, belt: getComputedStyle(s.querySelector('.mhw-conveyor span')).animationName, cage: getComputedStyle(s.querySelector('.mhw-cage')).animationName };
+    });
+    assert.equal(hubMachines.drill, 'on');
+    assert.equal(hubMachines.belt, 'mhw-belt', 'a running shift actually moves the belt');
+    assert.ok(hubMachines.cage !== 'none', 'the lift cage keeps riding while the tab is live');
+    await page.evaluate(() => { DigSite.debug.setMachinery({ drill: false, conveyor: false, worker: false }); });
+    report.hubWorld = { mounted: true, followsCrew: true, followsMine: true, followsMachines: true, scenery: true, noScroll: true };
+
     // The explicit adventure CTA opens the world; the in-world classic action returns to the clicker.
     await page.locator('#adv-open').tap();
     await page.waitForFunction(() => !document.getElementById('adv-scene').hidden && document.getElementById('ck-stage').hidden, null, { timeout: 8000 });
@@ -897,6 +944,8 @@ async function main() {
     await rm.page.evaluate(() => { state.owned.bot = 2; state.owned.rig = 1; state.equipment = Object.assign({}, state.equipment, { robot: 1 }); updateUI(); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); DigSite.debug.setRock({ x: 0.9, y: 0.8 }, 12); DigSite.debug.step(0.05, 80); DigSite.debug.place({ x: 0.2, y: 0.8 }); DigSite.debug.setStick(1, 0); DigSite.debug.step(1 / 60, 8); });
     const rmCrew = await rm.page.evaluate(async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const cs = (sel, ps) => { const el = document.querySelector(sel); return el ? getComputedStyle(el, ps).animationName : 'none'; }; return { bot: cs('.ck-crew-bot'), rig: cs('.ck-crew-rig'), companion: cs('.ck-companion'), stride: cs('#ck-hero'), puff: cs('.ck-dust i'), act: document.getElementById('ck-miner')?.dataset.act }; });
     assert.deepEqual(rmCrew, { bot: 'none', rig: 'none', companion: 'none', stride: 'none', puff: 'none', act: 'walk' }, 'with reduced motion the crew, the companion and the stride stand still (he still walks)');
+    const rmHub = await rm.page.evaluate(() => { const s = document.querySelector('.mhw-scene'); return s && { motion: s.dataset.motion, cage: getComputedStyle(s.querySelector('.mhw-cage')).animationName, lamp: getComputedStyle(s.querySelector('.mhw-lamp-a')).animationName }; });
+    assert.ok(rmHub && rmHub.motion === 'off' && rmHub.cage === 'none' && rmHub.lamp === 'none', 'the living world freezes completely with reduced motion');
     await rm.page.evaluate(() => { DigSite.debug.setStick(0, 0); DigSite.debug.step(1 / 60, 30); state.owned.bot = 0; state.owned.rig = 0; updateUI(); });
     // the dig site honours it too: the miner still walks and digs and the rock still breaks, without pop-in, ghost or crumble particles
     const rmDig = await rm.page.evaluate(() => {

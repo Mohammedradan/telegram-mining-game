@@ -1,0 +1,365 @@
+/* عالم المنجم الحي — المرحلة 1: طبقة الخلفية الحية داخل ساحة التعدين (#ck-world).
+   كل الرسم تدرّجات CSS (بلا صور ولا كانفاس) والحركة transform/opacity فقط.
+   ألوان الثيم متغيرات محسوبة مسبقاً (بلا color-mix) لتعمل على أوسع قدر من المتصفحات.
+   التعطيل:[data-live="0"] (تبويب مخفي/متوقف)، [data-motion="off"] أو تفضيل النظام
+   بتقليل الحركة، و[data-quality="low"] تخفي المؤثرات الثقيلة. لا لمس هنا: pointer-events:none. */
+
+.mhw-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* ثيم المنجم الحجري افتراضاً — تُبدّله [data-mine] */
+  --mhw-rock: #4a4258;
+  --mhw-rock-dark: #2b2637;
+  --mhw-rock-shadow: #221d2e;
+  --mhw-vein: #c98f4e;
+  --mhw-vein-soft: rgba(201, 143, 78, .65);
+  --mhw-glow: #ffb85c;
+  --mhw-lamp: #ffd98a;
+  --mhw-lamp-soft: rgba(255, 217, 138, .55);
+  --mhw-hazard: #e0574a;
+  --mhw-deep: #151126;
+  --mhw-wood: #7a5a34;
+  --mhw-steel: #8b98ab;
+  --mhw-ink: rgba(6, 5, 12, .78);
+  --mhw-cart-travel: 44vw;
+  direction: rtl;
+}
+@supports (width: 1cqw) {
+  .mhw-scene { --mhw-cart-travel: 46cqw; }
+}
+.mhw-scene *, .mhw-scene *::before, .mhw-scene *::after { pointer-events: none; }
+
+/* ---------------- ثيمات المناجم الستة ---------------- */
+.mhw-scene[data-mine="stone"] { --mhw-rock:#4a4258; --mhw-rock-dark:#2b2637; --mhw-rock-shadow:#221d2e; --mhw-vein:#c98f4e; --mhw-vein-soft:rgba(201,143,78,.65); --mhw-glow:#ffb85c; --mhw-lamp:#ffd98a; --mhw-lamp-soft:rgba(255,217,138,.55); --mhw-hazard:#e0574a; --mhw-deep:#151126; }
+.mhw-scene[data-mine="iron"] { --mhw-rock:#525e6c; --mhw-rock-dark:#313a45; --mhw-rock-shadow:#262d37; --mhw-vein:#c8d4de; --mhw-vein-soft:rgba(200,212,222,.6); --mhw-glow:#9fc4e0; --mhw-lamp:#ffe9b0; --mhw-lamp-soft:rgba(255,233,176,.5); --mhw-hazard:#e08a3a; --mhw-deep:#121821; }
+.mhw-scene[data-mine="gold"] { --mhw-rock:#5a4a33; --mhw-rock-dark:#362c1d; --mhw-rock-shadow:#2a2216; --mhw-vein:#ffd75e; --mhw-vein-soft:rgba(255,215,94,.65); --mhw-glow:#ffc93c; --mhw-lamp:#ffe08a; --mhw-lamp-soft:rgba(255,224,138,.55); --mhw-hazard:#e0574a; --mhw-deep:#1c1408; }
+.mhw-scene[data-mine="crystal"] { --mhw-rock:#33475c; --mhw-rock-dark:#1e2b3c; --mhw-rock-shadow:#18222f; --mhw-vein:#67e8f9; --mhw-vein-soft:rgba(103,232,249,.6); --mhw-glow:#54d8ff; --mhw-lamp:#bfefff; --mhw-lamp-soft:rgba(191,239,255,.55); --mhw-hazard:#7aa5ff; --mhw-deep:#0a1423; }
+.mhw-scene[data-mine="lava"] { --mhw-rock:#4a2c26; --mhw-rock-dark:#2b1613; --mhw-rock-shadow:#22100d; --mhw-vein:#ff7a3c; --mhw-vein-soft:rgba(255,122,60,.65); --mhw-glow:#ff5b2b; --mhw-lamp:#ffc46a; --mhw-lamp-soft:rgba(255,196,106,.55); --mhw-hazard:#ff3b1f; --mhw-deep:#200a06; }
+.mhw-scene[data-mine="legendary"] { --mhw-rock:#3d2c5c; --mhw-rock-dark:#231738; --mhw-rock-shadow:#1b112b; --mhw-vein:#c28cff; --mhw-vein-soft:rgba(194,140,255,.65); --mhw-glow:#a86aff; --mhw-lamp:#e6c9ff; --mhw-lamp-soft:rgba(230,201,255,.55); --mhw-hazard:#ff5bd0; --mhw-deep:#140b27; }
+
+/* ---------------- السطح: الجبل والمدخل ---------------- */
+.mhw-sky { position: absolute; left: 0; right: 0; top: 0; height: 15%; min-height: 30px; }
+.mhw-mountain { position: absolute; left: 0; right: 0; bottom: 0; }
+.mhw-mountain-back {
+  height: 92%;
+  background: linear-gradient(180deg, var(--mhw-rock-shadow) 0%, var(--mhw-rock-dark) 100%);
+  clip-path: polygon(0 100%, 0 58%, 9% 30%, 17% 52%, 26% 18%, 36% 48%, 47% 12%, 58% 44%, 68% 22%, 79% 50%, 89% 26%, 100% 55%, 100% 100%);
+  opacity: .8;
+}
+.mhw-mountain-front {
+  height: 66%;
+  background: linear-gradient(180deg, var(--mhw-rock) 0%, var(--mhw-rock-dark) 90%);
+  clip-path: polygon(0 100%, 0 70%, 12% 40%, 24% 66%, 38% 34%, 52% 62%, 66% 38%, 80% 68%, 92% 46%, 100% 64%, 100% 100%);
+}
+.mhw-portal { position: absolute; left: 5%; bottom: 0; width: 24%; height: 100%; }
+.mhw-portal-mouth {
+  position: absolute; left: 22%; right: 22%; bottom: 0; height: 78%;
+  background: radial-gradient(ellipse at 50% 100%, #000 0 46%, var(--mhw-deep) 72%, transparent 100%);
+  border-radius: 46% 46% 0 0 / 62% 62% 0 0;
+}
+.mhw-portal-frame {
+  position: absolute; left: 16%; right: 16%; bottom: 0; height: 86%;
+  border: 3px solid var(--mhw-wood);
+  border-bottom: none;
+  border-radius: 48% 48% 0 0 / 66% 66% 0 0;
+  box-shadow: 0 0 8px rgba(0, 0, 0, .6), inset 0 0 6px rgba(0, 0, 0, .5);
+}
+.mhw-headframe { position: absolute; right: 2%; bottom: 0; width: 34%; height: 96%; }
+.mhw-headframe b, .mhw-headframe span {
+  position: absolute; bottom: 0; width: 3px; height: 100%;
+  background: linear-gradient(180deg, var(--mhw-steel), #39414f);
+}
+.mhw-headframe b { left: 18%; transform: skewX(9deg); }
+.mhw-headframe span { right: 18%; transform: skewX(-9deg); }
+.mhw-headframe em {
+  position: absolute; top: 2%; left: 50%; width: 12px; height: 12px; margin-left: -6px;
+  border: 2px solid var(--mhw-steel); border-radius: 50%;
+  background: radial-gradient(circle, var(--mhw-lamp-soft) 0 40%, transparent 42%);
+  animation: mhw-wheel 7s linear infinite;
+}
+.mhw-portal-lamp {
+  position: absolute; left: 50%; top: 4%; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%;
+  background: var(--mhw-lamp);
+  box-shadow: 0 0 8px 3px var(--mhw-lamp-soft);
+  animation: mhw-lamp-glow 3.2s ease-in-out infinite;
+}
+.mhw-portal-sign, .mhw-depth-sign, .mhw-lock-sign {
+  position: absolute; z-index: 2;
+  font-size: max(6px, min(1.5vw, 8.5px));
+  font-weight: 900; line-height: 1.25; white-space: nowrap;
+  color: #ffe8ac; text-shadow: 0 1px 2px #000;
+  background: var(--mhw-ink);
+  border: 1px solid rgba(255, 222, 141, .5);
+  border-radius: 999px; padding: 1px 6px;
+}
+.mhw-portal-sign { left: 50%; top: -2px; transform: translateX(-50%); }
+.mhw-yard-rail { position: absolute; right: 4%; bottom: 2%; left: 34%; height: 5px; opacity: .8;
+  background:
+    linear-gradient(180deg, transparent 0 1px, var(--mhw-steel) 1px 2px, transparent 2px 3px, var(--mhw-steel) 3px 4px, transparent 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .55) 0 2px, transparent 2px 9px);
+}
+.mhw-cart { position: absolute; }
+.mhw-cart i {
+  position: absolute; inset: 0 0 22% 0;
+  background: linear-gradient(180deg, #5d6a7d, #333c4a);
+  clip-path: polygon(6% 0, 94% 0, 82% 100%, 18% 100%);
+  border-top: 1px solid rgba(255, 255, 255, .18);
+}
+.mhw-cart::after {
+  content: ""; position: absolute; left: 16%; right: 16%; bottom: 6%; height: 26%;
+  background:
+    radial-gradient(circle at 22% 50%, #14161d 0 42%, transparent 44%),
+    radial-gradient(circle at 78% 50%, #14161d 0 42%, transparent 44%);
+}
+.mhw-cart-yard { left: 38%; bottom: 4%; width: 26px; height: 15px; }
+.mhw-cart-yard i { background: linear-gradient(180deg, var(--mhw-vein-soft), #333c4a); }
+
+/* ---------------- طبقات الصخر الفاصلة ---------------- */
+.mhw-strata { position: absolute; left: 0; right: 0; height: 2.6%; min-height: 4px; }
+.mhw-strata-a { top: 15%; background: linear-gradient(180deg, rgba(0, 0, 0, .55), var(--mhw-rock-shadow) 50%, rgba(0, 0, 0, .4)); border-top: 1px solid rgba(255, 255, 255, .06); }
+.mhw-strata-b { top: 50%; background: linear-gradient(180deg, rgba(0, 0, 0, .5), var(--mhw-rock-dark) 50%, rgba(0, 0, 0, .45)); border-top: 1px solid rgba(255, 255, 255, .05); }
+
+/* ---------------- المستويات: جدران الأنفاق والدعامات والمصابيح ---------------- */
+.mhw-level { position: absolute; left: 0; right: 0; }
+.mhw-level-upper { top: 17.6%; height: 32.4%; }
+.mhw-level-main { top: 52.6%; height: 35.4%; }
+.mhw-level-deep { top: 88%; bottom: 0; background: linear-gradient(180deg, var(--mhw-deep), #05040a); }
+.mhw-tunnel-wall {
+  position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 54px, rgba(0, 0, 0, .3) 54px 58px, transparent 58px 62px),
+    linear-gradient(180deg, var(--mhw-rock-dark) 0%, var(--mhw-rock-shadow) 42%, var(--mhw-rock-dark) 100%);
+  box-shadow: inset 0 10px 18px rgba(0, 0, 0, .5), inset 0 -12px 20px rgba(0, 0, 0, .55);
+}
+.mhw-lamp { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--mhw-lamp); }
+.mhw-lamp::after {
+  content: ""; position: absolute; left: 50%; top: 3px; width: 34px; height: 44px; margin-left: -17px;
+  background: linear-gradient(180deg, var(--mhw-lamp-soft), transparent 82%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  opacity: .45;
+}
+.mhw-lamp-a { left: 30%; top: 8%; animation: mhw-lamp-glow 4.4s ease-in-out infinite; }
+.mhw-lamp-b { left: 66%; top: 12%; animation: mhw-lamp-glow 5.1s ease-in-out infinite .8s; }
+.mhw-lamp-c { left: 26%; top: 4%; animation: mhw-lamp-glow 4.8s ease-in-out infinite .4s; }
+.mhw-lamp-d { left: 72%; top: 8%; animation: mhw-lamp-glow 5.6s ease-in-out infinite 1.2s; }
+
+.mhw-rail { position: absolute; left: 2%; right: 2%; height: 6px; opacity: .85;
+  background:
+    linear-gradient(180deg, transparent 0 1px, var(--mhw-steel) 1px 2px, transparent 2px 4px, var(--mhw-steel) 4px 5px, transparent 5px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .5) 0 2px, transparent 2px 10px);
+}
+.mhw-rail-upper { bottom: 4%; }
+.mhw-rail-main { bottom: 12%; }
+
+.mhw-ladder { position: absolute; width: 12px; left: 12%;
+  background:
+    repeating-linear-gradient(180deg, #5d4527 0 2px, transparent 2px 8px),
+    linear-gradient(90deg, transparent 0 1px, #54401f 1px 3px, transparent 3px 9px, #54401f 9px 11px, transparent 11px);
+  opacity: .75;
+}
+.mhw-ladder-upper { top: 6%; height: 92%; }
+.mhw-ladder-lower { top: 2%; height: 88%; }
+
+.mhw-depth-sign { left: 2.5%; bottom: 6%; }
+.mhw-shaft-wall { position: absolute; inset: 0; opacity: .5;
+  background: repeating-linear-gradient(90deg, transparent 0 34px, rgba(255, 255, 255, .04) 34px 36px); }
+.mhw-deep-barrier { position: absolute; left: 8%; right: 8%; top: 18%; height: 5px; border-radius: 3px; opacity: .55;
+  background: repeating-linear-gradient(45deg, #d8b13a 0 8px, #221c0c 8px 16px);
+  box-shadow: 0 0 10px rgba(0, 0, 0, .6); }
+.mhw-level-deep .mhw-lock-sign { left: 50%; top: 46%; transform: translateX(-50%); opacity: .85; }
+
+/* ---------------- جبهة الاستخراج (المكمن داخل الحائط) ---------------- */
+.mhw-face { position: absolute; left: 19%; right: 21%; top: 27%; bottom: 15%; }
+.mhw-face-recess {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 62%, rgba(0, 0, 0, .82) 0 42%, rgba(0, 0, 0, .45) 74%, transparent 100%);
+  border-radius: 38% 42% 30% 34% / 46% 44% 30% 32%;
+  box-shadow: inset 0 6px 22px rgba(0, 0, 0, .8);
+}
+.mhw-face-vein {
+  position: absolute; height: 4px; border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--mhw-vein) 30%, #fff3c4 50%, var(--mhw-vein) 70%, transparent);
+  box-shadow: 0 0 9px var(--mhw-vein-soft);
+  opacity: .8;
+  animation: mhw-vein-glow 3.6s ease-in-out infinite;
+}
+.mhw-face-vein-a { left: 12%; right: 30%; top: 38%; transform: rotate(-9deg); }
+.mhw-face-vein-b { left: 40%; right: 8%; top: 62%; transform: rotate(7deg); animation-delay: 1.3s; }
+.mhw-face-beam { position: absolute; left: -2%; right: -2%; height: 5px; border-radius: 2px;
+  background: linear-gradient(180deg, #8a6a3e, var(--mhw-wood) 60%, #3d2c17);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .55); }
+.mhw-face-beam-a { top: -4px; }
+.mhw-face-beam-b { bottom: -4px; }
+.mhw-face-lamp { position: absolute; left: 50%; top: -12px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%;
+  background: var(--mhw-lamp); box-shadow: 0 0 10px 4px var(--mhw-lamp-soft);
+  animation: mhw-lamp-glow 2.8s ease-in-out infinite .5s; }
+/* نبضة عند تحطّم الصخرة (حدث عرض فقط — الحدث الاقتصادي يقرره الخادم) */
+.mhw-scene[data-pulse="break"] .mhw-face-recess { animation: mhw-face-flash .7s ease-out; }
+.mhw-scene[data-pulse="break"] .mhw-face-vein { animation: mhw-vein-burst .7s ease-out; }
+.mhw-scene[data-pulse="arrival"] .mhw-portal-lamp { animation: mhw-face-flash .7s ease-out; }
+
+/* ---------------- الآلات: الحفارة والسير والعربة ---------------- */
+.mhw-drill-rig { position: absolute; right: 6%; bottom: 14%; width: 26px; height: 46px; }
+.mhw-drill-rig b { position: absolute; left: 6px; right: 6px; top: 0; height: 60%;
+  background: linear-gradient(180deg, #66738a, #39414f 70%, #232a35);
+  border-radius: 5px 5px 2px 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.mhw-drill-rig span { position: absolute; left: 50%; bottom: 0; width: 5px; height: 48%; margin-left: -2.5px;
+  background: repeating-linear-gradient(180deg, #9aa7ba 0 3px, #4c5666 3px 6px);
+  clip-path: polygon(0 0, 100% 0, 72% 82%, 50% 100%, 28% 82%); }
+.mhw-drill-rig em { position: absolute; left: 50%; bottom: -4px; width: 18px; height: 12px; margin-left: -9px; opacity: 0;
+  background:
+    radial-gradient(circle at 20% 30%, var(--mhw-glow) 0 12%, transparent 14%),
+    radial-gradient(circle at 70% 20%, #fff3c4 0 10%, transparent 12%),
+    radial-gradient(circle at 50% 60%, var(--mhw-glow) 0 10%, transparent 12%),
+    radial-gradient(circle at 85% 65%, var(--mhw-lamp) 0 8%, transparent 10%);
+}
+.mhw-scene[data-drill="on"] .mhw-drill-rig b { animation: mhw-drill-shake .14s linear infinite; }
+.mhw-scene[data-drill="on"][data-fx-sparks="1"] .mhw-drill-rig em { animation: mhw-sparks .46s steps(3) infinite; }
+
+.mhw-conveyor { position: absolute; left: 4%; right: 30%; bottom: 3%; height: 9px; }
+.mhw-conveyor b { position: absolute; inset: 0;
+  background: linear-gradient(180deg, #2b323d, #171c24);
+  border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); overflow: hidden; }
+.mhw-conveyor span { position: absolute; left: 0; right: 0; top: 2px; bottom: 2px; opacity: .9;
+  background: repeating-linear-gradient(115deg, #5d6a7d 0 5px, #10141b 5px 11px);
+  border-radius: 3px; }
+.mhw-scene[data-conveyor="on"] .mhw-conveyor span { animation: mhw-belt 1.1s linear infinite; }
+
+.mhw-cart-run { left: 6%; bottom: 13.5%; width: 30px; height: 17px; }
+.mhw-scene[data-conveyor="on"][data-fx-cart="1"] .mhw-cart-run { animation: mhw-cart-run 7.5s ease-in-out infinite; }
+.mhw-scene[data-conveyor="on"][data-fx-cart="1"] .mhw-cart-run i { background: linear-gradient(180deg, var(--mhw-vein-soft), #333c4a); }
+
+.mhw-storage { position: absolute; left: 4%; bottom: 13%; width: 34px; height: 20px; }
+.mhw-storage b { position: absolute; bottom: 0; width: 15px; height: 13px;
+  background: linear-gradient(180deg, #8a6a3e, #4a3419);
+  border: 1px solid rgba(0, 0, 0, .5); border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 222, 141, .18); }
+.mhw-storage b:first-child { left: 0; }
+.mhw-storage b:last-child { left: 12px; bottom: 9px; width: 13px; height: 11px; }
+
+/* ---------------- المصعد والبئر الرأسي ---------------- */
+.mhw-shaft { position: absolute; left: 81%; width: 7%; top: 15%; bottom: 12%; }
+.mhw-shaft-cable { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05)); }
+.mhw-shaft::before, .mhw-shaft::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px;
+  background: linear-gradient(180deg, #4c5666, #232a35); }
+.mhw-shaft::before { left: 0; }
+.mhw-shaft::after { right: 0; }
+.mhw-cage { position: absolute; left: 8%; right: 8%; top: 4%; height: 20px;
+  background: linear-gradient(180deg, #5d6a7d, #2c3441);
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  --mhw-cage-travel: 46vh;
+  animation: mhw-cage 12s ease-in-out infinite alternate; }
+@supports (height: 1cqh) {
+  .mhw-scene .mhw-cage { --mhw-cage-travel: 50cqh; }
+}
+.mhw-cage i { position: absolute; left: 14%; right: 14%; top: 3px; bottom: 6px;
+  background: repeating-linear-gradient(90deg, var(--mhw-lamp-soft) 0 2px, transparent 2px 5px); }
+.mhw-cage b { position: absolute; left: 50%; top: -5px; width: 4px; height: 5px; margin-left: -2px; background: var(--mhw-steel); }
+
+/* ---------------- العمال والروبوت (زينة مرتبطة بعدّ الطاقم المشتراة) ---------------- */
+.mhw-worker { position: absolute; width: 12px; height: 20px; }
+.mhw-worker i { position: absolute; left: 2px; right: 2px; bottom: 0; height: 13px;
+  background: linear-gradient(180deg, #3b6aa8, #27456f);
+  border-radius: 4px 4px 2px 2px; }
+.mhw-worker i::before { content: ""; position: absolute; left: 50%; top: -6px; width: 8px; height: 7px; margin-left: -4px;
+  background: radial-gradient(circle at 50% 30%, #ffd75e 0 46%, #c2670a 48%);
+  border-radius: 50% 50% 40% 40%; }
+.mhw-worker b { position: absolute; right: -5px; top: 2px; width: 9px; height: 2px;
+  background: linear-gradient(90deg, #6b4a2a, #9aa7ba);
+  border-radius: 1px; transform-origin: 0 50%;
+  animation: mhw-swing 1.7s ease-in-out infinite; }
+.mhw-worker-a { left: 44%; top: 62%; display: none; }
+.mhw-worker-b { left: 60%; top: 56%; display: none; }
+.mhw-worker-c { left: 34%; top: 58%; display: none; }
+.mhw-scene[data-workers="1"] .mhw-worker-a, .mhw-scene[data-workers="2"] .mhw-worker-a,
+.mhw-scene[data-workers="3"] .mhw-worker-a, .mhw-scene[data-workers="4"] .mhw-worker-a,
+.mhw-scene[data-workers="5"] .mhw-worker-a { display: block; }
+.mhw-scene[data-workers="2"] .mhw-worker-b, .mhw-scene[data-workers="3"] .mhw-worker-b,
+.mhw-scene[data-workers="4"] .mhw-worker-b, .mhw-scene[data-workers="5"] .mhw-worker-b { display: block; }
+.mhw-scene[data-workers="4"] .mhw-worker-c, .mhw-scene[data-workers="5"] .mhw-worker-c { display: block; }
+.mhw-worker-a b { animation-duration: 2.6s; }
+.mhw-robot { position: absolute; left: 70%; top: 40%; width: 12px; height: 12px; display: none; }
+.mhw-scene[data-robot="1"] .mhw-robot { display: block; }
+.mhw-robot i { position: absolute; inset: 2px;
+  background: radial-gradient(circle at 38% 32%, #dff6ff 0 18%, #58c7e8 20% 52%, #1d6f8f 54%);
+  border-radius: 4px; box-shadow: 0 0 8px rgba(88, 199, 232, .55);
+  animation: mhw-hover 3.4s ease-in-out infinite; }
+
+/* ---------------- البخار والغبار والفترة ---------------- */
+.mhw-steam { position: absolute; width: 10px; height: 10px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, rgba(226, 232, 240, .5), transparent 70%); }
+.mhw-steam-a { left: 22%; bottom: 20%; }
+.mhw-steam-b { left: 76%; bottom: 34%; }
+.mhw-scene[data-fx-steam="1"] .mhw-steam-a { animation: mhw-steam 4.6s ease-out infinite; }
+.mhw-scene[data-fx-steam="1"] .mhw-steam-b { animation: mhw-steam 5.4s ease-out infinite 1.7s; }
+.mhw-dust { position: absolute; left: 20%; right: 20%; top: 30%; bottom: 16%; opacity: 0; }
+.mhw-scene[data-fx-dust="1"] .mhw-dust { opacity: 1; }
+.mhw-dust i { position: absolute; width: 3px; height: 3px; border-radius: 50%;
+  background: rgba(255, 236, 190, .5); }
+.mhw-dust i:nth-child(1) { left: 12%; top: 70%; animation: mhw-dust 9s linear infinite; }
+.mhw-dust i:nth-child(2) { left: 44%; top: 40%; animation: mhw-dust 11s linear infinite 2s; }
+.mhw-dust i:nth-child(3) { left: 70%; top: 62%; animation: mhw-dust 8s linear infinite 4s; }
+.mhw-dust i:nth-child(4) { left: 88%; top: 30%; animation: mhw-dust 12s linear infinite 1s; }
+.mhw-vignette { position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(3, 2, 8, .42) 88%, rgba(3, 2, 8, .6) 100%); }
+
+/* ---------------- وضعيات العرض ---------------- */
+.mhw-scene[data-mode="overland"] .mhw-level, .mhw-scene[data-mode="overland"] .mhw-face,
+.mhw-scene[data-mode="overland"] .mhw-shaft, .mhw-scene[data-mode="overland"] .mhw-strata,
+.mhw-scene[data-mode="overland"] .mhw-dust, .mhw-scene[data-mode="overland"] .mhw-vignette { opacity: .25; }
+.mhw-scene[data-floor="upper"] .mhw-level-main { filter: brightness(.82); }
+.mhw-scene[data-floor="lower"] .mhw-level-upper { filter: brightness(.86); }
+
+/* ---------------- التعطيل: مخفي/متوقف، تقليل حركة، جودة منخفضة ---------------- */
+.mhw-scene[data-live="0"] *, .mhw-scene[data-motion="off"] * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .mhw-scene *, .mhw-scene *::before, .mhw-scene *::after { animation: none !important; }
+}
+.mhw-scene[data-quality="low"] .mhw-dust, .mhw-scene[data-quality="low"] .mhw-steam,
+.mhw-scene[data-quality="low"] .mhw-lamp::after { display: none; }
+
+/* ---------------- استجابة الشاشات ---------------- */
+/* ساحات قصيرة (أفقي قصير أو هاتف صغير): نخفف التفاصيل العمودية */
+@container (max-height: 300px) {
+  .mhw-level-deep, .mhw-dust, .mhw-steam { display: none; }
+  .mhw-sky { height: 22%; min-height: 22px; }
+  .mhw-depth-sign { font-size: 6px; padding: 0 4px; }
+}
+@supports not (container-type: size) {
+  @media (max-height: 560px) and (orientation: landscape) {
+    .mhw-level-deep, .mhw-dust, .mhw-steam { display: none; }
+  }
+}
+@media (max-width: 340px) {
+  .mhw-worker-c, .mhw-cart-yard, .mhw-storage { display: none !important; }
+  .mhw-portal-sign { display: none; }
+}
+
+/* ---------------- الحركات (transform/opacity فقط) ---------------- */
+@keyframes mhw-wheel { to { transform: rotate(360deg); } }
+@keyframes mhw-lamp-glow { 0%, 100% { opacity: .82; } 46% { opacity: 1; } 52% { opacity: .6; } 58% { opacity: .95; } }
+@keyframes mhw-vein-glow { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+@keyframes mhw-face-flash { 0% { filter: brightness(1); } 18% { filter: brightness(2.1); } 100% { filter: brightness(1); } }
+@keyframes mhw-vein-burst { 0% { box-shadow: 0 0 9px var(--mhw-vein-soft); } 25% { box-shadow: 0 0 22px 6px var(--mhw-glow); } 100% { box-shadow: 0 0 9px var(--mhw-vein-soft); } }
+@keyframes mhw-cage { 0%, 46% { transform: translateY(0); } 54%, 100% { transform: translateY(var(--mhw-cage-travel)); } }
+@keyframes mhw-cart-run {
+  0% { transform: translateX(0); opacity: 1; }
+  44% { transform: translateX(var(--mhw-cart-travel)); opacity: 1; }
+  50% { transform: translateX(var(--mhw-cart-travel)); opacity: 1; }
+  54% { transform: translateX(var(--mhw-cart-travel)); opacity: 0; }
+  58% { transform: translateX(0); opacity: 0; }
+  64% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes mhw-belt { to { transform: translateX(11px); } }
+@keyframes mhw-drill-shake { 0% { transform: translate(0, 0); } 25% { transform: translate(1px, -1px); } 50% { transform: translate(-1px, 1px); } 75% { transform: translate(1px, 1px); } 100% { transform: translate(0, 0); } }
+@keyframes mhw-sparks { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(.8) translateY(4px); } }
+@keyframes mhw-swing { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(38deg); } }
+@keyframes mhw-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes mhw-steam { 0% { opacity: 0; transform: translateY(0) scale(.6); } 22% { opacity: .7; } 100% { opacity: 0; transform: translateY(-46px) scale(1.7); } }
+@keyframes mhw-dust { 0% { opacity: 0; transform: translateY(0); } 18% { opacity: .8; } 82% { opacity: .5; } 100% { opacity: 0; transform: translateY(-64px); } }
