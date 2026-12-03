@@ -1329,16 +1329,17 @@ body.ck-cave #tap-hint { display: none !important; }
    neither HUD, bottom nav, nor side drawers collide with the 3-column stage. */
 @media (orientation: landscape) and (max-height: 520px) {
   body.ck-cave #ck-stage {
-    display: block !important;
-    padding: 0 !important;
+    display: grid !important;
+    padding: calc(50px + env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
   body.ck-cave #ck-stage .ck-area {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
     margin: 0 !important;
-    border-radius: 0 !important;
+    border-radius: 12px !important;
     min-height: 0 !important;
     max-height: none !important;
   }
