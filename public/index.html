@@ -1913,7 +1913,7 @@
       persistSyncQueue();
     }
 
-    const mergeServerState = (srv) => ({
+    const mergeServerState = (srv, mineWorkers) => ({
       ...DEFAULT_STATE, ...srv,
       costs: { ...DEFAULT_STATE.costs, ...(srv.costs || {}) },
       owned: { ...DEFAULT_STATE.owned, ...(srv.owned || {}) },
@@ -1921,9 +1921,9 @@
       ores: { ...DEFAULT_STATE.ores, ...(srv.ores || {}) },
       equipment: { ...DEFAULT_STATE.equipment, ...(srv.equipment || {}) },
       mines: { wins: (DEFAULT_STATE.mines?.wins || [0, 0, 0, 0, 0, 0]).map((v, i) => Number(srv.mines?.wins?.[i]) || v) },
-      // دفتر المزامنة يبقى حياً بين الاعتمادات: لقطة الطاقم الخادمية تسري هنا،
-      // وما لم يؤكَّد بعد يعيد applyOpLocally تطبيقه فوقها (نفس نمط بقية العمليات)
-      sync: { ...(state.sync || {}), workers: Array.isArray(srv.mineWorkers?.workers) ? srv.mineWorkers.workers : ((state.sync || {}).workers || []) },
+      // دفتر المزامنة يبقى حياً بين الاعتمادات: لقطة الطاقم الخادمية (جذر الرد، لا داخل state)
+      // تسري هنا، وما لم يؤكَّد بعد يعيد applyOpLocally تطبيقه فوقها (نفس نمط بقية العمليات)
+      sync: { ...(state.sync || {}), workers: Array.isArray(mineWorkers?.workers) ? mineWorkers.workers : ((state.sync || {}).workers || []) },
     });
 
     // إعادة تطبيق عملية غير مؤكدة محلياً فوق حالة الخادم (نفس قواعد الواجهة)
@@ -1994,7 +1994,7 @@
     function adoptServerState(data) {
       if (!data || !data.state) return;
       if (Number.isFinite(data.revision)) SYNC.revision = data.revision;
-      const next = mergeServerState(data.state);
+      const next = mergeServerState(data.state, data.mineWorkers);
       for (const op of SYNC.pending) applyOpLocally(next, op);
       applyOpLocally(next, { type: 'mine', clicks: SYNC.clicks, boosted: SYNC.boostedClicks });
       state = next;
