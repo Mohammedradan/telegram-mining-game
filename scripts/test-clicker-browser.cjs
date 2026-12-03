@@ -1004,7 +1004,7 @@ async function main() {
       count: document.getElementById('yard-count').textContent,
       rows: document.querySelectorAll('#yard-list .crew-row').length,
       buy: document.querySelectorAll('#yard-buy .crew-hire-btn').length,
-      status: document.querySelector('.crew-row-status')?.textContent,
+      status: document.querySelector('#yard-list .crew-row-status')?.textContent,
       serviceDisabled: document.querySelector('[data-yard-service]')?.disabled,
       upgradeDisabled: document.querySelector('[data-yard-upgrade]')?.disabled,
     }));
