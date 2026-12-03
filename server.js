@@ -17,6 +17,8 @@ const MineMachines = require('./public/mine-machines');
 const { mountMineMachines } = require('./mine-machines-api');
 const MineProduction = require('./public/mine-production');
 const { mountMineProduction } = require('./mine-production-api');
+const MineMap = require('./public/mine-map');
+const { mountMineMap } = require('./mine-map-api');
 const { mountStation } = require('./station-api');
 const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava, mountAdventureLegendary } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
@@ -261,7 +263,7 @@ function deriveStats(s) {
 // تعزيز، مكافأة جولة) بأرقام تسلسلية لكل جلسة، والخادم يحاكي القيود الفيزيائية
 // (الطاقة وتجددها، معدل النقر، الأسعار المشتقة، نافذة التعزيز) ويتجاهل التكرار.
 // ---------------------------------------------------------------------------
-const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw']);
+const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw', 'travel_mine']);
 // جولة مغامرة: الوضع يحدد المدة القصوى وسقف المكافأة ومعاملها (مطابق للواجهة)
 const ADV_RUN_MODES = {
   classic: { maxSec: 60, scale: 1, cap: 100 },
@@ -426,7 +428,7 @@ function normalizeMineMachinery(value) {
   if (status === 'stopped' && Number.isFinite(Number(value.stoppedAt))) job.stoppedAt = Number(value.stoppedAt);
   return job;
 }
-const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null });
+const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null, mineMap: null });
 
 // تطبيع ملف لاعب (قديم أو جديد) دون تغيير أرصدته: دفتر مزامنة بقيم افتراضية، وقدرات مشتقة من المشتريات
 function ensureSync(user) {
@@ -506,6 +508,8 @@ function ensureSync(user) {
     // خط الإنتاج (المرحلة 5): مخزون السلسلة + نبضات الوصل الثلاث + تسلسل السجل — تطبيع كامل هنا
     // لأن ensureSync يُسقط أي مفتاح غير معروف في user.sync.
     prod: MineProduction.normalizeProd(sync.prod, base),
+    // منجم مترابط (المرحلة 6): خريطة القوافل (القاعدة + الرحلة الجارية) — تطبيع يمنع إسقاط المفاتيح الجديدة.
+    mineMap: MineMap.normalizeMap(sync.mineMap, base),
   };
   user.revision = Number.isFinite(user.revision) ? user.revision : 0;
   user.state = deriveStats(sanitizeState(user.state, defaultState()));
@@ -566,8 +570,16 @@ function mineUnlockFlags(state) {
   return PlatformRules.MINES.map((_mine, zone) => !!PlatformRules.mineStatus(zone, state.mines, loadout).unlocked);
 }
 
+// المرحلة 6: وصول القافلة يُسوّى كسولاً — أي عملية مزامنة تنقل القاعدة بعد الوصول دون نداء خاص
+function settleMineMap(sync, now) {
+  const res = MineMap.settleArrival(sync.mineMap, now);
+  sync.mineMap = res.map;
+  return res;
+}
+
 function applyOps(user, session, ops, now, ctx = {}) {
   const s = user.state; const sync = user.sync;
+  settleMineMap(sync, now); // القافلة الواصلة صارت عند القاعدة قبل أي عملية جديدة
   const prevSeq = Number(sync.sessions[session]?.seq) || 0;
   let lastSeq = prevSeq;
   // ميزانية النقر منذ آخر تسوية طاقة: طاقة مخزّنة + تجدد (حتى 10 دقائق) ومعدل نقر أقصى، مع تسامح ثانية واحدة
@@ -725,6 +737,19 @@ function applyOps(user, session, ops, now, ctx = {}) {
         sync.workers = roster;
         detail = { id, zone, role: worker.role };
         r.zone = zone;
+        break;
+      }
+      case 'travel_mine': {
+        // المرحلة 6 — السفر بين المناجم المترابطة: قافلة إلى منجم مفتوح، ثلاث دقائق لكل خطوة على
+        // درب الجبال. لا ذهب ولا سقف — التنظيم وحده. الوصول يُسوّى كسولاً (أعلى applyOps)، والآلات
+        // تتوقف أثناء الرحلة (مطالبة الساحة ترفض برقم الانتظار وتستأنف الساعات من لحظة الوصول).
+        const map = MineMap.normalizeMap(sync.mineMap, now);
+        const target = Math.floor(Number(op.id));
+        const check = MineMap.startTravel(map, target, now, { unlocked: mineUnlockFlags(s) });
+        if (!check.ok) { r.status = 'rejected'; r.reason = check.reason; break; }
+        sync.mineMap = check.map;
+        Object.assign(r, { from: check.from, to: check.to, minutes: check.minutes, arrivesAt: check.arrivesAt });
+        detail = { from: check.from, to: check.to, minutes: check.minutes, arrivesAt: check.arrivesAt };
         break;
       }
       case 'buy_machine': {
@@ -1433,6 +1458,7 @@ mountMineMachinery({ app, store, requireAuth, rateLimit, asyncRoute, prepare, no
 mountMineWorkers({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountMineProduction({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountMineMap({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountStation({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureIron({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });

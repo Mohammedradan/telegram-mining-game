@@ -10,6 +10,7 @@ const Rules = require('./public/platform-rules');
 const MM = require('./public/mine-machines');
 const MW = require('./public/mine-workers');
 const MP = require('./public/mine-production');
+const MineMap = require('./public/mine-map');
 
 const { MACHINE_INTERVAL_MS, MACHINE_DAILY_CAP, MAX_CLAIM_INTERVALS, WEAR_BREAK } = MM;
 
@@ -38,6 +39,16 @@ function mechanicWear(type, machineId, roster) {
 
 function dayKey(at) { return MM.dayKey(at); }
 
+// منجم مترابط (المرحلة 6): الساحة تعمل في منجم قاعدة اللاعب — خامه الشائع ومكافأة مستواه
+function baseOf(user, at) {
+  const sync = user.sync || (user.sync = {});
+  const base = MineMap.normalizeMap(sync.mineMap, at).base;
+  const mine = Rules.MINES[base] || Rules.MINES[0];
+  const wins = Array.isArray(user.state && user.state.mines && user.state.mines.wins) ? user.state.mines.wins[base] : 0;
+  const level = MineMap.mineLevel(wins);
+  return { base, ore: mine.tier.common, level, levelBonusPct: MineMap.levelBonusPct(level), boost: MineMap.levelBoost(level) };
+}
+
 function fleetOf(sync) {
   return Array.isArray(sync.machineFleet) ? sync.machineFleet : (sync.machineFleet = []);
 }
@@ -57,7 +68,18 @@ function mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, pre
     const result = await store.withUsers([req.player.id], async () => {
       const user = await prepare(req.player);
       const at = now();
-      return { fleet: fleetViewOf(user, at), daily: { day: dayKey(at), cap: MACHINE_DAILY_CAP } };
+      const sync = user.sync || (user.sync = {});
+      const arrive = MineMap.settleArrival(sync.mineMap, at);
+      sync.mineMap = arrive.map;
+      const baseInfo = baseOf(user, at);
+      return {
+        fleet: fleetViewOf(user, at),
+        daily: { day: dayKey(at), cap: MACHINE_DAILY_CAP },
+        map: {
+          base: baseInfo.base, baseOre: baseInfo.ore, level: baseInfo.level, levelBonusPct: baseInfo.levelBonusPct,
+          traveling: arrive.map.travel ? { to: arrive.map.travel.to, arrivesInSeconds: arrive.waitSeconds } : null,
+        },
+      };
     });
     res.json(result);
   }));
@@ -70,6 +92,19 @@ function mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, pre
       // تطبيع مرة واحدة: السجل المخزَّن قد يأتي من إصدارة أقدم، والمطوّع يسقط التالف ويوحّد الأشكال
       const fleet = MM.normalizeFleet(sync.machineFleet, at);
       sync.machineFleet = fleet;
+      // منجم مترابط (المرحلة 6): تسوية وصول القافلة قبل الدفع — والساعات تستأنف من لحظة الوصول
+      const prevMap = MineMap.normalizeMap(sync.mineMap, at);
+      const arrive = MineMap.settleArrival(prevMap, at);
+      sync.mineMap = arrive.map;
+      if (arrive.map.travel) {
+        return { status: 409, error: 'الآلات متوقفة — القافلة في طريقها إلى منجم آخر', travelSeconds: arrive.waitSeconds, fleet: fleetViewOf(user, at) };
+      }
+      if (arrive.arrived && prevMap.travel) {
+        // توقف حقيقي أثناء الرحلة: لا دورات تتراكم على الطريق
+        const gate = prevMap.travel.arrivesAt;
+        for (const machine of fleet) machine.lastRunAt = Math.max(machine.lastRunAt, gate);
+      }
+      const baseInfo = baseOf(user, at);
       if (!fleet.length) return { status: 409, error: 'لا توجد آلات في الساحة بعد — اشترِ أول آلة من اللوحة' };
       // المرحلة 5: آلات الاستخراج فقط تدفع خاماً — وآلات السلسلة تساهم في نبضات الخط
       const producers = fleet.filter((m) => MM.isProducer(m.type));
@@ -90,7 +125,8 @@ function mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, pre
         const intervals = Math.min(MAX_CLAIM_INTERVALS, Math.floor(elapsed / MACHINE_INTERVAL_MS));
         if (intervals < 1) { const wait = Math.max(1, Math.ceil((MACHINE_INTERVAL_MS - elapsed) / 1000)); due = due ? Math.min(due, wait) : wait; continue; }
         const type = MM.machineById(machine.type);
-        const boost = operatorBoost(fleet, roster, machine.id);
+        // تعزيز مضاعف: مشغّلو الآلة (+10%/مستوى) × مكافأة مستوى منجم القاعدة (المرحلة 6) — تقريب واحد في runCycles
+        const boost = operatorBoost(fleet, roster, machine.id) * baseInfo.boost;
         const maint = mechanicWear(type, machine.id, roster);
         const run = MM.runCycles(machine, intervals, { boost, wearDelta: maint.wearDelta });
         machine.claimSeq = (Number(machine.claimSeq) || 0) + 1;
@@ -113,7 +149,7 @@ function mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, pre
         const room = Math.max(0, MACHINE_DAILY_CAP - producedToday);
         const amount = Math.min(run.ore, room);
         if (amount <= 0) continue; // السقف اكتمل: الاستهلاك (تآكل + مؤقّت) محفوظ أعلاه ولا خام يُضاف
-        const ore = Rules.MINES[0].tier.common; // منجم البيت: نحاس دائماً
+        const ore = baseInfo.ore; // خام منجم القاعدة الشائع (المرحلة 6): ينتقل مع القافلة
         prod.pit[ore] = Math.max(0, Number(prod.pit[ore]) || 0) + amount;
         producedToday += amount; total += amount;
         entries.push({ id: grown.id, type: grown.type, serial: grown.serial, ore, amount, level: grown.level, condition: grown.condition, broken: grown.condition <= WEAR_BREAK });
@@ -143,7 +179,7 @@ function mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, pre
       if (ledger.length) await store.appendLedger(user.id, ledger);
       user.revision++; user.updatedAt = at;
       await store.putUser(user);
-      return { produced: total, ore: Rules.MINES[0].tier.common, entries, daily: { day, produced: producedToday, cap: MACHINE_DAILY_CAP }, fleet: fleetViewOf(user, at) };
+      return { produced: total, ore: baseInfo.ore, base: baseInfo.base, level: baseInfo.level, levelBonusPct: baseInfo.levelBonusPct, entries, daily: { day, produced: producedToday, cap: MACHINE_DAILY_CAP }, fleet: fleetViewOf(user, at) };
     });
     if (result.status) return res.status(result.status).json(result);
     res.json(result);
