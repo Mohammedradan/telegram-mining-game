@@ -956,6 +956,8 @@ async function main() {
     await settle(page);
     await page.evaluate(() => MineCrewPanel.pull());
     await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '1'; }, null, { timeout: 5000 });
+    // سباق زمني معروف: إعادة الرسم قد تسبق القراءة — ننتظر انقلاب الحالة بدل قراءتها فوراً
+    await page.waitForFunction(() => document.querySelector('.crew-row-status')?.textContent === 'يعمل', null, { timeout: 8000 });
     const assigned = await page.evaluate(() => ({
       zone: state.sync.workers.find((w) => w.id && w.zone === 0)?.zone,
       status: document.querySelector('.crew-row-status')?.textContent,
