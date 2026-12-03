@@ -119,15 +119,31 @@ test('views expose everything the workshop UI needs and nothing about the econom
   assert.equal(minerHire.cost, MW.hireCost('miner', 1), 'the next price follows the current roster size');
   assert.equal(minerHire.affordable, true);
   const worker = view.workers[0];
-  assert.equal(worker.status, 'working', 'an assigned worker in an unlocked zone works');
+  // المرحلة 5: المشغّل لا يعمل بمنجم — يعمل بآلة سليمة مرتبط بها (ctx.machines)
+  assert.equal(worker.status, 'idle', 'an operator without a machine link rests');
+  assert.equal(worker.link, 'machine');
+  assert.equal(worker.machine, null);
+  assert.equal(worker.nextOreInSeconds, 0, 'only miners carry an individual claim timer');
   assert.equal(worker.roleName, 'مشغّل آلات');
   assert.equal(worker.yield, MW.yieldOf(w));
-  assert.ok(worker.nextOreInSeconds > 0 && worker.nextOreInSeconds <= 300);
-  const idle = MW.rosterView([{ ...w, zone: null }], AT, ctx);
-  assert.equal(idle.workers[0].status, 'idle');
-  assert.equal(idle.workers[0].nextOreInSeconds, 0);
-  const locked = MW.rosterView([{ ...w, zone: 2 }], AT, ctx);
-  assert.equal(locked.workers[0].status, 'locked', 'an assignment to a locked zone shows as locked');
+  const linkedCtx = { ...ctx, machines: [{ id: 'm-1', name: 'مثقّب 1', broken: false }] };
+  const linked = MW.rosterView([{ ...w, machine: 'm-1' }], AT, linkedCtx);
+  assert.equal(linked.workers[0].status, 'working', 'an operator linked to a sound machine works');
+  assert.equal(linked.workers[0].machineName, 'مثقّب 1');
+  assert.deepEqual(linked.machineOptions, [{ id: 'm-1', name: 'مثقّب 1', broken: false }]);
+  const brokenCtx = { ...ctx, machines: [{ id: 'm-1', name: 'مثقّب 1', broken: true }] };
+  const broken = MW.rosterView([{ ...w, machine: 'm-1' }], AT, brokenCtx);
+  assert.equal(broken.workers[0].status, 'idle', 'a machine at the wear break is not work');
+  // عمالا الخط (ناقل/معالج) على السلسلة من التوظيف — بلا إسناد وبلا مؤقّت فردي
+  const carrier = MW.rosterView([MW.createWorker({ id: 'w-c', role: 'transporter', seed: 1, at: AT })], AT, ctx);
+  assert.equal(carrier.workers[0].status, 'working');
+  assert.equal(carrier.workers[0].link, 'transport');
+  assert.equal(carrier.nextClaimInSeconds, 0, 'chain staff never trigger the individual claim window');
+  // المعدّن: الإسناد لمنجم مقفل يظهر locked — والحالة السابقة للمشغّل لم تعد تنطبق عليه
+  const minerW = { ...MW.createWorker({ id: 'w-m', role: 'miner', seed: 3, at: AT - 60_000 }), zone: 2 };
+  const locked = MW.rosterView([minerW], AT, ctx);
+  assert.equal(locked.workers[0].status, 'locked', 'a miner assigned to a locked zone shows as locked');
+  assert.equal(locked.workers[0].nextOreInSeconds, 0, 'a locked row has no claim window');
   const poor = MW.rosterView([], AT, { gold: 0 });
   assert.ok(poor.hire.every((h) => !h.affordable), 'nobody can afford anything at zero gold');
   const full = MW.rosterView(Array.from({ length: 8 }, (_, i) => MW.createWorker({ id: `f-${i}`, role: 'miner', seed: i, at: AT })), AT, { gold: 1e9 });

@@ -4,6 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const MM = require('../public/mine-machines');
+const MW = require('../public/mine-workers');
 const { mountMineMachines, MACHINE_INTERVAL_MS, MACHINE_DAILY_CAP, MAX_CLAIM_INTERVALS, WEAR_BREAK } = require('../mine-machines-api');
 
 const AT = 1_800_000_000_000;
@@ -66,7 +67,7 @@ test('claiming with an empty yard is refused cleanly', async () => {
   assert.match(claim.body.error, /لا توجد آلات/);
 });
 
-test('production is server-timed, wears the machine, and lands in the wallet once per cycle', async () => {
+test('production is server-timed, wears the machine, and lands in the pit once per cycle', async () => {
   const h = harness({ machines: [drill('m-one', { lastRunAt: AT })] });
   const early = await h.call('POST', '/api/mine-machines/claim');
   assert.equal(early.status, 409, 'a fresh machine has no completed cycle yet');
@@ -76,12 +77,15 @@ test('production is server-timed, wears the machine, and lands in the wallet onc
   assert.equal(claim.status, 200);
   assert.equal(claim.body.produced, 9, 'three cycles at the drill base yield');
   assert.equal(claim.body.ore, 'copper', 'the yard works the home mine');
-  assert.equal(h.user.state.ores.copper, 9);
+  // المرحلة 5: خام الاستخراج يصبّ في حفرة خط الإنتاج — لا في المحفظة
+  assert.equal(h.user.sync.prod.pit.copper, 9);
+  assert.equal(Object.keys(h.user.state.ores).length, 0, 'the wallet stays untouched by extraction');
   assert.equal(h.user.state.gold, 0, 'machines never mint gold');
   assert.equal(claim.body.fleet.machines[0].condition, 88, 'three cycles of wear landed');
   assert.equal(h.ledger.length, 1);
   assert.equal(h.ledger[0].kind, 'mine_machines_production');
   assert.equal(h.ledger[0].detail.amount, 9);
+  assert.equal(h.ledger[0].detail.to, 'pit');
   const again = await h.call('POST', '/api/mine-machines/claim');
   assert.equal(again.status, 409, 'nothing is stored for later claims');
 });
@@ -101,7 +105,7 @@ test('a worn machine yields less per cycle and breaks inside a long run, resetti
   const after = await h.call('POST', '/api/mine-machines/claim');
   assert.equal(after.status, 409);
   assert.match(after.body.error, /معطلة/);
-  assert.equal(h.user.state.ores.copper, 2, 'the broken machine added nothing more');
+  assert.equal(h.user.sync.prod.pit.copper, 2, 'the broken machine added nothing more');
 });
 
 test('a fully broken yard refuses claims and the daily cap consumes cycles without paying', async () => {
@@ -114,7 +118,7 @@ test('a fully broken yard refuses claims and the daily cap consumes cycles witho
   const claim = await h.call('POST', '/api/mine-machines/claim');
   assert.equal(claim.status, 409);
   assert.match(claim.body.error, /معطلة/);
-  assert.equal(claim.body.fleet.broken, 2);
+  assert.equal(claim.body.fleet.broken, 2, 'the view counts every broken machine, chain staff included');
   // السقف: 88 مستهلكة اليوم وآلة دريل — دورة واحدة تعطي 3 لكن يبقى مكان اثنان فقط
   const capped = harness({ machines: [drill('m-cap', { lastRunAt: AT })], produced: MACHINE_DAILY_CAP - 2 });
   capped.advance(MACHINE_INTERVAL_MS);
@@ -128,7 +132,7 @@ test('a fully broken yard refuses claims and the daily cap consumes cycles witho
   const blockedLater = await capped.call('POST', '/api/mine-machines/claim');
   assert.equal(blockedLater.status, 409);
   assert.match(blockedLater.body.error, /سقف/);
-  assert.equal(capped.user.state.ores.copper, 2, 'no ore beyond the cap, ever');
+  assert.equal(capped.user.sync.prod.pit.copper, 2, 'no ore beyond the cap, ever');
   void blocked;
 });
 
@@ -142,26 +146,57 @@ test('absences are recoverable up to MAX_CLAIM_INTERVALS and no further', async 
   assert.equal(claim.body.fleet.machines[0].condition, 100 - MAX_CLAIM_INTERVALS * 4);
 });
 
-test('several machines produce together with per-machine wear and ledger entries', async () => {
+test('producers claim together while chain machines stay out of the extraction claim', async () => {
   const fleet = [
     drill('m-d', { lastRunAt: AT }),
-    { ...MM.createMachine({ id: 'm-c', type: 'conveyor', serial: 2, at: AT }), lastRunAt: AT },
-    { ...MM.createMachine({ id: 'm-p', type: 'processor', serial: 3, at: AT }), lastRunAt: AT, condition: 30 },
+    { ...MM.createMachine({ id: 'm-e', type: 'excavator', serial: 2, at: AT }), lastRunAt: AT, condition: 30 },
+    // آلات السلسلة (سير/معالج) لا تدّعي خاماً — أثرها في نبضات الخط (mine-production-api)
+    { ...MM.createMachine({ id: 'm-c', type: 'conveyor', serial: 3, at: AT }), lastRunAt: AT },
+    { ...MM.createMachine({ id: 'm-p', type: 'processor', serial: 4, at: AT }), lastRunAt: AT },
   ];
   const h = harness({ machines: fleet });
   h.advance(MACHINE_INTERVAL_MS * 2);
   const claim = await h.call('POST', '/api/mine-machines/claim');
   assert.equal(claim.status, 200);
-  // دريل 3×2 + سير 2×2 + معالج متآكل (حالة 30: round(6×0.30)=2 ثم 23: round(6×0.23)=1) = 6 + 4 + 3
-  assert.equal(claim.body.produced, 6 + 4 + 3);
-  assert.equal(h.ledger.length, 3);
+  // دريل 3×2 + حفّارة متآكلة (حالة 30: round(4×0.30)=1 ثم 25: round(4×0.25)=1 ثم عطل عند 20) = 6 + 2
+  assert.equal(claim.body.produced, 8);
+  assert.equal(h.ledger.length, 2, 'only the two producers ledged');
   const byId = Object.fromEntries(claim.body.entries.map((e) => [e.id, e]));
   assert.equal(byId['m-d'].amount, 6);
-  assert.equal(byId['m-c'].amount, 4);
-  assert.equal(byId['m-p'].amount, 3, 'the worn processor yields 2 then the floor of 1');
-  assert.equal(byId['m-p'].condition, 16);
-  assert.equal(byId['m-p'].broken, true, 'two heavy cycles pushed it past the wear break');
-  assert.equal(h.user.state.ores.copper, 13);
+  assert.equal(byId['m-e'].amount, 2);
+  assert.equal(byId['m-e'].condition, 20);
+  assert.equal(byId['m-e'].broken, true, 'two heavy cycles pushed it past the wear break');
+  assert.equal(h.user.sync.prod.pit.copper, 8);
+  const cart = h.user.sync.machineFleet.find((m) => m.id === 'm-c');
+  assert.equal(cart.condition, 100, 'chain machines never wore in an extraction claim');
+  void byId['m-p'];
+});
+
+test('linked operators boost production and mechanics slow wear — and both earn xp from the cycles', async () => {
+  const h = harness({ machines: [drill('m-link', { lastRunAt: AT })] });
+  const operator = { ...MW.createWorker({ id: 'op-1', role: 'operator', seed: 4, at: AT }), machine: 'm-link' };
+  const mechanic = { ...MW.createWorker({ id: 'me-1', role: 'mechanic', seed: 6, at: AT }), machine: 'm-link' };
+  h.user.sync.workers = MW.normalizeRoster([operator, mechanic], AT, 6);
+  h.advance(MACHINE_INTERVAL_MS * 2);
+  const claim = await h.call('POST', '/api/mine-machines/claim');
+  assert.equal(claim.status, 200);
+  // تعزيز مشغّل مستوى 1: +10% — دورتان: round(3×1.1)=3 ثم حالة 97: round(3×0.97×1.1)=round(3.20)=3
+  // صيانة ميكانيكي مستوى 1: تآكل 4 → repair=min(5,1)=1 → صافي -3/دورة: 100→97→94
+  assert.equal(claim.body.produced, 6);
+  assert.equal(claim.body.fleet.machines[0].condition, 94, 'the mechanic shaved one wear off both cycles');
+  const op = h.user.sync.workers.find((w) => w.id === 'op-1');
+  const me = h.user.sync.workers.find((w) => w.id === 'me-1');
+  assert.equal(op.xp, 4, 'two cycles × 2 xp at skill 1.0');
+  assert.equal(me.xp, 4);
+  assert.equal(op.level, 1);
+  // مشغّل مستوى 2 يعزّز أكثر: +20%
+  const h2 = harness({ machines: [drill('m-link', { lastRunAt: AT })] });
+  h2.user.sync.workers = MW.normalizeRoster([{ ...MW.createWorker({ id: 'op-2', role: 'operator', seed: 5, at: AT }), machine: 'm-link', level: 2 }], AT, 6);
+  h2.advance(MACHINE_INTERVAL_MS * 2);
+  const claim2 = await h2.call('POST', '/api/mine-machines/claim');
+  // round(3×1.2)=4 ثم حالة 96: round(3×0.96×1.2)=round(3.456)=3 → 7 (تآكل 4 بلا ميكانيكي)
+  assert.equal(claim2.body.produced, 7);
+  assert.equal(claim2.body.fleet.machines[0].condition, 92);
 });
 
 test('the status view never trusts the client: prices and statuses come from the model only', async () => {

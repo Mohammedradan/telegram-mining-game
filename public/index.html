@@ -698,6 +698,7 @@
           <button id="adv-btn-assign" class="adv-round adv-round--gold" type="button" aria-label="تكليف العامل"><svg class="adv-icon" aria-hidden="true"><use href="#i-users"/></svg><span class="adv-badge" id="adv-crew-badge" hidden></span></button>
           <button id="adv-btn-crew" class="adv-round adv-round--crew" type="button" aria-label="طاقم المنجم — توظيف وإنتاج"><svg class="adv-icon" aria-hidden="true"><use href="#i-helm"/></svg><span class="adv-badge adv-badge--gold" id="crew-hire-badge" hidden></span></button>
           <button id="adv-btn-yard" class="adv-round" type="button" aria-label="ساحة الآلات — شراء وترقية وصيانة"><svg class="adv-icon" aria-hidden="true"><use href="#i-rig"/></svg><span class="adv-badge" id="yard-badge" hidden></span></button>
+          <button id="adv-btn-chain" class="adv-round" type="button" aria-label="خط الإنتاج — استلام وبيع السبائك وتسليم الخام"><svg class="adv-icon" aria-hidden="true"><use href="#i-flame"/></svg><span class="adv-badge" id="chain-badge" hidden></span></button>
           <button id="adv-btn-machine" class="adv-round" type="button" aria-label="تشغيل الآلة"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></button>
           <button id="adv-btn-lift" class="adv-round" type="button" aria-label="نداء المصعد"><svg class="adv-icon" aria-hidden="true"><use href="#i-dive"/></svg></button>
           <button id="adv-btn-cart" class="adv-round" type="button" aria-label="نداء العربة"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
@@ -1620,8 +1621,32 @@
     </div>
     <p id="yard-note" class="ws-note" aria-live="polite"></p>
   </div>
+  <!-- خط الإنتاج (المرحلة 5): المخزون الأربعة ونبضات الوصل الثلاث — الاستخراج يصبّ في الحفرة من العمال والآلات،
+       والجمع والنقل والمعالجة نبضات خادم، والاستخدام بيع سبائك أو تسليم خام للمحفظة (عمليات مزامنة) -->
+  <div id="chain-overlay" class="ws-overlay chain-overlay" hidden role="dialog" aria-modal="true" aria-label="خط الإنتاج">
+    <div class="ws-cave" aria-hidden="true"></div>
+    <div class="ws-top">
+      <div class="ws-chip ws-gold"><svg class="ck-coin-art" aria-hidden="true" focusable="false"><use href="#a-coin"/></svg><span id="chain-gold">0</span></div>
+      <div class="ws-chip" id="chain-ingot-chip" title="سبائك جاهزة للبيع"><svg class="ui-icon" aria-hidden="true"><use href="#i-flame"/></svg><span id="chain-ingots">0</span></div>
+      <div class="ws-top-actions">
+        <button id="chain-close" class="ws-icon-btn" type="button" aria-label="إغلاق"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <p class="ws-note crew-note" aria-live="polite">الاستخراج يملأ الحفرة (معدّنون أو آلات الاستخراج)، والجمع والنقل يوصلان الخام إلى المخزن، والصهر يحوّله سبائك — بِعها بثلاثة أضعاف سعر الخام أو سلّم خامه للمحفظة. النبضات على خادم الخادم وحده.</p>
+    <div class="chain-flow" id="chain-flow" aria-label="مخزون السلسلة"></div>
+    <div class="chain-links" id="chain-links" aria-label="نبضات الوصل"></div>
+    <div class="chain-actions">
+      <button id="chain-claim" class="crew-claim-btn" type="button">استلم السلسلة</button>
+      <button id="chain-sell" class="yard-act-btn" type="button" disabled>بيع السبائك <b id="chain-sell-value">0 🪙</b></button>
+      <button id="chain-ship" class="yard-act-btn" type="button" disabled>تسليم الخام للمحفظة</button>
+    </div>
+    <p id="chain-note" class="ws-note" aria-live="polite"></p>
+  </div>
   <!-- بعد بناء الطبقة حتى تلتقط اللوحة عناصرها -->
   <script src="/mine-machine-yard.js?v=1"></script>
+  <!-- خط الإنتاج (المرحلة 5): النموذج النقي ثم اللوحة — بعد طبقتها حتى تلتقط عناصرها -->
+  <script src="/mine-production.js?v=1"></script>
+  <script src="/mine-production-panel.js?v=1"></script>
 
   <!-- خريطة المناجم (المرحلة 3): ستة مناجم تُفتح بالفوز بالسابق وبمعدات كافية؛ يتحقق الخادم من الفتح عند بدء الجولة -->
   <div id="mines-overlay" class="mines-overlay" hidden role="dialog" aria-modal="true" aria-label="خريطة المناجم">
@@ -2113,6 +2138,7 @@
         if (typeof noteEquipResults === 'function') noteEquipResults(results.filter((r) => r.type === 'buy_equip'));
         if (typeof window !== 'undefined' && window.MineCrewPanel) window.MineCrewPanel.noteCrewResults(results.filter((r) => r.type === 'hire_worker' || r.type === 'assign_worker'));
         if (typeof window !== 'undefined' && window.MineMachineYard) window.MineMachineYard.noteMachineResults(results.filter((r) => r.type === 'buy_machine' || r.type === 'upgrade_machine' || r.type === 'service_machine'));
+        if (typeof window !== 'undefined' && window.MineProductionPanel) window.MineProductionPanel.noteResults(results.filter((r) => r.type === 'sell_prod' || r.type === 'ship_raw'));
         const refused = results.filter((r) => r.status === 'rejected' || r.status === 'clamped');
         const runs = results.filter((r) => r.type === 'run');
         const missionsDone = results.filter((r) => r.type === 'mission' && r.status === 'ok');

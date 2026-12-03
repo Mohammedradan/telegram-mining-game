@@ -1,9 +1,13 @@
-/* عمال المنجم (المرحلة 3): واجهة REST إنتاج العمال — الخادم وحده يحسب الوقت والخام ويضيفها للمحفظة.
+/* عمال المنجم (المرحلة 3، محدَّث في 5): واجهة REST إنتاج العمال — الخادم وحده يحسب الوقت والخام.
    بنفس عقدة mine-machinery-api.js: store.withUsers + prepare + putUser + appendLedger بتسلسل لكل عامل،
    وسقف يومي مشترك، واستهلاك الدورات المكتملة حتى عند بلوغ السقف (منع تخزين الإنتاج).
+   المرحلة 5: المطالبة الفردية للمعدّنين فقط وخامهم يصبّ في حفرة خط الإنتاج (sync.prod.pit)؛
+   ناقل/معالج يسرّعون وصلتي النقل/المعالجة (mine-production-api.js) وميكانيكي/مشغّل مرتبطان بآلة.
    التوظيف والإسناد عملية applyOps في server.js (ذهب + منع تكرار جاهز في خط العمليات) — هذا الملف إنتاج وعرض. */
 const Rules = require('./public/platform-rules');
 const MW = require('./public/mine-workers');
+const MM = require('./public/mine-machines');
+const MP = require('./public/mine-production');
 
 const { WORKER_INTERVAL_MS, WORKER_DAILY_CAP, MAX_CLAIM_INTERVALS, MAX_WORKERS } = MW;
 
@@ -18,6 +22,14 @@ function rosterOf(sync) {
   return Array.isArray(sync.workers) ? sync.workers : (sync.workers = []);
 }
 
+// حالة أدوار الميكانيكي/المشغّل (المرحلة 5): مرتبط بآلة سليمة = يعمل
+function machineLinks(sync) {
+  return MM.normalizeFleet(sync.machineFleet, Date.now()).map((m) => {
+    const type = MM.machineById(m.type);
+    return { id: m.id, name: `${type ? type.name : m.type} ${m.serial || ''}`.trim(), broken: m.condition <= MM.WEAR_BREAK };
+  });
+}
+
 function statusView(user, at) {
   const sync = user.sync || {};
   const day = dayKey(at);
@@ -25,6 +37,7 @@ function statusView(user, at) {
   return MW.rosterView(rosterOf(sync), at, {
     gold: Math.max(0, Math.floor(Number(user.state.gold) || 0)),
     unlocked: unlockedZones(user),
+    machines: machineLinks(sync),
     day, producedToday,
   });
 }
@@ -53,15 +66,20 @@ function mountMineWorkers({ app, store, requireAuth, rateLimit, asyncRoute, prep
       sync.workers = roster;
       const assigned = roster.filter((w) => w.zone !== null && w.zone !== undefined);
       if (!assigned.length) return { status: 409, error: 'لا يوجد عمال مكلّفون بمناجم بعد' };
+      // المرحلة 5: المطالبة الفردية للمعدّنين فقط — ناقل/معالج يسرّعان الخط، وميكانيكي/مشغّل
+      // مرتبطان بآلات الساحة، وبقية الأدوار بلا مطالبة فردية (إنتاجها على إيقاع خط الإنتاج)
+      const miners = assigned.filter((w) => w.role === 'miner');
+      if (!miners.length) return { status: 409, error: 'لا معدّنين مكلّفين — بقية الأدوار تعمل على خط الإنتاج', roster: statusView(user, at) };
       const unlocked = unlockedZones(user);
       const day = dayKey(at);
       if (sync.workersDay !== day) { sync.workersDay = day; sync.workersProduced = 0; }
       let producedToday = Math.max(0, Math.floor(Number(sync.workersProduced) || 0));
-      const wallet = user.state.ores || (user.state.ores = {});
+      // خام الاستخراج يصبّ في حفرة خط الإنتاج (pit) لا في المحفظة — السلسلة تجمع وتنقل وتصرّف
+      const prod = MP.normalizeProd(sync.prod, at);
       const entries = [];
       const ledger = [];
       let due = 0; let total = 0; let locked = 0;
-      for (const worker of roster) {
+      for (const worker of miners) {
         if (worker.zone === null || worker.zone === undefined) continue;
         if (!unlocked[worker.zone]) { locked++; continue; }         // إسناد إلى منجم مقفل لا ينتج (ويظهر locked في اللوحة)
         const elapsed = Math.max(0, at - worker.lastWorkAt);
@@ -79,14 +97,15 @@ function mountMineWorkers({ app, store, requireAuth, rateLimit, asyncRoute, prep
         if (!grown) continue;
         const index = roster.indexOf(worker);
         if (index >= 0) roster[index] = grown.worker;
-        wallet[ore] = Math.max(0, Number(wallet[ore]) || 0) + amount;
+        prod.pit[ore] = Math.max(0, Number(prod.pit[ore]) || 0) + amount;
         producedToday += amount; total += amount;
         entries.push({ id: grown.worker.id, role: grown.worker.role, name: grown.worker.name, ore, amount, level: grown.worker.level, leveled: grown.leveled });
         ledger.push({
           session: `mine-workers:${grown.worker.id}`, seq: worker.claimSeq, kind: 'mine_workers_production',
-          goldDelta: 0, at, detail: { id: grown.worker.id, role: grown.worker.role, zone: worker.zone, ore, amount, level: grown.worker.level, dailyProduced: producedToday },
+          goldDelta: 0, at, detail: { id: grown.worker.id, role: grown.worker.role, zone: worker.zone, ore, amount, level: grown.worker.level, dailyProduced: producedToday, to: 'pit' },
         });
       }
+      sync.prod = prod;
       if (!entries.length) {
         if (due) return { status: 409, error: 'لم تكتمل دورة إنتاج جديدة بعد', waitSeconds: due, roster: statusView(user, at) };
         if (locked) return { status: 409, error: 'إسنادات العمال في مناجم مقفلة — أعد إسنادهم لمناجم مفتوحة', roster: statusView(user, at) };

@@ -185,11 +185,16 @@
           const svCost = num(m.serviceCost);
           const canUpgrade = level < MM.MAX_LEVEL && upCost > 0 && !!serverMode && !busy;
           const canService = condition < 100 && svCost > 0 && !!serverMode && !busy;
+          // المرحلة 5: آلات الاستخراج تدفع خاماً لحفرة الخط؛ وآلات السلسلة تساهم بمستواها في نبض وصلتها
+          const MP = window.MineProduction;
+          const link = MP && MP.linkOfMachineType ? MP.linkOfMachineType(m.type) : null;
+          const linkDef = link && MP.linkById ? MP.linkById(link) : null;
+          const duty = linkDef ? `على خط ${linkDef.name}` : `إنتاج ${num(m.yield)}/دورة`;
           return `<div class="crew-row" data-yard-id="${m.id}">
             <svg class="ui-icon crew-row-icon" aria-hidden="true"><use href="#${type.icon}"/></svg>
             <div class="crew-row-main">
               <b class="crew-row-name">${type.name} ${num(m.serial) || ''}</b>
-              <small class="crew-row-role">المستوى ${level} · إنتاج ${num(m.yield)}/دورة</small>
+              <small class="crew-row-role">المستوى ${level} · ${duty}</small>
               <i class="yard-condition ${conditionClass(condition)}"><i style="width:${Math.max(0, Math.min(100, condition))}%"></i></i>
               <small class="crew-row-produced">${condition}% حالة · ${num(m.produced)} خام · ${status === 'broken' ? 'معطلة — تحتاج صيانة' : 'تعمل'}</small>
             </div>

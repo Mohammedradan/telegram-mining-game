@@ -69,7 +69,7 @@ test('claiming without an assigned crew is refused cleanly', async () => {
   assert.match(claim.body.error, /مكلّفون/);
 });
 
-test('production is server-timed, ledgered once per worker and lands in the wallet', async () => {
+test('production is server-timed, ledgered once per worker and lands in the pit', async () => {
   const w = miner('w-one'); w.zone = 0; w.lastWorkAt = AT;
   const h = harness({ workers: [w] });
   const early = await h.call('POST', '/api/mine-workers/claim');
@@ -80,11 +80,15 @@ test('production is server-timed, ledgered once per worker and lands in the wall
   assert.equal(claim.status, 200);
   assert.equal(claim.body.produced, 6, 'a level-1 miner yields 2 per completed 5-minute cycle');
   assert.equal(claim.body.entries[0].ore, Rules.MINES[0].tier.common);
-  assert.equal(h.user.state.ores[Rules.MINES[0].tier.common], 6);
+  // المرحلة 5: خام الاستخراج يصبّ في حفرة خط الإنتاج — لا في المحفظة
+  const ore = Rules.MINES[0].tier.common;
+  assert.equal(h.user.sync.prod.pit[ore], 6);
+  assert.equal(Object.keys(h.user.state.ores).length, 0, 'the wallet stays untouched by extraction');
   assert.equal(h.ledger.length, 1);
   assert.equal(h.ledger[0].session, 'mine-workers:w-one');
   assert.equal(h.ledger[0].seq, 1);
   assert.equal(h.ledger[0].kind, 'mine_workers_production');
+  assert.equal(h.ledger[0].detail.to, 'pit');
   assert.equal(h.ledger[0].goldDelta, 0, 'workers produce ore, never gold directly');
   assert.equal(h.user.sync.workers[0].claimSeq, 1);
   assert.equal(h.user.sync.workers[0].lastWorkAt, AT + WORKER_INTERVAL_MS * 3, 'the completed cycles were consumed');
@@ -140,19 +144,27 @@ test('work levels workers up: skill-weighted xp, thresholds and the level-10 cap
   assert.equal(second.body.entries[0].leveled, true);
 });
 
-test('several workers claim together with separate ledger sessions', async () => {
+test('miners claim together while chain staff produce nothing individually', async () => {
   const a = miner('w-a'); a.zone = 0;
+  const b = miner('w-c'); b.zone = 0;
   const carrier = MW.createWorker({ id: 'w-b', role: 'transporter', seed: 2, at: AT }); carrier.zone = 0;
   const h = harness({ workers: [a, carrier] });
   h.advance(WORKER_INTERVAL_MS * 2);
   const claim = await h.call('POST', '/api/mine-workers/claim');
   assert.equal(claim.status, 200);
-  assert.equal(claim.body.produced, 2 * MW.yieldOf(a) + 2 * MW.yieldOf(carrier), 'miner 2/cycle + transporter 1/cycle');
-  assert.equal(h.ledger.length, 2);
-  assert.deepEqual(h.ledger.map((entry) => entry.session).sort(), ['mine-workers:w-a', 'mine-workers:w-b']);
-  assert.equal(h.ledger.length, 2);
-  assert.deepEqual(h.ledger.map((entry) => entry.session).sort(), ['mine-workers:w-a', 'mine-workers:w-b']);
-  assert.ok(h.ledger.every((entry) => entry.seq === 1), 'each session is independent: both start at seq 1');
+  assert.equal(claim.body.produced, 2 * MW.yieldOf(a), 'only the miner pays an individual claim');
+  assert.equal(h.ledger.length, 1);
+  assert.deepEqual(h.ledger.map((entry) => entry.session), ['mine-workers:w-a']);
+  assert.equal(h.user.sync.prod.pit[Rules.MINES[0].tier.common], 2 * MW.yieldOf(a));
+  // ناقل ثانٍ لا يغيّر المطالبة الفردية — أثره على خط النقل (mine-production-api)
+  h.user.sync.workers = MW.normalizeRoster([...h.user.sync.workers, b], AT, Rules.MINES.length);
+  h.advance(WORKER_INTERVAL_MS);
+  const pair = await h.call('POST', '/api/mine-workers/claim');
+  assert.equal(pair.status, 200);
+  // a: دورة واحدة منذ مطالبتها الأولى؛ b: انضممت منذ التوظيف (3 دورات حتى الساعة الحالية)
+  assert.equal(pair.body.produced, 1 * MW.yieldOf(a) + 3 * MW.yieldOf(b), 'the returning miner pays one cycle and the newcomer three');
+  assert.deepEqual(h.ledger.map((entry) => entry.session), ['mine-workers:w-a', 'mine-workers:w-a', 'mine-workers:w-c']);
+  assert.deepEqual(h.ledger.map((entry) => entry.seq), [1, 2, 1], 'each worker session is independent and monotonic');
 });
 
 test('corrupt roster rows are normalized away instead of crashing the claim', async () => {

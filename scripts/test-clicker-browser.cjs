@@ -1032,6 +1032,39 @@ async function main() {
     await page.evaluate(() => { MineMachineYard.close(); });
     report.machineYard = { panel: true, buy: true, upgrade: true, scene: true };
 
+    // ---- المرحلة 5: لوحة خط الإنتاج — تدفق المخزون الأربعة ونبضات الوصل الثلاث، والبيع الفارغ يُرفض بلغة اللوحة ----
+    await page.evaluate(() => { MineProductionPanel.show(); });
+    await page.waitForFunction(() => !document.getElementById('chain-overlay').hidden
+      && document.querySelectorAll('#chain-flow .chain-card').length === 4
+      && document.querySelectorAll('#chain-links .chain-link').length === 3, null, { timeout: 8000 });
+    const chainPanel = await page.evaluate(() => ({
+      flow: [...document.querySelectorAll('#chain-flow .chain-card')].map((c) => c.dataset.chainStock),
+      links: [...document.querySelectorAll('#chain-links .chain-link')].map((l) => l.dataset.chainLink),
+      arrows: document.querySelectorAll('#chain-flow .chain-arrow').length,
+      ingots: document.getElementById('chain-ingots').textContent,
+      sellDisabled: document.getElementById('chain-sell').disabled,
+      shipDisabled: document.getElementById('chain-ship').disabled,
+      sellValue: document.getElementById('chain-sell-value').textContent,
+      badgeHidden: document.getElementById('chain-badge').hidden,
+    }));
+    assert.deepEqual(chainPanel.flow, ['pit', 'staging', 'store', 'ingots'], 'the flow shows the four stockpiles in order');
+    assert.deepEqual(chainPanel.links, ['collect', 'transport', 'process'], 'the three chain links pulse in order');
+    assert.equal(chainPanel.arrows, 3, 'arrows connect the four flow cards');
+    assert.equal(chainPanel.ingots, '0', 'nothing has been refined yet');
+    assert.equal(chainPanel.sellDisabled, true, 'no ingots means no sale');
+    assert.equal(chainPanel.shipDisabled, true, 'an empty store means no shipping');
+    assert.equal(chainPanel.sellValue, '0 🪙', 'the sale button shows the server-side ingot value');
+    assert.equal(chainPanel.badgeHidden, true, 'the badge stays hidden with no ingots');
+    // الاستلام بلا نبضات مستحقة: الخادم يرفض بلغة الانتظار واللوحة تعرض الملاحظة
+    await page.evaluate(() => { document.getElementById('chain-claim').click(); });
+    await page.waitForFunction(() => document.getElementById('chain-note').textContent.length > 0, null, { timeout: 8000 });
+    // بيع السبائك الفارغ عبر المسار الحقيقي: عملية مزامنة → رفض خادمي «empty» → ملاحظة اللوحة
+    await page.evaluate(() => { enqueueOp({ type: 'sell_prod' }); });
+    await settle(page);
+    await page.waitForFunction(() => /لا يوجد ما يُباع/.test(document.getElementById('chain-note').textContent), null, { timeout: 8000 });
+    await page.evaluate(() => { MineProductionPanel.close(); });
+    report.chainPanel = { panel: true, flow: true, links: true, claim: true, reject: true };
+
     // ---- المرحلة 2: التنقل بين الطوابق — زر اللمس يصعد فعلياً عبر مسار MineWorld القائم، والقفص والبئر يتبعانه ----
     await page.evaluate(() => { DigSite.debug.setMineProgress(0); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); });
     await page.evaluate(() => { DigSite.debug.setRock({ x: 0.68, y: 0.46 }, 12); DigSite.debug.place({ x: 0.84, y: 0.8 }); });
