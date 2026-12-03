@@ -975,7 +975,14 @@ async function main() {
     report.crewPanel = { panel: true, liveCrew: true, badge: true, assign: true, hire: true };
 
     // ---- المرحلة 4: ساحة الآلات — شراء آلة حقيقية يشعل الساحة في المشهد الحي، والترقية تؤكد الخادم مستواها ----
-    // التمويل من إهداء قسم الطاقم (+1000) بعد خصم المعدّن (240): دريل 400 + ترقية 200 يكفيان
+    // التمويل من إهداء قسم الطاقم (+1000) بعد خصم المعدّن (240): دريل 400 + ترقية 200 يكفيان.
+    // التبجيل يصفّر bot/rig (ويعيدان 240 بعد الخصم) فيكفيان للمرحلة، لكنه يصفّر أيضاً الدخل السلبي —
+    // والقياسات الدقيقة أدناه (محاسبة الضربات) تعتمد عدم تسرّب دخل سلبي إلى قراءات الذهب
+    await page.evaluate(() => { window.applyOpLocally(state, { type: 'prestige' }); enqueueOp({ type: 'prestige' }); });
+    await settle(page);
+    const drilled = await page.evaluate(() => ({ bot: state.owned && state.owned.bot, passive: state.passiveIncome }));
+    assert.equal(drilled.bot, 0, 'prestige zeroes the bought crew');
+    assert.equal(drilled.passive, 0, 'with no crew there is no passive income to leak into the exact accounting below');
     const drillCost = await page.evaluate(() => MineMachines.buyCost('drill', state.sync?.machines || []));
     assert.equal(drillCost, 400, 'the drill price comes from the shared model');
     await page.evaluate(() => { const cost = MineMachines.buyCost('drill', state.sync?.machines || []); window.applyOpLocally(state, { type: 'buy_machine', item: 'drill', cost }); enqueueOp({ type: 'buy_machine', item: 'drill' }); });
