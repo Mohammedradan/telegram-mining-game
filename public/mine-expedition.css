@@ -1331,7 +1331,17 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage {
     display: grid !important;
     padding: calc(50px + env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)) !important;
-    grid-template-columns: minmax(104px, 18vw) minmax(0, 1fr) minmax(150px, 200px) !important;
+    grid-template-columns: minmax(96px, 13vw) minmax(0, 1fr) minmax(112px, 14vw) !important;
+  }
+  body.ck-cave #ck-stage .ck-area {
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border-radius: 12px !important;
+    min-height: 0 !important;
+    max-height: none !important;
   }
   body.ck-cave .ck-adventure-open {
     top: max(4px, env(safe-area-inset-top, 0px)) !important;
@@ -1375,19 +1385,13 @@ body.ck-cave #tap-hint { display: none !important; }
     margin: 0 !important;
     transform: none !important;
   }
-  body.ck-cave #ck-stage .ck-area {
-    margin: 0 !important;
-    height: 100% !important;
-    min-height: 0 !important;
-    max-height: none !important;
-  }
   body.ck-cave #ck-stage .ck-pad {
-    left: calc(8px + env(safe-area-inset-left, 0px)) !important;
-    bottom: 8px !important;
+    left: calc(10px + env(safe-area-inset-left, 0px)) !important;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
   }
   body.ck-cave #ck-stage .ck-dig {
-    right: calc(8px + env(safe-area-inset-right, 0px)) !important;
-    bottom: 8px !important;
+    right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
   }
   body.ck-cave #ck-stage .ck-depth-sign {
     top: calc(52px + env(safe-area-inset-top, 0px)) !important;
