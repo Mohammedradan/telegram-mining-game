@@ -1401,16 +1401,19 @@ body.ck-cave #tap-hint { display: none !important; }
   }
   body.ck-cave .ck-expedition-rail {
     top: calc(52px + env(safe-area-inset-top, 0px)) !important;
-    right: max(54px, calc(env(safe-area-inset-right, 0px) + 50px)) !important;
-    width: 132px !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    width: min(175px, 22vw) !important;
     gap: 2px !important;
   }
   body.ck-cave #ck-stage .ck-machine-console {
-    top: 6px !important;
-    bottom: auto !important;
-    right: 6px !important;
-    left: auto !important;
-    width: 156px !important;
+    position: fixed !important;
+    top: auto !important;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    width: min(175px, 22vw) !important;
+    z-index: 120 !important;
   }
   body.ck-cave #ck-stage .ck-actions {
     align-self: center !important;
