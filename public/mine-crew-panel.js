@@ -1,7 +1,8 @@
-/* لوحة طاقم المنجم (المرحلة 3): توظيف عبر عمليات المزامنة (applyOpLocally + enqueueOp — نمط wsUpgrade)،
-   إسناد واستلام خام عبر REST (/api/mine-workers/assign + /claim). الخادم مصدر الحقيقة: التسعير والهوية
+/* لوحة طاقم المنجم (المرحلة 3): التوظيف والإسناد عبر عمليات المزامنة (applyOpLocally + enqueueOp —
+   نمط wsUpgrade)، واستلام الخام عبر /api/mine-workers/claim. الخادم مصدر الحقيقة: التسعير والهوية
    والإنتاج والسقف تُحسب هناك؛ هنا عرض + تفاؤل مؤقت يصحّحه الخادم عند أول مزامنة.
-   لا ذهب ولا عمليات من هنا أبداً: كل ما يُعرض يأتي من state (الحالة الموثوقة) أو من رد الخادم. */
+   ملاحظة نطاق: state/serverMode تعريفات let في السكربت الرئيسي — تُقرأ كأسماء مجردة داخل الدوال
+   (تُنفَّذ كلها بعد اكتمال التحميل)، ولا تُقرأ من window لأنها ليست خصائصه. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -15,58 +16,42 @@
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
   const note = (text) => { if (els.note) els.note.textContent = String(text || ''); };
   const rules = () => (window.MineWorkers && window.PlatformRules) || null;
-  const goldNow = () => num(window.state && window.state.gold);
+  const goldNow = () => num(state && state.gold);
+  const crewCount = () => {
+    if (lastRoster && Number.isFinite(lastRoster.count)) return lastRoster.count;
+    return state && Array.isArray(state.sync?.workers) ? state.sync.workers.length : 0;
+  };
 
   // ---------- التوظيف: تفاؤل محلي بنفس قواعد الخادم ثم enqueueOp ----------
-  function crewCount() {
-    if (lastRoster && Number.isFinite(lastRoster.count)) return lastRoster.count;
-    return window.state && Array.isArray(window.state.sync?.workers) ? window.state.sync.workers.length : 0;
-  }
-
-  function hireCostOf(roleId) {
-    const MW = rules();
-    if (!MW) return 0;
-    return MW.hireCost(roleId, crewCount());
-  }
   function hire(roleId) {
     const MW = rules();
     if (!MW || busy) return;
-    if (!window.serverMode) { note('التوظيف يتطلب اتصالاً بالخادم'); return; }
-    const cost = hireCostOf(roleId);
+    if (!serverMode) { note('التوظيف يتطلب اتصالاً بالخادم'); return; }
+    const cost = MW.hireCost(roleId, crewCount());
     if (!cost || goldNow() < cost) { note('الذهب غير كافٍ لهذا التوظيف'); return; }
     if (crewCount() >= MW.MAX_WORKERS) { note('الطاقم مكتمل'); return; }
-    if (typeof window.applyOpLocally === 'function') window.applyOpLocally(window.state, { type: 'hire_worker', item: roleId, cost });
-    if (typeof window.enqueueOp === 'function') window.enqueueOp({ type: 'hire_worker', item: roleId });
+    if (typeof applyOpLocally === 'function') applyOpLocally(state, { type: 'hire_worker', item: roleId, cost });
+    if (typeof enqueueOp === 'function') enqueueOp({ type: 'hire_worker', item: roleId });
     else { note('لا يمكن إرسال التوظيف الآن'); return; }
     note('بانتظار تأكيد الخادم للتوظيف…');
     render();
   }
 
-  // ---------- الإسناد: REST (منفذ مخصص) — القرار التنظيمي لا يكلف ذهباً ----------
-  async function assign(workerId, zone) {
-    if (busy) return;
-    if (!window.serverMode) { note('الإسناد يتطلب اتصالاً بالخادم'); return; }
-    busy = true;
-    try {
-      const res = await fetch('/api/mine-workers/assign', {
-        method: 'POST',
-        headers: window.authHeaders ? window.authHeaders() : { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: String(workerId), zone: zone === null ? null : Number(zone) }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      note(zone === null ? 'عاد العامل إلى الرصيف' : `أُسند العامل إلى ${zoneLabel(zone)}`);
-      if (data.roster) { lastRoster = data.roster; render(); }
-      else await pull();
-    } catch (e) {
-      note(e && e.message ? e.message : 'تعذر تنفيذ الإسناد');
-    } finally { busy = false; }
+  // ---------- الإسناد: عملية مزامنة (assign_worker) — لا ذهب، والخادم يحكم بالمنجم المفتوح ----------
+  function assign(workerId, zone) {
+    if (!serverMode) { note('الإسناد يتطلب اتصالاً بالخادم'); return; }
+    const op = { type: 'assign_worker', id: String(workerId), zone: zone === null ? null : Number(zone) };
+    if (typeof applyOpLocally === 'function') applyOpLocally(state, op);
+    if (typeof enqueueOp === 'function') enqueueOp(op);
+    else { note('لا يمكن إرسال الإسناد الآن'); return; }
+    note(zone === null ? 'عاد العامل إلى الرصيف' : `أُسند العامل إلى ${zoneLabel(zone)} — دورة الإنتاج بدأت`);
+    render();
   }
 
   // ---------- الاستلام: REST /claim — الخام يُضاف للمحفظة عبر حالة الخادم الموثوقة ----------
   async function claim() {
     if (busy) return;
-    if (!window.serverMode) { note('الاستلام يتطلب اتصالاً بالخادم'); return; }
+    if (!serverMode) { note('الاستلام يتطلب اتصالاً بالخادم'); return; }
     busy = true;
     try {
       const res = await fetch('/api/mine-workers/claim', {
@@ -88,32 +73,24 @@
     } finally { busy = false; }
   }
 
-  // بعد الاستلام: اعتماد حالة الخادم (الخام الجديد + الطاقم) عبر نفس مسار بقية الواجهة
+  // بعد الاستلام: اعتماد حالة الخادم (الخام الجديد) عبر نفس مسار بقية الواجهة
   async function refreshWallet() {
     try {
       const res = await fetch('/api/me', { headers: window.authHeaders ? window.authHeaders() : {} });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && typeof window.adoptServerState === 'function') window.adoptServerState(data);
+      if (res.ok && typeof adoptServerState === 'function') adoptServerState(data);
     } catch (e) { /* المزامنة التالية ستصحّح */ }
   }
 
   // ---------- السحب من الخادم ----------
   async function pull() {
-    if (busy || disposed || !window.serverMode) return null;
+    if (busy || disposed || !serverMode) return null;
     busy = true;
     try {
       const res = await fetch('/api/mine-workers/status', { headers: window.authHeaders ? window.authHeaders() : { 'Content-Type': 'application/json' } });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       lastRoster = data.roster || null;
-      // الطاقم المؤكد من الخادم هو مصدر الحقيقة: يُخزَّن في state.sync.workers
-      // ليلقاه updateUI/setHubCrew (المشهد الحي) بنفس مسار بقية الواجهة
-      if (window.state) {
-        window.state.sync = window.state.sync || {};
-        window.state.sync.workers = (lastRoster && Array.isArray(lastRoster.workers) ? lastRoster.workers : []).map((w) => ({
-          id: w.id, role: w.role, name: w.name, level: w.level, xp: w.xp, zone: w.zone, produced: w.produced,
-        }));
-      }
       render(); syncBadge();
       return data;
     } catch (e) {
@@ -141,14 +118,14 @@
     const roster = lastRoster || { count: 0, max: MW.MAX_WORKERS, daily: { produced: 0, cap: MW.WORKER_DAILY_CAP }, hire: [], workers: [] };
     if (els.count) els.count.textContent = `${roster.count}/${roster.max}`;
     if (els.daily) els.daily.textContent = `${num(roster.daily && roster.daily.produced)}/${num(roster.daily && roster.daily.cap)}`;
-    // أزرار التوظيف: السعر من النموذج المشترك؛ affordability من الخادم (lastRoster.hire) أو محلياً قبل أول سحب
+    // أزرار التوظيف: السعر من النموذج المشترك؛ affordon من الخادم (lastRoster.hire) أو محلياً قبل أول سحب
     if (els.hire) {
       const hireRows = Array.isArray(roster.hire) && roster.hire.length ? roster.hire : MW.ROLES.map((role) => {
         const cost = MW.hireCost(role.id, roster.count);
         return { id: role.id, name: role.name, icon: role.icon, desc: role.desc, cost, affordable: goldNow() >= cost, maxed: roster.count >= roster.max };
       });
       els.hire.innerHTML = hireRows.map((h) => {
-        const can = !h.maxed && h.affordable && !!window.serverMode;
+        const can = !h.maxed && h.affordable && !!serverMode;
         return `<button type="button" class="crew-hire-btn" data-crew-hire="${h.id}" ${can ? '' : 'disabled'} aria-label="توظيف ${h.name} — ${h.cost} ذهب">
           <svg class="ui-icon" aria-hidden="true"><use href="#${h.icon}"/></svg>
           <span class="crew-hire-name">${h.name}</span>
@@ -160,7 +137,7 @@
     // قائمة الطاقم: من لقطة الخادم إن وجدت، وإلا من حالة local (قبل أول سحب)
     const workers = roster.workers && roster.workers.length
       ? roster.workers
-      : (window.state && Array.isArray(window.state.sync?.workers) ? window.state.sync.workers.map((w) => ({ id: w.id, role: w.role, name: w.name, level: w.level, xp: w.xp, zone: w.zone, produced: w.produced, status: 'idle' })) : []);
+      : (state && Array.isArray(state.sync?.workers) ? state.sync.workers.map((w) => ({ id: w.id, role: w.role, name: w.name, level: w.level, xp: w.xp, zone: w.zone, produced: w.produced, status: 'idle' })) : []);
     if (els.list) {
       if (!workers.length) {
         els.list.innerHTML = '<p class="crew-empty">لا عمال بعد — وظّف أول عامل من الأعلى ليبدأ الإنتاج.</p>';
@@ -173,7 +150,7 @@
           const level = num(w.level) + 1;
           const xpNext = MW.xpForNext(level);
           const xpPct = level >= MW.MAX_LEVEL ? 100 : Math.min(100, (num(w.xp) / Math.max(1, xpNext)) * 100);
-          const zoneOpts = mines.map((m, z) => `<option value="${z}" ${w.zone === z ? 'selected' : ''} ${m.unlocked === false ? 'disabled' : ''}>${m.name}</option>`).join('');
+          const zoneOpts = mines.map((m, z) => `<option value="${z}" ${w.zone === z ? 'selected' : ''}>${m.name}</option>`).join('');
           return `<div class="crew-row" data-crew-id="${w.id}">
             <svg class="ui-icon crew-row-icon" aria-hidden="true"><use href="#${role.icon}"/></svg>
             <div class="crew-row-main">
@@ -203,7 +180,7 @@
     }
   }
 
-  // الطاقم الحي في مشهد المنجم: شارة على زر الطاقم بعدد المؤوَّدين (المشهد نفسه يحدّثه updateUI)
+  // شارة زر الطاقم بعدد المؤوَّدين (المشهد الحي يحدّثه updateUI من state.sync.workers)
   function syncBadge() {
     if (!els.badge) return;
     const count = crewCount();
@@ -270,9 +247,11 @@
   function init() {
     if (!window.MineWorkers || !els.overlay) return;
     bind();
-    // سحب أولي عند أول دخول في وضع الخادم + تحديث دوري واللوحة مفتوحة
-    if (window.serverMode) pull();
-    timer = setInterval(() => { if (open && !busy && !disposed && window.serverMode) pull(); }, 20000);
+    // سحب أولي عند أول دخول في وضع الخادم + تحديث دوري واللوحة مفتوحة.
+    // serverMode/state تعريفات let في السكربت الرئيسي: في بيئات الاختبار (VM) قد يُقيَّم هذا
+    // السكربت قبل تهيئتها (TDZ) — نلتهم الخطأ هنا، واللوحة تسحب عند الفتح فعلاً بعد اكتمال التحميل
+    try { if (serverMode) pull(); } catch (e) { /* السكربت الرئيسي لم يكتمل بعد */ }
+    timer = setInterval(() => { if (open && !busy && !disposed) { try { if (serverMode) pull(); } catch (e) { /* لا شيء */ } } }, 20000);
   }
   function dispose() { disposed = true; if (timer) clearInterval(timer); timer = 0; }
 

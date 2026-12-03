@@ -887,6 +887,16 @@ async function createUser(id, name) {
   return user;
 }
 
+// لقطة طاقم المنجم الحي (المرحلة 3) كما يراها الخادم — تشترك فيها /api/me و/api/ops
+// حتى يعتمد العميل الطاقم المؤكد من الخادم في كل اعتماد حالة (mergeServerState)
+function mineWorkersSnapshot(user, now) {
+  return {
+    workers: MineWorkers.normalizeRoster(user.sync.workers, now, PlatformRules.MINES.length),
+    day: user.sync.workersDay || '',
+    produced: Math.max(0, Math.floor(Number(user.sync.workersProduced) || 0)),
+  };
+}
+
 function profileOf(user, isNew = false, extra = {}) {
   const now = Date.now();
   return {
@@ -906,11 +916,7 @@ function profileOf(user, isNew = false, extra = {}) {
     quests: questsView(user),
     platformLogistics: { ...user.sync.platformLogistics },
     // طاقم المنجم الحي (المرحلة 3): لقطة اللوحة كما يراها الخادم — تُبنى من سجل sync.workers
-    mineWorkers: {
-      workers: MineWorkers.normalizeRoster(user.sync.workers, now, PlatformRules.MINES.length),
-      day: user.sync.workersDay || '',
-      produced: Math.max(0, Math.floor(Number(user.sync.workersProduced) || 0)),
-    },
+    mineWorkers: mineWorkersSnapshot(user, now),
     isNew,
     serverTime: now,
     ...extra,
@@ -1166,6 +1172,7 @@ app.post('/api/ops', requireAuth, rateLimit('ops', 120), asyncRoute(async (req, 
       daily: dailyInfo(user),
       dailyGold: dailyGoldView(user.sync, now),
       quests: questsView(user),
+      mineWorkers: mineWorkersSnapshot(user, now),
       serverTime: now,
     };
   });

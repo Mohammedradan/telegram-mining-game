@@ -915,8 +915,18 @@ async function main() {
     report.hubWorld = { mounted: true, followsCrew: true, followsMine: true, followsMachines: true, scenery: true, noScroll: true };
 
     // ---- المرحلة 3: لوحة طاقم المنجم — التوظيف يعرض الطاقم في المشهد الحي، والاستلام يعتمد رد الخادم ----
+    // تمويل مضمون قبل التوظيف: ضيف ثانٍ يدعو اللاعب الرئيسي (مسار الدعوات نفسه في اختبار الاقتصاد) → +1000 ذهب
+    const mainGuest = await page.evaluate(() => localStorage.getItem('mining_guest_id'));
+    const fundCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const fundPage = await fundCtx.newPage();
+    await fundPage.goto(`${base}/health`);
+    await fundPage.evaluate((ref) => fetch(`/api/me?ref=${encodeURIComponent(ref)}`, {
+      headers: { 'Content-Type': 'application/json', 'X-Guest-Id': `fund_${Math.random().toString(36).slice(2, 10)}` },
+    }).then((r) => r.json()), `ref_guest_${mainGuest}`);
+    await fundCtx.close();
+    await page.evaluate(() => api('/api/me').then((d) => adoptServerState(d)));
     // التوظيف عبر مسار الواجهة الحقيقي: applyOpLocally (تفاؤل الذهب) + enqueueOp، والخادم يؤكد عند المزامنة
-    await page.evaluate(() => { window.applyOpLocally(state, { type: 'hire_worker', item: 'miner', cost: 240 }); enqueueOp({ type: 'hire_worker', item: 'miner' }); });
+    await page.evaluate(() => { const cost = MineWorkers.hireCost('miner', (state.sync?.workers || []).length); window.applyOpLocally(state, { type: 'hire_worker', item: 'miner', cost }); enqueueOp({ type: 'hire_worker', item: 'miner' }); });
     await settle(page);
     const hired = await page.evaluate(() => ({
       count: Array.isArray(state.sync?.workers) ? state.sync.workers.length : 0,
@@ -937,12 +947,14 @@ async function main() {
     assert.equal(crewPanel.rows, hired.count, 'every hired worker has a row');
     assert.equal(crewPanel.hire, 5, 'every role is hireable from the panel');
     assert.equal(crewPanel.status, 'راحة', 'an unassigned worker is resting');
-    // الإسناد إلى منجم مفتوح عبر REST: الخادم يعتمد الإسناد واللقطة تحدّث الطاقم الحي في المشهد
+    // الإسناد إلى منجم مفتوح عبر عملية مزامنة: تفاؤل فوري، ثم تأكيد الخادم واللقطة تحدّث الطاقم الحي
     await page.evaluate((id) => { const sel = document.querySelector(`[data-crew-zone="${id}"]`); sel.value = '0'; sel.dispatchEvent(new Event('change', { bubbles: true })); }, hired.id);
     await page.waitForFunction((id) => {
       const w = (state.sync?.workers || []).find((x) => x.id === id);
       return w && w.zone === 0;
     }, hired.id, { timeout: 8000 });
+    await settle(page);
+    await page.evaluate(() => MineCrewPanel.pull());
     await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '1'; }, null, { timeout: 5000 });
     const assigned = await page.evaluate(() => ({
       zone: state.sync.workers.find((w) => w.id && w.zone === 0)?.zone,
