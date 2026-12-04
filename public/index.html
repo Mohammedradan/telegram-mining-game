@@ -22,7 +22,7 @@
   <!-- تبويب التعدين التفاعلي (النقر السريع): أنماط ذاتية، عرض فقط -->
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6">
-  <link rel="stylesheet" href="/clicker.css?v=24">
+  <link rel="stylesheet" href="/clicker.css?v=25">
   <link rel="stylesheet" href="/mine-hub-scene.css?v=1">
   <link rel="stylesheet" href="/adventure/adventure.css?v=5">
   <link rel="stylesheet" href="/mining-layout.css?v=1">
@@ -1635,12 +1635,14 @@
       </div>
     </div>
     <p class="ws-note crew-note" aria-live="polite">الاستخراج يملأ الحفرة (معدّنون أو آلات الاستخراج)، والجمع والنقل يوصلان الخام إلى المخزن، والصهر يحوّله سبائك — بِعها بثلاثة أضعاف سعر الخام أو سلّم خامه للمحفظة. النبضات على خادم الخادم وحده.</p>
+    <div class="chain-body">
     <div class="chain-flow" id="chain-flow" aria-label="مخزون السلسلة"></div>
     <div class="chain-links" id="chain-links" aria-label="نبضات الوصل"></div>
     <div class="chain-actions">
       <button id="chain-claim" class="crew-claim-btn" type="button">استلم السلسلة</button>
       <button id="chain-sell" class="yard-act-btn" type="button" disabled>بيع السبائك <b id="chain-sell-value">0 🪙</b></button>
       <button id="chain-ship" class="yard-act-btn" type="button" disabled>تسليم الخام للمحفظة</button>
+    </div>
     </div>
     <p id="chain-note" class="ws-note" aria-live="polite"></p>
   </div>

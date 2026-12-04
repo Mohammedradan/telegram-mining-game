@@ -1199,11 +1199,12 @@ async function main() {
     await rm.ctx.close();
 
     // ---------------------------------------------------------------- other screens: nothing overflows, everything reachable
-    // المقاسات المطلوبة صريحًا: هواتف رأسية شائعة (320/360/375/390) + الأفقي القصير (844×390) + لوحي/مكتبي.
+    // المقاسات السبعة المطلوبة صريحًا في المرحلة 7: هواتف رأسية (320×568، 360×800، 390×844، 412×915)
+    // + أفقي قصير (844×390، 915×412) + لوحي/مكتبي (1280×800).
     for (const viewport of [
-      { width: 320, height: 568 }, { width: 360, height: 740 }, { width: 360, height: 800 },
-      { width: 375, height: 667 }, { width: 375, height: 812 }, { width: 390, height: 844 },
-      { width: 844, height: 390 }, { width: 821, height: 934 }, { width: 1280, height: 800 },
+      { width: 320, height: 568 }, { width: 360, height: 800 }, { width: 390, height: 844 },
+      { width: 412, height: 915 }, { width: 844, height: 390 }, { width: 915, height: 412 },
+      { width: 1280, height: 800 },
     ]) {
       const tag = `${viewport.width}x${viewport.height}`;
       const v = await open(viewport);
@@ -1273,6 +1274,33 @@ async function main() {
         return { ringBottom: ring.bottom, ctaTop: cta.top, ctaBottom: cta.bottom, vh: innerHeight, nodesOn: nodes.every((n) => n.left >= 0 && n.right <= innerWidth && n.top >= 0 && n.bottom <= innerHeight), count: nodes.length, hero: document.getElementById('ws-hero').naturalWidth > 0 }; });
       assert.ok(ws.count === 8 && ws.nodesOn && ws.hero && ws.ringBottom <= ws.ctaTop + 1 && ws.ctaBottom <= ws.vh + 0.5, `${tag}: the workshop fits (${JSON.stringify(ws)})`);
       await v.page.evaluate(() => window.closeWorkshop());
+      // المرحلة 7: لوحات الورشة الأربع (الطاقم/الآلات/الخط/الخريطة) تستجيب في المقاسات السبعة —
+      // الغلاف داخل الشاشة دائمًا، والرسالة مقروءة حتى في الأفقي القصير، والدرب يتجه مع شكل الشاشة.
+      for (const [key, panelFn, overlayId] of [
+        ['crew', 'MineCrewPanel', 'crew-overlay'],
+        ['yard', 'MineMachineYard', 'yard-overlay'],
+        ['chain', 'MineProductionPanel', 'chain-overlay'],
+        ['map', 'MineMapPanel', 'mine-map-overlay'],
+      ]) {
+        await v.page.evaluate((fn) => { window[fn].show(); }, panelFn);
+        await v.page.waitForFunction((id) => !document.getElementById(id).hidden, overlayId, { timeout: 8000 });
+        if (key === 'map') await v.page.waitForFunction(() => document.querySelectorAll('#mine-map-path .map-node').length === 6, null, { timeout: 8000 });
+        const fit = await v.page.evaluate((id) => {
+          const el = document.getElementById(id), b = el.getBoundingClientRect();
+          const noteId = id.replace('-overlay', '-note');
+          return {
+            fits: b.top >= -1 && b.bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+            noteShown: getComputedStyle(document.getElementById(noteId)).display !== 'none',
+          };
+        }, overlayId);
+        assert.ok(fit.fits, `${tag}: the ${key} panel stays inside the screen (${JSON.stringify(fit)})`);
+        assert.ok(fit.noteShown, `${tag}: the ${key} message stays readable`);
+        await v.page.evaluate((fn) => { window[fn].close(); }, panelFn);
+        await v.page.waitForFunction((id) => document.getElementById(id).hidden, overlayId, { timeout: 8000 });
+      }
+      const mapDir = await v.page.evaluate(() => getComputedStyle(document.getElementById('mine-map-path')).flexDirection);
+      assert.equal(mapDir, viewport.width >= 700 && viewport.width > viewport.height ? 'row' : 'column',
+        `${tag}: the mountain trail follows the screen shape (${mapDir})`);
       await require('./mine-traversal-browser.cjs')(v.page, tag);
       if ([320,844,1280].includes(viewport.width)) await require('./station-browser.cjs')(v.page, tag);
       report.viewports.push(tag);
