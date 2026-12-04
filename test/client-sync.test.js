@@ -483,3 +483,36 @@ test('phase 3c: a pending prestige is layered over the server state until it is 
   h.e.adoptServerState({ revision: 7, state: serverState({ gold: 5000, owned: { click: 2, bot: 0, rig: 0 }, passiveIncome: 0, prestige: 1 }) });
   assert.deepEqual([h.ctx.state.owned.bot, h.ctx.state.prestige], [0, 1]);
 });
+
+// ===== H1: تطابق client/server — كل نوع يقبله الخادم يجب أن يُعاد تطبيقه محلياً =====
+// فخّ يمنع تكرار فجوة sell_ore: نوع جديد في OP_TYPES بلا فرع في applyOpLocally يسقط الاختبار.
+test('applyOpLocally يغطي كل أنواع OP_TYPES المقبولة في server.js', () => {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const m = serverSrc.match(/const OP_TYPES = new Set\(\[([^\]]+)\]\)/);
+  assert.ok(m, 'OP_TYPES must stay in server.js');
+  const serverTypes = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  const engine = engineSource();
+  const fnA = engine.indexOf('function applyOpLocally');
+  const fnB = engine.indexOf('function adoptServerState');
+  assert.ok(fnA >= 0 && fnB > fnA, 'applyOpLocally must stay inside the sync engine block');
+  const localTypes = new Set([...engine.slice(fnA, fnB).matchAll(/op\.type === '([^']+)'/g)].map((x) => x[1]));
+  const missing = serverTypes.filter((t) => !localTypes.has(t));
+  assert.deepEqual(missing, [], `applyOpLocally missing op types: ${missing.join(', ')}`);
+});
+
+test('sell_ore يُعاد تطبيقه محلياً: خامات تنقص والذهب يزيد بسعر القواعد المشتركة', () => {
+  const h = harness();
+  h.ctx.window = { PlatformRules: { ORES: { copper: { price: 2 }, iron: { price: 4 } } } };
+  const s = { gold: 0, totalEarned: 0, ores: { copper: 5, iron: 0 } };
+  h.e.applyOpLocally(s, { type: 'sell_ore', key: 'copper', count: 3 });
+  assert.equal(s.ores.copper, 2, 'three copper sold');
+  assert.equal(s.gold, 6, 'copper price is 2');
+  assert.equal(s.totalEarned, 6, 'totalEarned mirrors gold');
+  h.e.applyOpLocally(s, { type: 'sell_ore', key: 'copper', count: 99 });
+  assert.equal(s.ores.copper, 0, 'clamped to what is actually owned');
+  assert.equal(s.gold, 10, 'sold the remaining two');
+  h.e.applyOpLocally(s, { type: 'sell_ore', key: 'iron', count: 5 });
+  assert.equal(s.gold, 10, 'none owned: no-op');
+  h.e.applyOpLocally(s, { type: 'sell_ore', key: 'unobtainium', count: 1 });
+  assert.equal(s.gold, 10, 'unknown ore key: no-op');
+});

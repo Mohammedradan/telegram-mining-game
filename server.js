@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression'); // H2: ضغط النصوص (HTML/CSS/JS/JSON) — WebSocket خارج Express
 const { Telegraf, Markup } = require('telegraf');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -1120,6 +1121,9 @@ function rateLimit(name, maxPerMinute) {
 // Render يضع بروكسي واحداً أمام الخدمة: نثق بآخر X-Forwarded-For يضيفه هو فقط، لا بما يرسله العميل
 app.set('trust proxy', CONFIG.trustProxyHops);
 app.use(securityHeaders({ production: IS_PRODUCTION }));
+// H2: ضغط HTTP للنصوص — طلبات WS تمرّ عبر server.on('upgrade') خارج Express فلا تُمسّ،
+// والوسائط المضغوطة أصلاً (صور/webp) يستثنيها الفلتر تلقائياً.
+app.use(compression());
 app.use('/api/deep-dig', express.json({ limit: '512kb' })); // الحفر العميق يرسل مقاطع مضغوطة مستقلة
 app.use(express.json({ limit: '64kb' })); // بقية واجهات اللعبة تحت سقفها الأصلي
 // فن «الكهف» (صور المشهد والمعدّن والأيقونات) يُطلب دائماً برقم نسخة ?v= في الرابط، فيُخزَّن أسبوعاً دون إعادة تحقق؛
@@ -1471,11 +1475,18 @@ const envDays = (name, fallback) => {
   const n = Math.floor(Number(raw));
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
+// الافتراضي المحافظ 90 يوماً لكل جدول (H4):0 = تعطيل صريح فقط ويُنذّر عند الإقلاع،
+// كي لا تنمو platform_runs / op_ledger / race_stats بلا سقف افتراضياً.
 const RETENTION = {
-  runDays: envDays('RETENTION_RUN_DAYS', 0),
-  ledgerDays: envDays('RETENTION_LEDGER_DAYS', 0),
-  raceDays: envDays('RETENTION_RACE_DAYS', 0),
+  runDays: envDays('RETENTION_RUN_DAYS', 90),
+  ledgerDays: envDays('RETENTION_LEDGER_DAYS', 90),
+  raceDays: envDays('RETENTION_RACE_DAYS', 90),
 };
+const RETENTION_DISABLED = Object.entries(RETENTION).filter(([, days]) => days === 0).map(([key]) => key);
+if (RETENTION_DISABLED.length) {
+  const names = RETENTION_DISABLED.map((k) => `RETENTION_${k.replace(/Days$/, '').toUpperCase()}_DAYS=0`).join(', ');
+  console.warn(`⚠️ تقليم البيانات معطّل صراحةً (${names}) — ستنمو الجداول بلا سقف.`);
+}
 const RETENTION_INTERVAL_MS = 6 * 3600_000;
 async function pruneOldData() {
   try {

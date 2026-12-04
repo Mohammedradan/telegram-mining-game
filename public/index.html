@@ -12,8 +12,8 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
   <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <title>Mining Clicker Empire</title>
-  <!-- Telegram WebApp SDK -->
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Telegram WebApp SDK — مؤجَّل (defer) كي لا يعترض العرض؛ يُنفَّذ بعد التحليل وقبل DOMContentLoaded -->
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <!-- Compiled local utilities: the Mini App must not depend on a CSS CDN. -->
   <link rel="stylesheet" href="/game.css?v=2">
   <link rel="stylesheet" href="/app-shell.css?v=2">
@@ -1840,11 +1840,12 @@
       }
     } catch (e) { /* حفظ تالف — نبدأ من جديد */ }
 
-    // Init Telegram WebApp
-    const tg = window.Telegram?.WebApp;
-
-    // Viewport height synchronization lives in app-shell.js; this bootstrap still owns Telegram readiness.
-    if (tg) {
+    // Init Telegram WebApp — السكربت مؤجَّل (defer) فلا يُلتقط WebApp لحظة التحليل:
+    // نُهيّئه عند DOMContentLoaded (السكربت المؤجَّل يُنفَّذ قبله) أو فور توفّره.
+    let tg = window.Telegram?.WebApp;
+    function initTelegramWebApp() {
+      if (tg || !window.Telegram?.WebApp) return;
+      tg = window.Telegram.WebApp;
       tg.ready();
       tg.expand();
       window.AppShell?.syncAppHeight();
@@ -1856,7 +1857,12 @@
       }
     }
 
-    if (!tg) window.AppShell?.syncAppHeight();
+    // Viewport height synchronization lives in app-shell.js; this bootstrap still owns Telegram readiness.
+    if (tg) initTelegramWebApp();
+    else {
+      window.AppShell?.syncAppHeight();
+      document.addEventListener('DOMContentLoaded', initTelegramWebApp);
+    }
 
     // --- DOM Elements ---
     const goldCounter = document.getElementById('gold-counter');
@@ -2031,6 +2037,16 @@
       } else if (op.type === 'reward' || op.type === 'run' || op.type === 'mission' || op.type === 'weekly_mission' || op.type === 'achievement' || op.type === 'quest' || op.type === 'arena') {
         const g = Math.max(0, Math.floor(op.expected || 0));
         s.gold += g; s.totalEarned += g;
+      } else if (op.type === 'sell_ore') {
+        // بيع خام تفاؤلی (H1): نفس قاعدة الخادم — السعر من ملف القواعد المشترك بين الطرفين،
+        // ويُخصَم ما هو متوفر فعلاً؛ السقف اليومي قرار الخادم وحده فيصحّح الحالة عند الاعتماد
+        const price = Math.floor(Number((typeof window !== 'undefined' && window.PlatformRules?.ORES?.[op.key]?.price) || 0));
+        const have = Math.max(0, Math.floor(Number(s.ores?.[op.key]) || 0));
+        const sold = Math.min(have, Math.max(0, Math.floor(Number(op.count) || 0)));
+        if (!(price >= 1) || sold < 1) return;
+        s.ores[op.key] = have - sold;
+        const gold = sold * price;
+        s.gold += gold; s.totalEarned += gold;
       }
     }
 
@@ -3001,6 +3017,9 @@
       if (!serverMode) { alert('بيع الخامات يحتاج اتصالاً بالخادم.'); return; }
       const n = Math.max(1, Math.floor(count || 0));
       if (!(key in ORE_DEFS) || !Number.isFinite(n)) return;
+      // تفاؤل فوري (H1): الخامة تنقص والذهب يزيد لحظياً؛ أول اعتماد للخادم يعيد تطبيق
+      // العملية فوق حالة الخادم عبر applyOpLocally فلا يتراجع العرض عند أول مزامنة
+      applyOpLocally(state, { type: 'sell_ore', key, count: n });
       enqueueOp({ type: 'sell_ore', key, count: n });
       haptic('success');
     }
@@ -3899,7 +3918,12 @@
     renderAchievements();
     setTimeout(resizeAdventureCanvas, 50);
     // جسر منجم المنصّة ينتظر انحسم bootstrap (نجاحاً أو فشلاً) قبل أن يُعرف إن كان للاعب هوية خادمية
-    window.platformReady = bootstrap(); // محاولة المزامنة مع الخادم — عند الفشل نكمل محلياً
+    // السكربت مؤجَّل (defer): نؤجّل الإقلاع حتى DOMContentLoaded ليصل WebApp قبل بناء رؤوس
+    // المصادقة — وإلا اعتُبِر الطلب طلب ضيف داخل تيليجرام. platformReady يبقى وعداً متزامناً
+    // فيقرأه الجسر (.then/await) كما كان.
+    window.platformReady = document.readyState === 'loading'
+      ? new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => { resolve(bootstrap()); }, { once: true }))
+      : bootstrap(); // محاولة المزامنة مع الخادم — عند الفشل نكمل محلياً
     window.platformReady.then(() => {
       window.Guide?.start?.();
       void window.AdvMine?.refreshWorlds?.();

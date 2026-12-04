@@ -35,4 +35,11 @@ services:
         sync: false
       - key: MAX_CLICKS_PER_SEC
         value: "20"
+      # تقليم البيانات القديمة (أيام) — الافتراضي 90؛ 0 يعطّل التقليم ويُنذّر عند الإقلاع
+      - key: RETENTION_RUN_DAYS
+        value: "90"
+      - key: RETENTION_LEDGER_DAYS
+        value: "90"
+      - key: RETENTION_RACE_DAYS
+        value: "90"
       # لا تضف ALLOW_GUEST_AUTH في الإنتاج — الخادم يرفض البدء إن كانت true
