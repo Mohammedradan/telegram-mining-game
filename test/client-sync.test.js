@@ -298,8 +298,10 @@ test('every element the script addresses by id exists in the markup (daily/boost
   for (const id of ['daily-btn', 'boost-btn', 'sync-status', 'missions-list', 'missions-reset', 'weekly-missions-box', 'weekly-missions-list', 'weekly-missions-reset']) assert.ok(ids.has(id), `${id} must exist`);
   assert.match(html, /id="daily-btn" onclick="claimDaily\(\)"/);
   assert.match(html, /id="boost-btn" onclick="activateBoost\(\)"/);
-  assert.match(html, /enqueueOp\(\{ type: 'mission', key, expected: target\.gold \}\)/);
-  assert.match(html, /enqueueOp\(\{ type: 'weekly_mission', key, expected: target\.gold \}\)/);
+  // M1: المطالبة الثلاث تمرّ عبر النواة الموحّدة acceptClaim التي تُرسل العملية بـexpected
+  assert.match(html, /acceptClaim\(target, \{ type: 'mission', key \}, renderMissions/);
+  assert.match(html, /acceptClaim\(target, \{ type: 'weekly_mission', key \}, renderWeeklyMissions/);
+  assert.match(html, /enqueueOp\(\{ \.\.\.op, expected: item\.gold \}\)/);
   // updateUI لا يجب أن ينهار (ويمنع bootstrap) إن غاب عنصر — كان هذا يحدث قبل إصلاح هذه الدفعة
   assert.match(html, /getElementById\('daily-btn'\) \|\| \{\}/);
   assert.match(html, /getElementById\('boost-btn'\) \|\| \{\}/);
@@ -520,4 +522,21 @@ test('sell_ore يُعاد تطبيقه محلياً: خامات تنقص وال�
   assert.equal(s.gold, 10, 'none owned: no-op');
   h.e.applyOpLocally(s, { type: 'sell_ore', key: 'unobtainium', count: 1 });
   assert.equal(s.gold, 10, 'unknown ore key: no-op');
+});
+
+test('sell_all يُعاد تطبيقه محلياً: كل خامة بسعر قواعدها تُحوّل ذهباً والمجهول يبقى', () => {
+  const h = harness();
+  h.ctx.window = { PlatformRules: { ORES: { copper: { price: 2 }, iron: { price: 4 } } } };
+  const s = { gold: 0, totalEarned: 0, ores: { copper: 5, iron: 0, unobtainium: 7 } };
+  h.e.applyOpLocally(s, { type: 'sell_all' });
+  assert.equal(s.ores.copper, 0, 'owned ore is converted');
+  assert.equal(s.ores.iron, 0, 'zero stock stays a zero entry');
+  assert.equal(s.ores.unobtainium, 7, 'a key without a shared price is left untouched');
+  assert.equal(s.gold, 10, '5 copper at 2 each');
+  assert.equal(s.totalEarned, 10, 'totalEarned mirrors gold');
+  h.e.applyOpLocally(s, { type: 'sell_all' });
+  assert.equal(s.gold, 10, 'nothing sellable left: no-op');
+  const empty = { gold: 5, totalEarned: 5, ores: {} };
+  h.e.applyOpLocally(empty, { type: 'sell_all' });
+  assert.equal(empty.gold, 5, 'no ores at all: no-op');
 });

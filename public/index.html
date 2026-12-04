@@ -2114,6 +2114,19 @@
         s.ores[op.key] = have - sold;
         const gold = sold * price;
         s.gold += gold; s.totalEarned += gold;
+      } else if (op.type === 'sell_all') {
+        // M1: بيع كل الخامات تفاؤلياً — بلا سقف محلي؛ الخادم يقتطع بـdailyQuota ويصحّح عند الاعتماد
+        const prices = (typeof window !== 'undefined' && window.PlatformRules?.ORES) || {};
+        let gained = 0;
+        for (const key of Object.keys(s.ores || {})) {
+          const price = Math.floor(Number(prices[key]?.price) || 0);
+          const have = Math.max(0, Math.floor(Number(s.ores[key]) || 0));
+          if (price < 1 || have < 1) continue;
+          s.ores[key] = 0;
+          gained += have * price;
+        }
+        if (gained < 1) return;
+        s.gold += gained; s.totalEarned += gained;
       }
     }
 
@@ -2337,16 +2350,8 @@
       if (!m) { haptic('error'); return; }
       const target = key === 'bonus' ? m.bonus : m.items.find((i) => i.key === key);
       const ready = key === 'bonus' ? target?.ready : target?.done;
-      if (!target || target.claimed || !ready) { haptic('error'); return; }
-      // تفاؤلياً: نعرض الذهب فوراً، والخادم يؤكد (أو يصحح) في المزامنة التالية
-      target.claimed = true;
-      if (key === 'bonus') target.ready = false;
-      state.gold += target.gold; state.totalEarned += target.gold;
-      enqueueOp({ type: 'mission', key, expected: target.gold });
-      haptic('success');
-      renderMissions();
-      updateUI();
-      save();
+      if (!ready) { haptic('error'); return; }
+      acceptClaim(target, { type: 'mission', key }, renderMissions, key === 'bonus' ? (t) => { t.ready = false; } : null);
     }
 
     // 🌟 التبجيل (الدفعة 3ج): المتطلب والمضاعف من prestige-rules.js نفسه الذي يحسب به الخادم؛ هنا عرض وتأكيد بلمستين، والخادم يقرّر
@@ -2430,17 +2435,26 @@
         </div>`;
       }).join('');
     }
-    function claimQuest(id) {
-      const item = serverMode && profile?.quests?.items?.find((i) => i.id === id);
-      if (!item || item.claimed || !item.done) { haptic('error'); return; }
+    // M1: نواة المطالبة التفاؤلية المشتركة (البعثات والأسئلة والأسبوعية) — تحقق وتسعير وإعلان
+    // العملية في مكان واحد، ويبقى الرسم وحده لكل نوع. مقصودة هنا داخل شريحة quests-ui.
+    function acceptClaim(item, op, render, onAccepted) {
+      if (!item || item.claimed) { haptic('error'); return false; }
+      item.claimed = true;
+      onAccepted?.(item);
       // تفاؤلياً: نعرض الذهب فوراً، والخادم يؤكد (أو يصحح) في المزامنة التالية
-      item.claimed = true; profile.quests.claimedCount = (profile.quests.claimedCount || 0) + 1;
       state.gold += item.gold; state.totalEarned += item.gold;
-      enqueueOp({ type: 'quest', id, expected: item.gold });
+      enqueueOp({ ...op, expected: item.gold });
       haptic('success');
-      renderQuests();
+      render?.();
       updateUI();
       save();
+      return true;
+    }
+
+    function claimQuest(id) {
+      const item = serverMode && profile?.quests?.items?.find((i) => i.id === id);
+      if (!item?.done) { haptic('error'); return; }
+      acceptClaim(item, { type: 'quest', id }, renderQuests, () => { profile.quests.claimedCount = (profile.quests.claimedCount || 0) + 1; });
     }
     document.getElementById('quests-list')?.addEventListener('click', (e) => {
       const btn = e.target?.closest?.('[data-quest-claim]');
@@ -2502,15 +2516,8 @@
       if (!w) { haptic('error'); return; }
       const target = key === 'bonus' ? w.bonus : w.items.find((i) => i.key === key);
       const ready = key === 'bonus' ? target?.ready : target?.done;
-      if (!target || target.claimed || !ready) { haptic('error'); return; }
-      target.claimed = true;
-      if (key === 'bonus') target.ready = false;
-      state.gold += target.gold; state.totalEarned += target.gold;
-      enqueueOp({ type: 'weekly_mission', key, expected: target.gold });
-      haptic('success');
-      renderWeeklyMissions();
-      updateUI();
-      save();
+      if (!ready) { haptic('error'); return; }
+      acceptClaim(target, { type: 'weekly_mission', key }, renderWeeklyMissions, key === 'bonus' ? (t) => { t.ready = false; } : null);
     }
 
     function dailyInfoLocal() {
@@ -3093,10 +3100,14 @@
       haptic('success');
     }
     function sellAllOre() {
-      for (const key of Object.keys(ORE_DEFS)) {
-        const n = Math.max(0, Math.floor(state.ores?.[key] || 0));
-        if (n > 0) sellOre(key, n);
-      }
+      // M1: عملية sell_all واحدة بدل N — تطبيق تفاؤل فوري بقاعدة sell_all، والخادم يبيع
+      // بترتيب ORES حتمي ضمن السقف اليومي ويصحّح عند الاعتماد (نفس منطق sell_ore التفاؤلي)
+      const total = Object.keys(ORE_DEFS).reduce((sum, key) => sum + Math.max(0, Math.floor(state.ores?.[key] || 0)), 0);
+      if (total < 1) return;
+      if (!serverMode) { showToast('بيع الخامات يحتاج اتصالاً بالخادم.'); return; }
+      applyOpLocally(state, { type: 'sell_all' });
+      enqueueOp({ type: 'sell_all' });
+      haptic('success');
     }
 
     // name/desc/icon وbase/gain/unit تعرضها ميداليات ونافذة الترقية في تبويب التعدين (عرض فقط)؛ المنطق (apply/growth) لم يتغير

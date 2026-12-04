@@ -1730,3 +1730,39 @@ test('prestige leaves the map alone: base, journey and wins are capital', async 
   const wins = await me(id);
   assert.equal(wins.state.mines.wins[0], 2, 'win counts survive prestige');
 });
+
+test('sell_all: every owned ore sells in one deterministic op, empty stock is rejected', async () => {
+  const id = uid('ore-all');
+  await me(id);
+  const none = await sendOps(id, [{ type: 'sell_all' }]);
+  assert.equal(none.body.results[0].status, 'rejected');
+  assert.equal(none.body.results[0].reason, 'empty');
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.ores = { ...Object.fromEntries(Object.keys(u.state.ores || {}).map((k) => [k, 0])), gold: 5, copper: 10 };
+  });
+  const sold = await sendOps(id, [{ type: 'sell_all' }], { from: 2 });
+  assert.equal(sold.body.results[0].status, 'ok');
+  assert.equal(sold.body.results[0].count, 15, '5 gold + 10 copper');
+  assert.equal(sold.body.results[0].gold, 5 * ORE_PRICES.gold + 10 * ORE_PRICES.copper);
+  assert.equal(sold.body.state.ores.gold, 0);
+  assert.equal(sold.body.state.ores.copper, 0);
+  assert.equal(sold.body.state.gold, 5 * ORE_PRICES.gold + 10 * ORE_PRICES.copper);
+});
+
+test('sell_all: the daily cap slices the batch exactly like sell_ore', async () => {
+  const id = uid('ore-all-cap');
+  await me(id);
+  const day = new Date().toISOString().slice(0, 10);
+  await patchUser(`guest_${id}`, (u) => {
+    u.state.ores = { ...Object.fromEntries(Object.keys(u.state.ores || {}).map((k) => [k, 0])), gold: 100 };
+    u.sync.platformDay = day; u.sync.platformGold = DAILY_GOLD_CAP - ORE_PRICES.gold;
+  });
+  const capped = await sendOps(id, [{ type: 'sell_all' }], { session: 'allcap' });
+  assert.equal(capped.body.results[0].count, 1, 'only the remaining daily quota converts');
+  assert.equal(capped.body.results[0].gold, ORE_PRICES.gold);
+  assert.equal(capped.body.results[0].capped, true);
+  assert.equal(capped.body.state.ores.gold, 99);
+  const blocked = await sendOps(id, [{ type: 'sell_all' }], { session: 'allcap', from: 2 });
+  assert.equal(blocked.body.results[0].status, 'rejected');
+  assert.equal(blocked.body.results[0].reason, 'daily_cap');
+});
