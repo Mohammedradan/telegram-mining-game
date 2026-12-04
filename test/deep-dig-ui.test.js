@@ -196,7 +196,7 @@ test('the art contract: the rock atlas has one square cell per layer, the hero s
   assert.ok(fs.statSync(path.join(dir, 'deep', 'rock-atlas.webp')).size < 120_000, 'the whole atlas stays light (one request for five layers)');
   for (const file of ['deep-dig-ui.js', 'deep-dig-render.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8');
-    for (const m of src.matchAll(/(\/assets\/cave\/[A-Za-z0-9_.\/-]+)\?v=(\d+)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', m[1])), `${file}: ${m[1]} exists`);
+    for (const m of src.matchAll(/(\/assets\/cave\/[A-Za-z0-9_./-]+)\?v=(\d+)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', m[1])), `${file}: ${m[1]} exists`);
   }
 });
 

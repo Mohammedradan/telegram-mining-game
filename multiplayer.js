@@ -136,7 +136,7 @@ function createMultiplayer({ store, authenticate, currentWeekKey, trustProxyHops
 
       // أول رسالة فقط: { type: 'auth', initData } أو { type: 'auth', guest } في وضع التطوير.
       const onHandshake = (raw) => {
-        let msg = null;
+        let msg;
         try { msg = JSON.parse(raw.toString()); } catch (_) { msg = null; }
         if (!msg || typeof msg !== 'object' || msg.type !== 'auth') { try { ws.close(4001, 'auth required'); } catch (_) {} return; }
         const auth = authenticate(typeof msg.initData === 'string' ? msg.initData : '', typeof msg.guest === 'string' ? msg.guest : '');

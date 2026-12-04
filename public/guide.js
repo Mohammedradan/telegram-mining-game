@@ -245,7 +245,7 @@
   // ================= الحفظ المحلي: أي الفصول قرأها اللاعب =================
   // null = لم يُنشأ بعد. لاعب لديه تقدّم قبل هذه الميزة لا تنهال عليه الفصول كلها «جديدة»؛ تُعدّ مقروءة، ويبقى فصل يُفتح بعد ذلك جديداً.
   function loadStore(storage) {
-    let raw = null;
+    let raw;
     try { raw = JSON.parse(storage.getItem(CFG.KEY)); } catch (_) { raw = null; }
     if (!raw || raw.v !== CFG.STORE_VERSION) return null;
     return { v: CFG.STORE_VERSION, seen: [...new Set((Array.isArray(raw.seen) ? raw.seen : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < CHAPTERS.length))].sort((a, b) => a - b), opened: raw.opened === true };
@@ -286,7 +286,7 @@
     const c = codex(snap), sec = ['ores', 'mines', 'gear'].includes(section) ? section : 'ores';
     const nav = [['ores', 'الخامات'], ['mines', 'المناجم'], ['gear', 'المعدات']]
       .map(([id, label]) => `<button type="button" role="tab" class="gd-seg${id === sec ? ' active' : ''}" aria-selected="${id === sec}" data-guide-section="${id}">${label}</button>`).join('');
-    let body = '';
+    let body;
     if (sec === 'ores') {
       body = c.ores.map((o) => o.known
         ? `<article class="gd-entry" data-ore="${esc(o.id)}"><h4>${oreDot(o.id)}${esc(o.name)}</h4>

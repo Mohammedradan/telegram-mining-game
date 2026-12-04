@@ -45,12 +45,12 @@ test('way back: the classic panel opens with a bar that returns to the mine and 
 });
 
 test('behaviour in the page script: enter closes the map and reveals the panel, leave pauses the round, neither touches a race', () => {
-  const open = /function openClassic\(\) \{([\s\S]*?)\n    \}/.exec(html)[1];
+  const open = /function openClassic\(\) \{([\s\S]*?)\n {4}\}/.exec(html)[1];
   assert.ok(open.indexOf("race.inRace) return;") >= 0 && open.indexOf('race.inRace) return;') < open.indexOf('minesClose()'), 'a race in progress is never left, checked first');
   assert.match(open, /minesClose\(\);\s*\n\s*window\.PlatformGame\?\.showLegacy\?\.\(\);/);
   assert.match(open, /updateClassicDaily\(\); updateAdventureUI\(\);/);
   assert.match(open, /getElementById\('game-overlay-btn'\)\?\.focus/, 'focus lands on "play"');
-  const leave = /function leaveClassic\(\) \{([\s\S]*?)\n    \}/.exec(html)[1];
+  const leave = /function leaveClassic\(\) \{([\s\S]*?)\n {4}\}/.exec(html)[1];
   assert.ok(leave.indexOf('race.inRace) return;') >= 0 && leave.indexOf('race.inRace) return;') < leave.indexOf('showPlatform'), 'a race is not left through the way back either');
   assert.match(leave, /if \(adv\.running && !adv\.paused\) setAdventurePaused\(true\);/, 'a round in progress is paused, not abandoned');
   assert.ok(leave.indexOf('setAdventurePaused(true)') < leave.indexOf('showPlatform'), 'paused before the scene changes');
@@ -66,14 +66,14 @@ test('behaviour in the page script: enter closes the map and reveals the panel, 
 test('the purse: adopted from every server reply, shown, and used to show what a round will really pay', () => {
   assert.match(html, /if \(data\.dailyGold && Number\.isFinite\(data\.dailyGold\.remaining\)\) profile\.dailyGold = data\.dailyGold;/);
   assert.match(html, /if \(typeof updateClassicDaily === 'function'\) updateClassicDaily\(\);/, 'every adopted state refreshes the bar and the card');
-  const upd = /function updateClassicDaily\(\) \{([\s\S]*?)\n    \}/.exec(html)[1];
+  const upd = /function updateClassicDaily\(\) \{([\s\S]*?)\n {4}\}/.exec(html)[1];
   assert.match(upd, /classic-left/); assert.match(upd, /adv-daily/);
   assert.match(upd, /سقف اليوم المشترك: متبقٍ \$\{fmt\(d\.remaining\)\} من \$\{fmt\(d\.cap\)\}/);
   assert.match(upd, /bar && bar\.textContent !== line/, 'the bar is written only when its text changed (the panel redraws every frame)');
   assert.match(upd, /left && left\.textContent !== text/, 'and so is the card');
   // reward preview: never more than the room that is left, and the purse is kept in step until the server's reply
   assert.match(html, /const classicRoom = \(\) => \{ const d = classicPurse\(\); return d \? Math\.max\(0, d\.remaining\) : Infinity; \};/, 'unknown purse = no prediction, the server still decides');
-  const purse = /const classicPurse = \(\) => \{([\s\S]*?)\n    \};/.exec(html)[1];
+  const purse = /const classicPurse = \(\) => \{([\s\S]*?)\n {4}\};/.exec(html)[1];
   assert.match(purse, /if \(!d \|\| !Number\.isFinite\(d\.remaining\)\) return null;/);
   assert.match(purse, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/, 'the day is UTC, like the server\'s');
   assert.match(purse, /return d\.day === day \? d : \{ day, used: 0, cap: d\.cap, remaining: d\.cap \};/, 'yesterday\'s purse is a full purse today');
@@ -81,7 +81,7 @@ test('the purse: adopted from every server reply, shown, and used to show what a
   assert.match(upd, /const d = classicPurse\(\);/, 'the bar and the card read the same normalised purse');
   assert.match(adventure, /\(cut \? `<span class="text-sky-300">سقف الذهب اليوم مشترك مع المناجم وبيع الخامات: \$\{reward \? `دُفع لك الباقي فقط \(\$\{reward\} من \$\{claimed\}\)` : `لا ذهب إضافي اليوم \(كان \$\{claimed\}\)`\} — يتجدّد \$\{classicResetTime\(\)\}<\/span><br>` : ''\)/);
   // the reset time is shown in the player's own clock: the purse refills at 00:00 UTC
-  const reset = /function classicResetTime\(\) \{([\s\S]*?)\n    \}/.exec(html)[1];
+  const reset = /function classicResetTime\(\) \{([\s\S]*?)\n {4}\}/.exec(html)[1];
   assert.match(reset, /Date\.UTC\(d\.getUTCFullYear\(\), d\.getUTCMonth\(\), d\.getUTCDate\(\) \+ 1\)/);
   assert.match(reset, /toLocaleTimeString\('ar'/);
 });

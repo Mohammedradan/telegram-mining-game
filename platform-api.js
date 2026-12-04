@@ -36,7 +36,7 @@ function dailyGoldView(sync, at = Date.now()) {
 
 // لقطة إعداد الجولة المخزّنة (المنجم + مستويات المعدات). جولات ما قبل المرحلة 3 بلا لقطة = الإعداد الافتراضي.
 function configOfRun(run) {
-  let raw = null;
+  let raw;
   try { raw = run?.config_json ? JSON.parse(run.config_json) : null; } catch { raw = null; }
   return Rules.normalizeConfig(raw);
 }

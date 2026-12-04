@@ -44,6 +44,10 @@ jobs:
         run: npm ci
       - name: Check JavaScript syntax
         run: npm run build
+      # L2 من تدقيق 2026-12-03: مراجع المفقودة (مثل فجوة sell_ore) لا تصل إلى CI —
+      # فحص أسلوب إضافي + السكربتات المضمّنة داخل index.html.
+      - name: Lint (ESLint + inline scripts)
+        run: npm run lint
       - name: Run test suite
         run: |
           set +e

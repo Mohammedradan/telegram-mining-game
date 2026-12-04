@@ -136,7 +136,7 @@ test('the requirement rises with every level, all ten are reachable in turn, and
   }
   // the top: any amount of stock, still refused
   await patchUser(n, own(5_000, 2_000, 10));
-  const top = await sendOps(n, [{ type: 'prestige' }], { session: 'ladder', from: seq++ });
+  const top = await sendOps(n, [{ type: 'prestige' }], { session: 'ladder', from: seq });
   assert.deepEqual([top.body.results[0].status, top.body.results[0].reason, top.body.results[0].need], ['rejected', 'max', null]);
   assert.equal(top.body.state.prestige, 10); assert.equal(top.body.state.owned.bot, 5_000, 'nothing is reset at the top');
   assert.equal(top.body.state.passiveIncome, (5_000 + 5 * 2_000) * 2 * 5, 'level 10 doubles the income: (bots×5 + rigs×25) × 2');

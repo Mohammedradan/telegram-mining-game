@@ -484,7 +484,7 @@
     c.setTransform(scale, 0, 0, sy, 0, yTop);
 
     // subtle screen shake
-    let shakeX = 0, shakeY = 0;
+    let shakeX, shakeY;
     if (shake > 0 && !reduced) {
       shakeX = (Math.random() - 0.5) * shake * 12;
       shakeY = (Math.random() - 0.5) * shake * 8;

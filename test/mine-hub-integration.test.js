@@ -99,7 +99,7 @@ test('phase 2 floor navigation: the climb button, the shaft highlight and the ca
   assert.match(dig, /traversal\.climbing \? \(traversal\.ladder \? 'ladder' : 'lift'\) : ''/, 'the shaft in use comes from the traversal result');
   assert.match(dig, /function hubClimb\(kind\) \{[\s\S]*?hubScene\.setClimb\(kind\);/, 'climb changes push to the scene');
   assert.match(dig, /climbHold, stick:/, 'inspect exposes the hold for the browser tests');
-  assert.match(dig, /climbHold = false;\n    pendingShow = 0;/, 'a halt releases the climb hold with every other input');
+  assert.match(dig, /climbHold = false;\n {4}pendingShow = 0;/, 'a halt releases the climb hold with every other input');
   // المشهد: setClimb يوسم البئر المشغول
   const scene = read('public', 'mine-hub-scene.js');
   assert.match(scene, /function setClimb\(kind\) \{[\s\S]*?ds\.climbing = k \? '1' : '0';[\s\S]*?ds\.shaft = k;/, 'setClimb marks the shaft in use');

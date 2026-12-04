@@ -297,7 +297,7 @@ const backdate = (id, ticks) => {
   return true;
 };
 
-test('V10 journey: gear → duel loss → duel win → reward → exit/return → mining untouched', { skip: Boolean(url) ? 'needs sqlite to backdate the run clock' : false }, async () => {
+test('V10 journey: gear → duel loss → duel win → reward → exit/return → mining untouched', { skip: url ? 'needs sqlite to backdate the run clock' : false }, async () => {
   const uid = `guest_${journeyGuest}`;
   // (1) أول طلب يُنشئ الحفظ، ثم تُرقَّى المعدات فيه (الفأس/الدرع/المثقاب إلى 2)
   const first = await jpost('start', { zone: 0, mode: 'duel', resume: false });

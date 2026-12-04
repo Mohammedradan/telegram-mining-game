@@ -432,7 +432,7 @@ test('the cave art is real: scene, hero and ore sprite sheets and medal icons ex
   assert.ok(!fs.existsSync(path.join(dir, 'ore.webp')), 'the single-frame ore image was replaced by the sheet');
   // the shop table is the page's own code, run: each upgrade's window metadata must match what apply() really adds (since prestige a bot or a rig
   // adds 5 or 25 times the level's multiplier, so desc and gain are getters; the old regex over literal numbers could not see that)
-  const table = /const UPGRADES = (\{[\s\S]*?\n    \});\n\n    function buyUpgrade/.exec(html)[1];
+  const table = /const UPGRADES = (\{[\s\S]*?\n {4}\});\n\n {4}function buyUpgrade/.exec(html)[1];
   const PrestigeRules = require('../public/prestige-rules');
   const fmtRate = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 });
   const vmx = require('node:vm');
@@ -533,7 +533,7 @@ test('clicker.css honours reduced motion, never animates the size of a tap targe
   assert.doesNotMatch(css + read('public', 'cave.css'), /@keyframes ck-ready/);
   assert.match(read('public', 'cave.css'), /@keyframes cv-shine/);
   for (const [file, sel] of [[css, '.ck-boost'], [css, '.ck-go'], [css, '.ck-btn'], [css, '.ck-sound'], [css, '.ck-node'], [read('public', 'cave.css'), '.cv-btn']]) {
-    const rule = file.match(new RegExp(`(?:^|\\n)${sel.replace(/[.\[\]]/g, '\\$&')} \\{[^}]*\\}`));
+    const rule = file.match(new RegExp(`(?:^|\\n)${sel.replace(/[.[\]]/g, '\\$&')} \\{[^}]*\\}`));
     assert.ok(rule, `${sel} rule`);
     assert.doesNotMatch(rule[0], /animation:/, `${sel} itself must not animate`);
   }
@@ -631,7 +631,7 @@ test('cave art is cached for a week, which is only safe because every reference 
   const sources = { 'index.html': html, 'clicker.css': css, 'platform.css': read('public', 'platform.css'), 'cave.css': read('public', 'cave.css'), 'cave-art.js': read('public', 'cave-art.js'), 'clicker-fx.js': fxSource, 'deep-dig-ui.js': read('public', 'deep-dig-ui.js'), 'guide.js': read('public', 'guide.js') };
   let refs = 0;
   for (const [name, text] of Object.entries(sources)) {
-    for (const m of text.matchAll(/\/assets\/cave\/[A-Za-z0-9_.\/-]*/g)) {
+    for (const m of text.matchAll(/\/assets\/cave\/[A-Za-z0-9_./-]*/g)) {
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 4);
       const directoryPrefix = m[0].endsWith('/'); // e.g. BASE = '/assets/cave/icons/' — the file name and ?v= are appended in code
       assert.ok(directoryPrefix || after.startsWith('?v='), `${name}: ${m[0]} must carry ?v=<n> (immutable cache), saw "${after}"`);
@@ -641,7 +641,7 @@ test('cave art is cached for a week, which is only safe because every reference 
   assert.ok(refs >= 10, `found the art references (${refs})`);
   // the same number everywhere, so a bump is one search-and-replace
   const versions = new Set();
-  for (const text of Object.values(sources)) for (const m of text.matchAll(/\/assets\/cave\/[A-Za-z0-9_.\/-]+\?v=(\d+)/g)) versions.add(m[1]);
+  for (const text of Object.values(sources)) for (const m of text.matchAll(/\/assets\/cave\/[A-Za-z0-9_./-]+\?v=(\d+)/g)) versions.add(m[1]);
   assert.ok(versions.size <= 1, `art version numbers disagree: ${[...versions]}`);
 });
 

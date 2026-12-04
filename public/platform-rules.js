@@ -1700,7 +1700,7 @@
   const capture = Capture.create({ createSimulation: create, step, duel: DUEL, input: INPUT });
 
   return {
-    BOSS_SLOTS, MAX_SEGMENTS, combatGear, combatAdvice, arenaAxeBonus, RIVALS, rivalFor,
+    BOSS_SLOTS, MAX_SEGMENTS, combatGear, combatAdvice, arenaAxeBonus,
     motion: Object.freeze({ updateJumpWindow, applyJump, moveActor }),
     VERSION, FPS, DT, MAX_TICKS, INPUT, CHARACTERS, capture, duelHintPlan, HINT_TIMING, PAD, stickDir, padMask, LEVEL, LEVELS, levelFor, seedFromId, layoutFor, create, step, replay, overlap, activeHazard, canExit, cameraFor,
     rewardFor, rewardBreakdown, rewardCap, completionBonus, RUN_REWARD, BAT, oreSummary, oreAward, milestoneList, milestoneOres, ORES, MILESTONES, MILESTONE_GOLD,
