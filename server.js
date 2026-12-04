@@ -264,7 +264,7 @@ function deriveStats(s) {
 // تعزيز، مكافأة جولة) بأرقام تسلسلية لكل جلسة، والخادم يحاكي القيود الفيزيائية
 // (الطاقة وتجددها، معدل النقر، الأسعار المشتقة، نافذة التعزيز) ويتجاهل التكرار.
 // ---------------------------------------------------------------------------
-const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw', 'travel_mine']);
+const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'sell_all', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw', 'travel_mine']);
 // جولة مغامرة: الوضع يحدد المدة القصوى وسقف المكافأة ومعاملها (مطابق للواجهة)
 const ADV_RUN_MODES = {
   classic: { maxSec: 60, scale: 1, cap: 100 },
@@ -916,6 +916,37 @@ function applyOps(user, session, ops, now, ctx = {}) {
         Object.assign(r, { count: sold, gold, ore: op.key, capped: quota.capped && sold < wanted,
           dailyRemaining: Math.max(0, quota.remaining + (wanted - sold) * price) });
         detail = { ore: op.key, count: sold, gold, dailyRemaining: r.dailyRemaining };
+        break;
+      }
+      case 'sell_all': {
+        // M1: بيع كل الخامات في عملية واحدة — ترتيب ORES حتمي (كما sell_prod) وسقف dailyQuota
+        // المشترك يُوزَّع على الأنواع حتى ينفد. الرفض فارغ إن لم يكن هناك ما يُباع، أو daily_cap
+        // إن لم يسع السقف وحداً واحداً.
+        const ores = s.ores || {};
+        const oreOrder = Object.keys(PlatformRules.ORES);
+        const ordered = oreOrder.filter((k) => Math.floor(Number(ores[k]) || 0) > 0)
+          .concat(Object.keys(ores).filter((k) => Math.floor(Number(ores[k]) || 0) > 0 && oreOrder.indexOf(k) < 0).sort());
+        if (!ordered.length) { r.status = 'rejected'; r.reason = 'empty'; break; }
+        let fullValue = 0;
+        for (const k of ordered) fullValue += (ORE_PRICES[k] || 0) * Math.floor(Number(ores[k]) || 0);
+        if (fullValue < 1) { r.status = 'rejected'; r.reason = 'empty'; break; }
+        const quota = dailyQuota(sync, fullValue, now);
+        let remaining = Math.floor(quota.gold);
+        const sold = {}; let gold = 0; let count = 0;
+        for (const k of ordered) {
+          const price = ORE_PRICES[k];
+          if (!price) continue;
+          const have = Math.floor(Number(ores[k]) || 0);
+          const n = Math.min(have, Math.floor(remaining / price));
+          if (n >= 1) { sold[k] = n; remaining -= n * price; gold += n * price; count += n; s.ores[k] = have - n; }
+        }
+        if (gold < 1) { r.status = 'rejected'; r.reason = 'daily_cap'; r.dailyRemaining = quota.remaining; break; }
+        s.gold += gold; s.totalEarned += gold;
+        sync.platformGold = (Number(sync.platformGold) || 0) + gold;
+        goldDelta = gold;
+        Object.assign(r, { count, gold, byOre: sold, capped: gold < fullValue,
+          dailyRemaining: Math.max(0, quota.remaining + (fullValue - gold)) });
+        detail = { count, gold, byOre: sold, capped: r.capped, dailyRemaining: r.dailyRemaining };
         break;
       }
       case 'sell_prod': {
