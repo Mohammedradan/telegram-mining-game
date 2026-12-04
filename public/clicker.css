@@ -1406,3 +1406,20 @@ body.ck-cave .ck-sound { display: grid; }
 .map-travel-btn:active{transform:scale(.97)}
 .map-node--road .map-travel-btn{display:none}
 @media(max-width:380px){.map-path{padding:8px 10px 2px}.map-node__stats{gap:3px 8px}}
+
+/* ── المرحلة 7: تخطيطات الاستجابة — رسائل اللوحات في الأفقي القصير، جسم الخط
+   قابل للتمرير بدل الاقتصاص، ودرب الجبال أفقي في العرض الأفقي العريض ── */
+/* جسم لوحة الخط: flow+links+actions تتمرر عمودياً بدل أن تُقص (غلاف ws-overlay overflow:hidden) */
+.chain-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding-bottom:4px}
+/* الأفقي القصير: قاعدة platform.css تخفي كل ws-note (لمسرح المنصات) — ردود فعل اللوحات
+   الأربع وشريط القافلة مستثناة، بمقاس مضغوط يبقى مقروءاً فوق الأزرار */
+@media (max-height: 520px) {
+  #crew-note, #yard-note, #chain-note, #mine-map-note { display: block; font-size: 9px; line-height: 1.4; margin: 2px 12px; }
+  #map-road:not([hidden]) { display: block; font-size: 9.5px; margin: 2px 12px 0; padding: 4px 9px; }
+}
+/* العرض الأفقي العريض: درب الجبال أفقي — ست عقد بصفٍّ واحد وتمرير أفقي، والوصلات خطوط قصيرة */
+@media (orientation: landscape) and (min-width: 700px) {
+  .map-path { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: none; padding: 6px 12px 10px; }
+  .map-connector { align-self: center; flex: none; width: 16px; height: 2px; background: repeating-linear-gradient(90deg, #6b5836 0 3px, transparent 3px 6px); }
+  .map-node { flex: none; width: 232px; }
+}
