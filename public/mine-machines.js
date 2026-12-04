@@ -4,11 +4,13 @@
    ويضيف الخام (نفس عقدة mine-workers.js وmine-machinery-api.js). الأسعار والتآكل والسقوف
    تُحسب من هنا ولا تُقبل من العميل أبداً.
 
-   ملاحظة توازن موثقة: كل آلة تنتج دوراً كل 6 دقائق بخام النوع مضروباً في قوة المستوى
+   ملاحظة توازن موثقة: كل آلة إنتاج دورها كل 6 دقائق بخام النوع مضروباً في قوة المستوى
    وكفاءة الحالة (condition/100)، والسقف اليومي المشترك 90 بين كل آلات الساحة — سقف مضاد
    لصيد الخمول كما في العمال (60) ووردية الآلات (120). التآكل يُستهلك مع الدورات المنفَّذة،
    وحالة ≤ 20 تعطّل الآلة (توقف إنتاج حتى الصيانة)، والعطل يصفّر مؤقّت الاستحقاق.
-   إسناد الآلات لمناجم معيّنة وسلسلة الإنتاج الكاملة (استخراج→جمع→نقل→تخزين→معالجة) المرحلة 5. */
+   المرحلة 5: ثلاث آلات استخراج فقط (مثقّب/حفّارة/منصة حفر) تدفع خاماً لحفرة خط الإنتاج؛
+   والخمس الباقية (عربة/سير/مصعد/مهرس/معالج) آلات سلسلة تساهم بمستواها في نبض وصلتها
+   (انظر public/mine-production.js) وتُصان من التآكل كما هي. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.MineMachines = factory();
@@ -21,6 +23,17 @@
   const MACHINE_DAILY_CAP = 90;           // سقف خام يومي مشترك لكل الساحة
   const MAX_CLAIM_INTERVALS = 6;          // 36 دقيقة غياب قابلة للاسترداد كحد أقصى (منع التخزين)
   const WEAR_BREAK = 20;                  // حالة ≤ هذا الحد = معطلة (توقف إنتاج حتى الصيانة)
+
+  // المرحلة 5 — موقع كل نوع في سلسلة الإنتاج: ثلاث آلات استخراج (تدفع خاماً لحفرة الخط)،
+  // وخمس آلات سلسلة لا تستخرج بل تسرّع وصلات الخط (تُساهم بمستواها في نبض وصلتها)
+  const TYPE_LINK = Object.freeze({
+    drill: 'extract', excavator: 'extract', rig: 'extract',
+    cart: 'collect', conveyor: 'collect',
+    elevator: 'transport',
+    crusher: 'process', processor: 'process',
+  });
+  const typeLink = (typeId) => TYPE_LINK[String(typeId || '').toLowerCase()] || null;
+  const isProducer = (typeId) => typeLink(typeId) === 'extract';
 
   // الأنواع الثمانية: الاستخراج والحفر والهدم والنقل والرفع والمعالجة. baseYield = خام/دورة مستوى 1 بحالة 100.
   const MACHINES = Object.freeze([
@@ -143,33 +156,44 @@
 
   // محاكاة دورات: كل دورة تُحاسب بكفاءتها اللحظية (التآكل يخفض الخام دورة بعد دورة)،
   // والآلة تتوقف عن الإنتاج لحظة بلوغ حالة العطل. ran = عدد الدورات المنفَّذة فعلياً.
-  function runCycles(machine, intervals) {
+  // opts (المرحلة 5، اختيارية): boost = مضاعف إنتاج مشغّلي الآلات (≥1)، وwearDelta = صافي
+  // التآكل بالدورة بعد صيانة الميكانيكي (افتراضياً -type.wear؛ قيمة موجبة = تصليح تدريجي)
+  function runCycles(machine, intervals, opts = {}) {
     const base = normalizeMachine(machine);
     if (!base) return { ore: 0, ran: 0, condition: 0, broken: false };
     const n = Math.max(0, int(intervals, 0));
     if (base.condition <= WEAR_BREAK) return { ore: 0, ran: 0, condition: base.condition, broken: true };
     if (n < 1) return { ore: 0, ran: 0, condition: base.condition, broken: false };
     const type = machineById(base.type);
+    const boost = Math.max(1, Number(opts.boost) || 1);
+    const wearDelta = opts.wearDelta === undefined ? -type.wear : Math.max(-100, Number(opts.wearDelta) || 0);
     let ore = 0; let ran = 0;
+    let condition = base.condition;
     for (let k = 0; k < n; k++) {
-      const condition = base.condition - k * type.wear;
       if (condition <= WEAR_BREAK) break;
-      ore += yieldAt(type, base.level, condition);
+      // الخام الخام (بلا تقريب) × التعزيز ثم التقريب مرة واحدة — التقريب المزدوج تضخّم التعزيز
+      const raw = type.baseYield * powerOf(base.level) * ((condition <= WEAR_BREAK ? 0 : condition) / 100);
+      ore += Math.max(1, Math.round(raw * boost));
       ran = k + 1;
+      condition += wearDelta;
     }
-    const condition = Math.max(0, base.condition - ran * type.wear);
+    condition = Math.max(0, Math.min(100, condition));
     return { ore, ran, condition, broken: condition <= WEAR_BREAK };
   }
 
-  // إنتاج آلة: خام + استهلاك تآكل الدورات المنفَّذة (نسخة جديدة — السجل الأصلي لا يُعدَّل)
-  function applyProduction(machine, ore, ran) {
+  // إنتاج آلة: خام + استهلاك تآكل الدورات المنفَّذة (نسخة جديدة — السجل الأصلي لا يُعدَّل).
+  // condition اختيارية (المرحلة 5): حين يحسب runCycles صافياً بالتآكل/الصيانة يُمرر صريحاً
+  function applyProduction(machine, ore, ran, condition) {
     const base = normalizeMachine(machine);
     if (!base) return null;
     const type = machineById(base.type);
     const amount = Math.max(0, int(ore, 0));
     const cycles = Math.max(0, int(ran, 0));
-    const condition = type ? Math.max(0, base.condition - cycles * type.wear) : base.condition;
-    return { ...base, produced: base.produced + amount, condition };
+    const explicit = Number.isFinite(Number(condition)) && Number(condition) >= 0;
+    const nextCondition = explicit
+      ? clamp(int(condition, 0), 0, 100)
+      : (type ? Math.max(0, base.condition - cycles * type.wear) : base.condition);
+    return { ...base, produced: base.produced + amount, condition: nextCondition };
   }
 
   function machineView(machine, at = 0) {
@@ -180,13 +204,16 @@
     const status = m.condition <= WEAR_BREAK ? 'broken' : 'working';
     const elapsed = Math.max(0, (Number(at) || 0) - m.lastRunAt);
     const waitMs = Math.max(0, MACHINE_INTERVAL_MS - elapsed);
+    const link = typeLink(m.type);
     return {
       id: m.id, type: m.type, typeName: type ? type.name : m.type, icon: type ? type.icon : 'i-gear',
       serial: m.serial, level: m.level, power: +powerOf(m.level).toFixed(2),
       condition: m.condition, efficiency: +eff.toFixed(2), yield: yieldOf(m),
       status, produced: m.produced,
+      // المرحلة 5: موقع الآلة في السلسلة — 'extract' تنتج خاماً، وغير ذلك تسرّع وصلة خط
+      link, producer: link === 'extract',
       upgradeCost: upgradeCost(m), serviceCost: serviceCost(m),
-      nextOreInSeconds: status === 'working' ? Math.ceil(waitMs / 1000) : 0,
+      nextOreInSeconds: status === 'working' && link === 'extract' ? Math.ceil(waitMs / 1000) : 0,
     };
   }
 
@@ -202,7 +229,7 @@
     });
     const views = machines.map((m) => machineView(m, now)).filter(Boolean);
     const broken = views.filter((v) => v.status === 'broken').length;
-    const waits = views.filter((v) => v.status !== 'broken').map((v) => v.nextOreInSeconds).filter((n) => n > 0);
+    const waits = views.filter((v) => v.status !== 'broken' && v.producer).map((v) => v.nextOreInSeconds).filter((n) => n > 0);
     return {
       count, max: MAX_MACHINES,
       daily: { day: typeof ctx.day === 'string' ? ctx.day : '', produced: Math.max(0, int(ctx.producedToday, 0)), cap: MACHINE_DAILY_CAP },
@@ -213,7 +240,7 @@
 
   return Object.freeze({
     MAX_MACHINES, MAX_LEVEL, MACHINE_INTERVAL_MS, MACHINE_DAILY_CAP, MAX_CLAIM_INTERVALS, WEAR_BREAK,
-    MACHINES,
+    MACHINES, TYPE_LINK, typeLink, isProducer,
     machineById, dayKey, buyCost, powerOf, efficiencyOf, yieldAt, yieldOf, upgradeCost, serviceCost,
     createMachine, normalizeMachine, normalizeFleet, runCycles, applyProduction, machineView, fleetView,
   });

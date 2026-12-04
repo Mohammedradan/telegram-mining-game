@@ -956,6 +956,8 @@ async function main() {
     await settle(page);
     await page.evaluate(() => MineCrewPanel.pull());
     await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '1'; }, null, { timeout: 5000 });
+    // سباق زمني معروف: إعادة الرسم قد تسبق القراءة — ننتظر انقلاب الحالة بدل قراءتها فوراً
+    await page.waitForFunction(() => document.querySelector('.crew-row-status')?.textContent === 'يعمل', null, { timeout: 8000 });
     const assigned = await page.evaluate(() => ({
       zone: state.sync.workers.find((w) => w.id && w.zone === 0)?.zone,
       status: document.querySelector('.crew-row-status')?.textContent,
@@ -1031,6 +1033,68 @@ async function main() {
     assert.equal(upgraded.condition, 100, 'upgrading never touches condition');
     await page.evaluate(() => { MineMachineYard.close(); });
     report.machineYard = { panel: true, buy: true, upgrade: true, scene: true };
+
+    // ---- المرحلة 5: لوحة خط الإنتاج — تدفق المخزون الأربعة ونبضات الوصل الثلاث، والبيع الفارغ يُرفض بلغة اللوحة ----
+    await page.evaluate(() => { MineProductionPanel.show(); });
+    await page.waitForFunction(() => !document.getElementById('chain-overlay').hidden
+      && document.querySelectorAll('#chain-flow .chain-card').length === 4
+      && document.querySelectorAll('#chain-links .chain-link').length === 3, null, { timeout: 8000 });
+    const chainPanel = await page.evaluate(() => ({
+      flow: [...document.querySelectorAll('#chain-flow .chain-card')].map((c) => c.dataset.chainStock),
+      links: [...document.querySelectorAll('#chain-links .chain-link')].map((l) => l.dataset.chainLink),
+      arrows: document.querySelectorAll('#chain-flow .chain-arrow').length,
+      ingots: document.getElementById('chain-ingots').textContent,
+      sellDisabled: document.getElementById('chain-sell').disabled,
+      shipDisabled: document.getElementById('chain-ship').disabled,
+      sellValue: document.getElementById('chain-sell-value').textContent,
+      badgeHidden: document.getElementById('chain-badge').hidden,
+    }));
+    assert.deepEqual(chainPanel.flow, ['pit', 'staging', 'store', 'ingots'], 'the flow shows the four stockpiles in order');
+    assert.deepEqual(chainPanel.links, ['collect', 'transport', 'process'], 'the three chain links pulse in order');
+    assert.equal(chainPanel.arrows, 3, 'arrows connect the four flow cards');
+    assert.equal(chainPanel.ingots, '0', 'nothing has been refined yet');
+    assert.equal(chainPanel.sellDisabled, true, 'no ingots means no sale');
+    assert.equal(chainPanel.shipDisabled, true, 'an empty store means no shipping');
+    assert.equal(chainPanel.sellValue, '0 🪙', 'the sale button shows the server-side ingot value');
+    assert.equal(chainPanel.badgeHidden, true, 'the badge stays hidden with no ingots');
+    // الاستلام بلا نبضات مستحقة: الخادم يرفض بلغة الانتظار واللوحة تعرض الملاحظة
+    await page.evaluate(() => { document.getElementById('chain-claim').click(); });
+    await page.waitForFunction(() => document.getElementById('chain-note').textContent.length > 0, null, { timeout: 8000 });
+    // بيع السبائك الفارغ عبر المسار الحقيقي: عملية مزامنة → رفض خادمي «empty» → ملاحظة اللوحة
+    await page.evaluate(() => { enqueueOp({ type: 'sell_prod' }); });
+    await settle(page);
+    await page.waitForFunction(() => /لا يوجد ما يُباع/.test(document.getElementById('chain-note').textContent), null, { timeout: 8000 });
+    await page.evaluate(() => { MineProductionPanel.close(); });
+    report.chainPanel = { panel: true, flow: true, links: true, claim: true, reject: true };
+
+    // ---- المرحلة 6: خريطة المناجم — ست عقد على درب الجبال، القاعدة معلَّمة والمقفلة بشروطها، ورفض القافلة للمقفل خادمي ----
+    await page.evaluate(() => { MineMapPanel.show(); });
+    await page.waitForFunction(() => !document.getElementById('mine-map-overlay').hidden
+      && document.querySelectorAll('#mine-map-path .map-node').length === 6, null, { timeout: 8000 });
+    const mapPanel = await page.evaluate(() => ({
+      nodes: document.querySelectorAll('#mine-map-path .map-node').length,
+      base: document.querySelector('#mine-map-path .map-node--base')?.dataset.mineZone,
+      locked: document.querySelectorAll('#mine-map-path .map-node--locked').length,
+      connectors: document.querySelectorAll('#mine-map-path .map-connector').length,
+      home: document.getElementById('map-base-name').textContent,
+      level: document.getElementById('map-base-level').textContent,
+      roadHidden: document.getElementById('map-road').hidden,
+      badgeHidden: document.getElementById('map-badge').hidden,
+    }));
+    assert.equal(mapPanel.nodes, 6, 'the mountain road carries all six mines');
+    assert.equal(mapPanel.base, '0', 'a player without wins bases at the stone mine');
+    assert.equal(mapPanel.locked, 5, 'every deeper mine stays locked until the previous one is won');
+    assert.equal(mapPanel.connectors, 5, 'five connectors link the six nodes');
+    assert.ok(mapPanel.home.length > 0, 'the header names the base mine');
+    assert.equal(mapPanel.level, 'المستوى 1', 'no wins means level one');
+    assert.equal(mapPanel.roadHidden, true, 'no journey means no road banner');
+    assert.equal(mapPanel.badgeHidden, true, 'no journey means no badge');
+    // السفر إلى منجم مقفل: الرفض خادمي («locked») واللوحة تعرضه بلغة اللاعب
+    await page.evaluate(() => { enqueueOp({ type: 'travel_mine', id: '1' }); });
+    await settle(page);
+    await page.waitForFunction(() => /مقفل/.test(document.getElementById('mine-map-note').textContent), null, { timeout: 8000 });
+    await page.evaluate(() => { MineMapPanel.close(); });
+    report.mineMap = { panel: true, nodes: true, locked: true, reject: true };
 
     // ---- المرحلة 2: التنقل بين الطوابق — زر اللمس يصعد فعلياً عبر مسار MineWorld القائم، والقفص والبئر يتبعانه ----
     await page.evaluate(() => { DigSite.debug.setMineProgress(0); DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false); });
@@ -1135,11 +1199,12 @@ async function main() {
     await rm.ctx.close();
 
     // ---------------------------------------------------------------- other screens: nothing overflows, everything reachable
-    // المقاسات المطلوبة صريحًا: هواتف رأسية شائعة (320/360/375/390) + الأفقي القصير (844×390) + لوحي/مكتبي.
+    // المقاسات السبعة المطلوبة صريحًا في المرحلة 7: هواتف رأسية (320×568، 360×800، 390×844، 412×915)
+    // + أفقي قصير (844×390، 915×412) + لوحي/مكتبي (1280×800).
     for (const viewport of [
-      { width: 320, height: 568 }, { width: 360, height: 740 }, { width: 360, height: 800 },
-      { width: 375, height: 667 }, { width: 375, height: 812 }, { width: 390, height: 844 },
-      { width: 844, height: 390 }, { width: 821, height: 934 }, { width: 1280, height: 800 },
+      { width: 320, height: 568 }, { width: 360, height: 800 }, { width: 390, height: 844 },
+      { width: 412, height: 915 }, { width: 844, height: 390 }, { width: 915, height: 412 },
+      { width: 1280, height: 800 },
     ]) {
       const tag = `${viewport.width}x${viewport.height}`;
       const v = await open(viewport);
@@ -1209,6 +1274,33 @@ async function main() {
         return { ringBottom: ring.bottom, ctaTop: cta.top, ctaBottom: cta.bottom, vh: innerHeight, nodesOn: nodes.every((n) => n.left >= 0 && n.right <= innerWidth && n.top >= 0 && n.bottom <= innerHeight), count: nodes.length, hero: document.getElementById('ws-hero').naturalWidth > 0 }; });
       assert.ok(ws.count === 8 && ws.nodesOn && ws.hero && ws.ringBottom <= ws.ctaTop + 1 && ws.ctaBottom <= ws.vh + 0.5, `${tag}: the workshop fits (${JSON.stringify(ws)})`);
       await v.page.evaluate(() => window.closeWorkshop());
+      // المرحلة 7: لوحات الورشة الأربع (الطاقم/الآلات/الخط/الخريطة) تستجيب في المقاسات السبعة —
+      // الغلاف داخل الشاشة دائمًا، والرسالة مقروءة حتى في الأفقي القصير، والدرب يتجه مع شكل الشاشة.
+      for (const [key, panelFn, overlayId] of [
+        ['crew', 'MineCrewPanel', 'crew-overlay'],
+        ['yard', 'MineMachineYard', 'yard-overlay'],
+        ['chain', 'MineProductionPanel', 'chain-overlay'],
+        ['map', 'MineMapPanel', 'mine-map-overlay'],
+      ]) {
+        await v.page.evaluate((fn) => { window[fn].show(); }, panelFn);
+        await v.page.waitForFunction((id) => !document.getElementById(id).hidden, overlayId, { timeout: 8000 });
+        if (key === 'map') await v.page.waitForFunction(() => document.querySelectorAll('#mine-map-path .map-node').length === 6, null, { timeout: 8000 });
+        const fit = await v.page.evaluate((id) => {
+          const el = document.getElementById(id), b = el.getBoundingClientRect();
+          const noteId = id.replace('-overlay', '-note');
+          return {
+            fits: b.top >= -1 && b.bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+            noteShown: getComputedStyle(document.getElementById(noteId)).display !== 'none',
+          };
+        }, overlayId);
+        assert.ok(fit.fits, `${tag}: the ${key} panel stays inside the screen (${JSON.stringify(fit)})`);
+        assert.ok(fit.noteShown, `${tag}: the ${key} message stays readable`);
+        await v.page.evaluate((fn) => { window[fn].close(); }, panelFn);
+        await v.page.waitForFunction((id) => document.getElementById(id).hidden, overlayId, { timeout: 8000 });
+      }
+      const mapDir = await v.page.evaluate(() => getComputedStyle(document.getElementById('mine-map-path')).flexDirection);
+      assert.equal(mapDir, viewport.width >= 700 && viewport.width > viewport.height ? 'row' : 'column',
+        `${tag}: the mountain trail follows the screen shape (${mapDir})`);
       await require('./mine-traversal-browser.cjs')(v.page, tag);
       if ([320,844,1280].includes(viewport.width)) await require('./station-browser.cjs')(v.page, tag);
       report.viewports.push(tag);

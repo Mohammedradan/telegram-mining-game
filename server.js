@@ -16,6 +16,10 @@ const MineWorkers = require('./public/mine-workers');
 const { mountMineWorkers } = require('./mine-workers-api');
 const MineMachines = require('./public/mine-machines');
 const { mountMineMachines } = require('./mine-machines-api');
+const MineProduction = require('./public/mine-production');
+const { mountMineProduction } = require('./mine-production-api');
+const MineMap = require('./public/mine-map');
+const { mountMineMap } = require('./mine-map-api');
 const { mountStation } = require('./station-api');
 const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava, mountAdventureLegendary } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
@@ -260,7 +264,7 @@ function deriveStats(s) {
 // تعزيز، مكافأة جولة) بأرقام تسلسلية لكل جلسة، والخادم يحاكي القيود الفيزيائية
 // (الطاقة وتجددها، معدل النقر، الأسعار المشتقة، نافذة التعزيز) ويتجاهل التكرار.
 // ---------------------------------------------------------------------------
-const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine']);
+const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw', 'travel_mine']);
 // جولة مغامرة: الوضع يحدد المدة القصوى وسقف المكافأة ومعاملها (مطابق للواجهة)
 const ADV_RUN_MODES = {
   classic: { maxSec: 60, scale: 1, cap: 100 },
@@ -425,7 +429,7 @@ function normalizeMineMachinery(value) {
   if (status === 'stopped' && Number.isFinite(Number(value.stoppedAt))) job.stoppedAt = Number(value.stoppedAt);
   return job;
 }
-const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0 });
+const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null, mineMap: null });
 
 // تطبيع ملف لاعب (قديم أو جديد) دون تغيير أرصدته: دفتر مزامنة بقيم افتراضية، وقدرات مشتقة من المشتريات
 function ensureSync(user) {
@@ -502,6 +506,11 @@ function ensureSync(user) {
     machineFleet: MineMachines.normalizeFleet(sync.machineFleet, base),
     machineDay: typeof sync.machineDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sync.machineDay) ? sync.machineDay : '',
     machineProduced: Math.max(0, Math.floor(Number(sync.machineProduced) || 0)),
+    // خط الإنتاج (المرحلة 5): مخزون السلسلة + نبضات الوصل الثلاث + تسلسل السجل — تطبيع كامل هنا
+    // لأن ensureSync يُسقط أي مفتاح غير معروف في user.sync.
+    prod: MineProduction.normalizeProd(sync.prod, base),
+    // منجم مترابط (المرحلة 6): خريطة القوافل (القاعدة + الرحلة الجارية) — تطبيع يمنع إسقاط المفاتيح الجديدة.
+    mineMap: MineMap.normalizeMap(sync.mineMap, base),
   };
   user.revision = Number.isFinite(user.revision) ? user.revision : 0;
   user.state = deriveStats(sanitizeState(user.state, defaultState()));
@@ -548,6 +557,8 @@ function parseOpsRequest(body) {
         matchNo: raw.matchNo, moves: Array.isArray(raw.moves) ? raw.moves.slice(0, ArenaRules.CONFIG.maxRounds + 1).map((m) => str(m)) : undefined,
         // الإسناد عبر عمليات المزامنة (المرحلة 3): zone قد يكون null (إلغاء إسناد) أو 0 — لا يُطوى إلى undefined
         zone: 'zone' in raw ? (raw.zone === null ? null : Math.floor(Number(raw.zone))) : undefined,
+        // ارتباط الآلة (المرحلة 5): لميكانيكي/مشغّل — معرّف آلة أو null للفك؛ null يُحفظ كما في zone
+        machine: 'machine' in raw ? (raw.machine === null ? null : str(raw.machine)) : undefined,
       });
   }
   return { session, ops, revision: Number.isSafeInteger(body.revision) ? body.revision : null };
@@ -560,8 +571,16 @@ function mineUnlockFlags(state) {
   return PlatformRules.MINES.map((_mine, zone) => !!PlatformRules.mineStatus(zone, state.mines, loadout).unlocked);
 }
 
+// المرحلة 6: وصول القافلة يُسوّى كسولاً — أي عملية مزامنة تنقل القاعدة بعد الوصول دون نداء خاص
+function settleMineMap(sync, now) {
+  const res = MineMap.settleArrival(sync.mineMap, now);
+  sync.mineMap = res.map;
+  return res;
+}
+
 function applyOps(user, session, ops, now, ctx = {}) {
   const s = user.state; const sync = user.sync;
+  settleMineMap(sync, now); // القافلة الواصلة صارت عند القاعدة قبل أي عملية جديدة
   const prevSeq = Number(sync.sessions[session]?.seq) || 0;
   let lastSeq = prevSeq;
   // ميزانية النقر منذ آخر تسوية طاقة: طاقة مخزّنة + تجدد (حتى 10 دقائق) ومعدل نقر أقصى، مع تسامح ثانية واحدة
@@ -677,16 +696,37 @@ function applyOps(user, session, ops, now, ctx = {}) {
         break;
       }
       case 'assign_worker': {
-        // إسناد عامل لمنجم مفتوح أو إلغاء إسناد (id سالب). التكلفة صفر: الإسناد قرار تنظيمي بحت.
+        // إسناد عامل لمنجم مفتوح أو لآلة في الساحة (المرحلة 5) أو إلغاء إسناد. التكلفة صفر:
+        // الإسناد قرار تنظيمي بحت. الحقلان zone وmachine متعارضان: كل إسناد يمسح الآخر.
         const roster = MineWorkers.normalizeRoster(sync.workers, now, PlatformRules.MINES.length);
         const id = typeof op.id === 'string' ? op.id : '';
         const index = roster.findIndex((w) => w.id === id);
         if (index < 0) { r.status = 'invalid'; break; }
+        const worker = roster[index];
+        if (op.machine !== undefined) {
+          // ارتباط آلة (المرحلة 5): الميكانيكي والمشغّل فقط — البقية invalid (لا هوية مزيفة)
+          if (MineWorkers.MACHINE_ROLES.indexOf(worker.role) < 0) { r.status = 'invalid'; r.reason = 'role'; break; }
+          if (op.machine === null) {
+            worker.machine = null;
+            sync.workers = roster;
+            detail = { id, machine: null, role: worker.role };
+            r.machine = null;
+            break;
+          }
+          const fleet = MineMachines.normalizeFleet(sync.machineFleet, now);
+          const linked = fleet.find((m) => m.id === op.machine);
+          if (!linked) { r.status = 'invalid'; break; }
+          worker.machine = linked.id; worker.zone = null; worker.lastWorkAt = now;
+          sync.workers = roster;
+          detail = { id, machine: linked.id, role: worker.role };
+          r.machine = linked.id;
+          break;
+        }
         const zone = Number.isInteger(op.zone) ? op.zone : null;
         if (zone === null) {
-          const idle = roster[index]; idle.zone = null;
+          const idle = roster[index]; idle.zone = null; idle.machine = null; // الفك الكامل
           sync.workers = roster;
-          detail = { id, zone: null };
+          detail = { id, zone: null, role: worker.role };
           r.zone = null;
           break;
         }
@@ -694,11 +734,23 @@ function applyOps(user, session, ops, now, ctx = {}) {
         const loadout = PlatformRules.normalizeLoadout(s.equipment);
         const status = PlatformRules.mineStatus(zone, s.mines, loadout);
         if (!status.unlocked) { r.status = 'rejected'; r.reason = 'locked'; break; }
-        const worker = roster[index];
-        worker.zone = zone; worker.lastWorkAt = now; // دورة الإنتاج تبدأ من الإسناد، لا من التوظيف
+        worker.zone = zone; worker.machine = null; worker.lastWorkAt = now; // دورة الإنتاج تبدأ من الإسناد، لا من التوظيف
         sync.workers = roster;
         detail = { id, zone, role: worker.role };
         r.zone = zone;
+        break;
+      }
+      case 'travel_mine': {
+        // المرحلة 6 — السفر بين المناجم المترابطة: قافلة إلى منجم مفتوح، ثلاث دقائق لكل خطوة على
+        // درب الجبال. لا ذهب ولا سقف — التنظيم وحده. الوصول يُسوّى كسولاً (أعلى applyOps)، والآلات
+        // تتوقف أثناء الرحلة (مطالبة الساحة ترفض برقم الانتظار وتستأنف الساعات من لحظة الوصول).
+        const map = MineMap.normalizeMap(sync.mineMap, now);
+        const target = Math.floor(Number(op.id));
+        const check = MineMap.startTravel(map, target, now, { unlocked: mineUnlockFlags(s) });
+        if (!check.ok) { r.status = 'rejected'; r.reason = check.reason; break; }
+        sync.mineMap = check.map;
+        Object.assign(r, { from: check.from, to: check.to, minutes: check.minutes, arrivesAt: check.arrivesAt });
+        detail = { from: check.from, to: check.to, minutes: check.minutes, arrivesAt: check.arrivesAt };
         break;
       }
       case 'buy_machine': {
@@ -864,6 +916,67 @@ function applyOps(user, session, ops, now, ctx = {}) {
         Object.assign(r, { count: sold, gold, ore: op.key, capped: quota.capped && sold < wanted,
           dailyRemaining: Math.max(0, quota.remaining + (wanted - sold) * price) });
         detail = { ore: op.key, count: sold, gold, dailyRemaining: r.dailyRemaining };
+        break;
+      }
+      case 'sell_prod': {
+        // سبائك الخط (المرحلة 5): بيع كل السبائك (أو ما يسعه السقف اليومي للذهب) بثلاثة أضعاف
+        // سعر خامها — نفس سقف sell_ore منعاً للالتفاف على dailyQuota. الترتيب حتمي حسب ORE_ORDER.
+        const prod = MineProduction.normalizeProd(sync.prod, now);
+        const stock = prod.ingots || {};
+        if (MineProduction.stockTotal(stock) < 1) { r.status = 'rejected'; r.reason = 'empty'; break; }
+        let fullValue = 0;
+        for (const [ore, n] of Object.entries(stock)) {
+          const price = ORE_PRICES[ore];
+          if (price) fullValue += price * MineProduction.INGOT_MULTIPLIER * n;
+        }
+        if (fullValue < 1) { r.status = 'rejected'; r.reason = 'empty'; break; }
+        const quota = dailyQuota(sync, fullValue, now);
+        const budget = Math.floor(quota.gold);
+        const oreOrder = Object.keys(PlatformRules.ORES); // حتمي: ترتيب ORES نفسه (ORE_ORDER داخلياً)
+        const ordered = oreOrder.filter((ore) => stock[ore] > 0)
+          .concat(Object.keys(stock).filter((ore) => stock[ore] > 0 && oreOrder.indexOf(ore) < 0).sort());
+        const sold = {};
+        let gold = 0; let remaining = budget;
+        for (const ore of ordered) {
+          const price = ORE_PRICES[ore] * MineProduction.INGOT_MULTIPLIER;
+          if (!price) continue;
+          const count = Math.min(Math.floor(Number(stock[ore]) || 0), Math.floor(remaining / price));
+          if (count >= 1) { sold[ore] = count; remaining -= count * price; gold += count * price; }
+        }
+        if (gold < 1) { r.status = 'rejected'; r.reason = 'daily_cap'; r.dailyRemaining = quota.remaining; break; }
+        const left = { ...stock };
+        for (const [ore, n] of Object.entries(sold)) {
+          left[ore] = Math.max(0, Math.floor(Number(left[ore]) || 0) - n);
+          if (left[ore] === 0) delete left[ore];
+        }
+        sync.prod = { ...prod, ingots: left };
+        s.gold += gold; s.totalEarned += gold;
+        sync.platformGold = (Number(sync.platformGold) || 0) + gold;
+        goldDelta = gold;
+        const count = Object.values(sold).reduce((a, b) => a + b, 0);
+        Object.assign(r, { count, gold, byOre: sold, capped: gold < fullValue,
+          dailyRemaining: Math.max(0, quota.remaining + (fullValue - gold)) });
+        detail = { count, gold, byOre: sold, capped: r.capped, dailyRemaining: r.dailyRemaining };
+        break;
+      }
+      case 'ship_raw': {
+        // تسليم خام المخزن للمحفظة (المرحلة 5): مسار «التخزين→الاستخدام» للخام الخام —
+        // يموّل المعدات وبيع الخام والمهام. بلا ذهب وبلا سقف (نقل دفتر داخلي فقط).
+        const prod = MineProduction.normalizeProd(sync.prod, now);
+        const total = MineProduction.stockTotal(prod.store);
+        if (total < 1) { r.status = 'rejected'; r.reason = 'empty'; break; }
+        const ores = {};
+        for (const [ore, n] of Object.entries(prod.store)) {
+          const count = Math.max(0, Math.floor(Number(n) || 0));
+          if (count < 1) continue;
+          ores[ore] = count;
+          s.ores[ore] = Math.max(0, Math.floor(Number(s.ores[ore]) || 0)) + count;
+        }
+        if (!Object.keys(ores).length) { r.status = 'rejected'; r.reason = 'empty'; break; }
+        sync.prod = { ...prod, store: {} };
+        const moved = Object.values(ores).reduce((a, b) => a + b, 0);
+        Object.assign(r, { count: moved, ores });
+        detail = { count: moved, ores };
         break;
       }
       default: r.status = 'invalid';
@@ -1348,6 +1461,8 @@ mountDeepDig({ app, store, requireAuth, rateLimit, asyncRoute, prepare, profileO
 mountMineMachinery({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountMineWorkers({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountMineMachines({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountMineProduction({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
+mountMineMap({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountStation({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureMine({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });
 mountAdventureIron({ app, store, requireAuth, rateLimit, asyncRoute, prepare, now: Date.now });

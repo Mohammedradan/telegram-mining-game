@@ -1361,3 +1361,65 @@ body.ck-cave .ck-sound { display: grid; }
 .yard-act-btn:disabled{opacity:.45;cursor:default}
 .yard-act-btn--warn{border-color:#a3543f;color:#ffb59e}
 .adv-round .adv-badge--warn{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,.85)}
+
+/* ==== خط الإنتاج (المرحلة 5) — مخزون السلسلة ونبضات الوصل + إسناد آلات لطاقم الصيانة/التشغيل ==== */
+.chain-overlay{z-index:70}
+.chain-flow{display:flex;align-items:stretch;justify-content:center;gap:4px;flex-wrap:wrap;padding:8px 12px 2px}
+.chain-card{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:7px 9px;border:1px solid #6b5836;border-radius:12px;background:linear-gradient(160deg,#241c12,#17110a)}
+.chain-card .ui-icon{width:16px;height:16px;color:#e7c268}
+.chain-card b{font-size:13px;font-weight:900;color:#ffd76e}
+.chain-card small{font-size:9px;color:#c9b483}
+.chain-arrow{align-self:center;font-size:14px;font-weight:900;color:#a89468;padding:0 1px}
+.chain-links{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 14px 2px}
+.chain-link{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border:1px dashed #57452a;border-radius:10px;background:rgba(23,17,10,.55)}
+.chain-link b{font-size:10px;font-weight:900;color:#f6e2ac}
+.chain-link span{font-size:9px;color:#c9b483}
+.chain-link small{font-size:8px;color:#a89468}
+.chain-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 14px 2px}
+.chain-actions .yard-act-btn b{color:#ffd76e}
+.crew-row-line{font-size:9px;font-weight:800;color:#c9b483;padding:2px 7px;border:1px dashed #57452a;border-radius:999px;white-space:nowrap}
+@media(max-width:380px){.chain-links{grid-template-columns:1fr}.chain-card{min-width:56px}}
+
+/* ── المناجم المترابطة (المرحلة 6): خريطة القوافل — درب رأسي من ست عقد، القاعدة مذهّبة،
+   والمقفل خافت مع شروط فتحه. نفس لوحة الألوان الكهفية لبطاقات السلسلة. ── */
+.map-overlay{z-index:70}
+.map-head{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 12px 0}
+.map-head b{font-size:14px;font-weight:900;color:#ffd76e}
+.map-chip{font-size:9px;font-weight:800;color:#e7c268;padding:2px 8px;border:1px solid #6b5836;border-radius:999px;background:#241c12}
+.map-chip--base{color:#1c1407;background:linear-gradient(160deg,#ffd76e,#e7a83e);border-color:#ffd76e}
+.map-chip--road{color:#0e1a12;background:linear-gradient(160deg,#7ce8b2,#3fae7d);border-color:#7ce8b2}
+.map-road{margin:6px 12px 0;padding:7px 10px;font-size:10px;font-weight:800;color:#7ce8b2;border:1px solid #2c5540;border-radius:10px;background:linear-gradient(160deg,#12241a,#0d1a13);text-align:center}
+.map-path{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:8px 14px 2px;max-height:46vh;overflow-y:auto}
+.map-connector{align-self:center;width:2px;height:10px;background:repeating-linear-gradient(180deg,#6b5836 0 3px,transparent 3px 6px)}
+.map-node{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid #6b5836;border-radius:12px;background:linear-gradient(160deg,#241c12,#17110a)}
+.map-node--base{border-color:#ffd76e;box-shadow:0 0 0 1px #ffd76e55,0 4px 14px #00000066}
+.map-node--locked{opacity:.62;filter:saturate(.6)}
+.map-node--road{border-color:#7ce8b2}
+.map-node__head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.map-node__head b{font-size:12px;font-weight:900;color:#f3e3bd}
+.map-node--base .map-node__head b{color:#ffd76e}
+.map-node__blurb{font-size:9px;color:#a89468}
+.map-node__stats{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:9px;font-weight:700;color:#c9b483}
+.map-needs{display:flex;flex-direction:column;gap:2px;font-size:9px;font-weight:700;color:#d99a8a}
+.map-need--ok{color:#7ce8b2}
+.map-travel-btn{align-self:flex-start;margin-top:2px;padding:5px 12px;font-size:10px;font-weight:900;color:#1c1407;border:none;border-radius:999px;background:linear-gradient(160deg,#ffd76e,#e7a83e);cursor:pointer}
+.map-travel-btn:active{transform:scale(.97)}
+.map-node--road .map-travel-btn{display:none}
+@media(max-width:380px){.map-path{padding:8px 10px 2px}.map-node__stats{gap:3px 8px}}
+
+/* ── المرحلة 7: تخطيطات الاستجابة — رسائل اللوحات في الأفقي القصير، جسم الخط
+   قابل للتمرير بدل الاقتصاص، ودرب الجبال أفقي في العرض الأفقي العريض ── */
+/* جسم لوحة الخط: flow+links+actions تتمرر عمودياً بدل أن تُقص (غلاف ws-overlay overflow:hidden) */
+.chain-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding-bottom:4px}
+/* الأفقي القصير: قاعدة platform.css تخفي كل ws-note (لمسرح المنصات) — ردود فعل اللوحات
+   الأربع وشريط القافلة مستثناة، بمقاس مضغوط يبقى مقروءاً فوق الأزرار */
+@media (max-height: 520px) {
+  #crew-note, #yard-note, #chain-note, #mine-map-note { display: block; font-size: 9px; line-height: 1.4; margin: 2px 12px; }
+  #map-road:not([hidden]) { display: block; font-size: 9.5px; margin: 2px 12px 0; padding: 4px 9px; }
+}
+/* العرض الأفقي العريض: درب الجبال أفقي — ست عقد بصفٍّ واحد وتمرير أفقي، والوصلات خطوط قصيرة */
+@media (orientation: landscape) and (min-width: 700px) {
+  .map-path { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: none; padding: 6px 12px 10px; }
+  .map-connector { align-self: center; flex: none; width: 16px; height: 2px; background: repeating-linear-gradient(90deg, #6b5836 0 3px, transparent 3px 6px); }
+  .map-node { flex: none; width: 232px; }
+}

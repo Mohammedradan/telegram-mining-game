@@ -22,7 +22,7 @@
   <!-- تبويب التعدين التفاعلي (النقر السريع): أنماط ذاتية، عرض فقط -->
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6">
-  <link rel="stylesheet" href="/clicker.css?v=24">
+  <link rel="stylesheet" href="/clicker.css?v=25">
   <link rel="stylesheet" href="/mine-hub-scene.css?v=1">
   <link rel="stylesheet" href="/adventure/adventure.css?v=5">
   <link rel="stylesheet" href="/mining-layout.css?v=1">
@@ -104,6 +104,7 @@
     <!-- رموز الآلات (المرحلة 4): ساحة الآلات — ثمانية أنواع، كل نوع بأيقونته -->
     <symbol id="i-excavator" viewBox="0 0 24 24"><path d="M3.5 19.5h11a2.5 2.5 0 0 0 0-5h-11a2.5 2.5 0 0 0 0 5Z"/><path d="M7 14.5V9h4"/><path d="m11 9 5.5 2.5-1.5 3.5"/><path d="M15 15h5v-3.5"/></symbol>
     <symbol id="i-rig" viewBox="0 0 24 24"><path d="M12 3v18M12 3 5 21M12 3l7 18M8.6 12h6.8M7 16.5h10"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
     <symbol id="i-crusher" viewBox="0 0 24 24"><path d="M4.5 3.5h15l-2.5 6h-10l-2.5-6Z"/><path d="M7 9.5v3.2l2.4 1.8L12 11.5l2.6 3 2.4-1.8V9.5"/><path d="M5.5 20.5h13"/></symbol>
     <symbol id="i-conveyor" viewBox="0 0 24 24"><rect x="2.5" y="11" width="19" height="6.5" rx="3.25"/><circle cx="7" cy="14.2" r="1.3"/><circle cx="12" cy="14.2" r="1.3"/><circle cx="17" cy="14.2" r="1.3"/><path d="m9.5 7.5 2-2.5 2.5 2.5"/></symbol>
     <symbol id="i-elevator" viewBox="0 0 24 24"><path d="M12 2.5v5M8.5 2.5h7"/><rect x="5.5" y="7.5" width="13" height="12" rx="2"/><path d="M5.5 13.5h13M12 7.5v12"/></symbol>
@@ -698,6 +699,8 @@
           <button id="adv-btn-assign" class="adv-round adv-round--gold" type="button" aria-label="تكليف العامل"><svg class="adv-icon" aria-hidden="true"><use href="#i-users"/></svg><span class="adv-badge" id="adv-crew-badge" hidden></span></button>
           <button id="adv-btn-crew" class="adv-round adv-round--crew" type="button" aria-label="طاقم المنجم — توظيف وإنتاج"><svg class="adv-icon" aria-hidden="true"><use href="#i-helm"/></svg><span class="adv-badge adv-badge--gold" id="crew-hire-badge" hidden></span></button>
           <button id="adv-btn-yard" class="adv-round" type="button" aria-label="ساحة الآلات — شراء وترقية وصيانة"><svg class="adv-icon" aria-hidden="true"><use href="#i-rig"/></svg><span class="adv-badge" id="yard-badge" hidden></span></button>
+          <button id="adv-btn-chain" class="adv-round" type="button" aria-label="خط الإنتاج — استلام وبيع السبائك وتسليم الخام"><svg class="adv-icon" aria-hidden="true"><use href="#i-flame"/></svg><span class="adv-badge" id="chain-badge" hidden></span></button>
+          <button id="adv-btn-map" class="adv-round" type="button" aria-label="خريطة المناجم — القوافل والسفر بين المناجم الستة"><svg class="adv-icon" aria-hidden="true"><use href="#i-map"/></svg><span class="adv-badge" id="map-badge" hidden></span></button>
           <button id="adv-btn-machine" class="adv-round" type="button" aria-label="تشغيل الآلة"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></button>
           <button id="adv-btn-lift" class="adv-round" type="button" aria-label="نداء المصعد"><svg class="adv-icon" aria-hidden="true"><use href="#i-dive"/></svg></button>
           <button id="adv-btn-cart" class="adv-round" type="button" aria-label="نداء العربة"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
@@ -1620,8 +1623,57 @@
     </div>
     <p id="yard-note" class="ws-note" aria-live="polite"></p>
   </div>
+  <!-- خط الإنتاج (المرحلة 5): المخزون الأربعة ونبضات الوصل الثلاث — الاستخراج يصبّ في الحفرة من العمال والآلات،
+       والجمع والنقل والمعالجة نبضات خادم، والاستخدام بيع سبائك أو تسليم خام للمحفظة (عمليات مزامنة) -->
+  <div id="chain-overlay" class="ws-overlay chain-overlay" hidden role="dialog" aria-modal="true" aria-label="خط الإنتاج">
+    <div class="ws-cave" aria-hidden="true"></div>
+    <div class="ws-top">
+      <div class="ws-chip ws-gold"><svg class="ck-coin-art" aria-hidden="true" focusable="false"><use href="#a-coin"/></svg><span id="chain-gold">0</span></div>
+      <div class="ws-chip" id="chain-ingot-chip" title="سبائك جاهزة للبيع"><svg class="ui-icon" aria-hidden="true"><use href="#i-flame"/></svg><span id="chain-ingots">0</span></div>
+      <div class="ws-top-actions">
+        <button id="chain-close" class="ws-icon-btn" type="button" aria-label="إغلاق"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <p class="ws-note crew-note" aria-live="polite">الاستخراج يملأ الحفرة (معدّنون أو آلات الاستخراج)، والجمع والنقل يوصلان الخام إلى المخزن، والصهر يحوّله سبائك — بِعها بثلاثة أضعاف سعر الخام أو سلّم خامه للمحفظة. النبضات على خادم الخادم وحده.</p>
+    <div class="chain-body">
+    <div class="chain-flow" id="chain-flow" aria-label="مخزون السلسلة"></div>
+    <div class="chain-links" id="chain-links" aria-label="نبضات الوصل"></div>
+    <div class="chain-actions">
+      <button id="chain-claim" class="crew-claim-btn" type="button">استلم السلسلة</button>
+      <button id="chain-sell" class="yard-act-btn" type="button" disabled>بيع السبائك <b id="chain-sell-value">0 🪙</b></button>
+      <button id="chain-ship" class="yard-act-btn" type="button" disabled>تسليم الخام للمحفظة</button>
+    </div>
+    </div>
+    <p id="chain-note" class="ws-note" aria-live="polite"></p>
+  </div>
   <!-- بعد بناء الطبقة حتى تلتقط اللوحة عناصرها -->
   <script src="/mine-machine-yard.js?v=1"></script>
+  <!-- خط الإنتاج (المرحلة 5): النموذج النقي ثم اللوحة — بعد طبقتها حتى تلتقط عناصرها -->
+  <script src="/mine-production.js?v=1"></script>
+  <script src="/mine-production-panel.js?v=1"></script>
+
+  <!-- المناجم المترابطة (المرحلة 6): خريطة القوافل — الطبقة ثم النموذج واللوحة -->
+  <div id="mine-map-overlay" class="ws-overlay map-overlay" hidden role="dialog" aria-modal="true" aria-label="خريطة المناجم المترابطة">
+    <div class="ws-cave" aria-hidden="true"></div>
+    <div class="ws-top">
+      <div class="ws-chip ws-gold"><svg class="ck-coin-art" aria-hidden="true" focusable="false"><use href="#a-coin"/></svg><span id="map-gold">0</span></div>
+      <div class="ws-chip" id="map-base-chip" title="منجم القاعدة — آلات الساحة تعمل فيه"><svg class="ui-icon" aria-hidden="true"><use href="#i-map"/></svg><span id="map-home">—</span></div>
+      <div class="ws-top-actions">
+        <button id="mine-map-close" class="ws-icon-btn" type="button" aria-label="إغلاق"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <p class="ws-note crew-note" aria-live="polite">منجم قاعدتك يشغّل آلات الساحة: خامه الشائع ومكافأة مستواه. أرسل القوافل بين المناجم المفتوحة — ثلاث دقائق لكل خطوة على درب الجبال، والآلات تتوقف على الطريق. العمال يبقون في مناجمهم المسندة.</p>
+    <div class="map-head">
+      <b id="map-base-name">—</b>
+      <span id="map-base-level" class="map-chip">المستوى 1</span>
+      <span id="map-base-bonus" class="map-chip" hidden>+0%</span>
+    </div>
+    <p id="map-road" class="ws-note map-road" hidden aria-live="polite"></p>
+    <div class="map-path" id="mine-map-path" aria-label="درب المناجم"></div>
+    <p id="mine-map-note" class="ws-note" aria-live="polite"></p>
+  </div>
+  <script src="/mine-map.js?v=1"></script>
+  <script src="/mine-map-panel.js?v=1"></script>
 
   <!-- خريطة المناجم (المرحلة 3): ستة مناجم تُفتح بالفوز بالسابق وبمعدات كافية؛ يتحقق الخادم من الفتح عند بدء الجولة -->
   <div id="mines-overlay" class="mines-overlay" hidden role="dialog" aria-modal="true" aria-label="خريطة المناجم">
@@ -2129,6 +2181,8 @@
         if (typeof noteEquipResults === 'function') noteEquipResults(results.filter((r) => r.type === 'buy_equip'));
         if (typeof window !== 'undefined' && window.MineCrewPanel) window.MineCrewPanel.noteCrewResults(results.filter((r) => r.type === 'hire_worker' || r.type === 'assign_worker'));
         if (typeof window !== 'undefined' && window.MineMachineYard) window.MineMachineYard.noteMachineResults(results.filter((r) => r.type === 'buy_machine' || r.type === 'upgrade_machine' || r.type === 'service_machine'));
+        if (typeof window !== 'undefined' && window.MineProductionPanel) window.MineProductionPanel.noteResults(results.filter((r) => r.type === 'sell_prod' || r.type === 'ship_raw'));
+        if (typeof window !== 'undefined' && window.MineMapPanel) window.MineMapPanel.noteResults(results.filter((r) => r.type === 'travel_mine'));
         const refused = results.filter((r) => r.status === 'rejected' || r.status === 'clamped');
         const runs = results.filter((r) => r.type === 'run');
         const missionsDone = results.filter((r) => r.type === 'mission' && r.status === 'ok');
