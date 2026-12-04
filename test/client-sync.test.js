@@ -487,6 +487,11 @@ test('phase 3c: a pending prestige is layered over the server state until it is 
 // ===== H1: تطابق client/server — كل نوع يقبله الخادم يجب أن يُعاد تطبيقه محلياً =====
 // فخّ يمنع تكرار فجوة sell_ore: نوع جديد في OP_TYPES بلا فرع في applyOpLocally يسقط الاختبار.
 test('applyOpLocally يغطي كل أنواع OP_TYPES المقبولة في server.js', () => {
+  // أنواع server-authoritative الموثَّقة: حالتها في لوحات مستقلة (MineProductionPanel /
+  // MineMapPanel) وتدخل نتائج الاعتماد عبر noteResults — ولا يطابقها applyOpLocally عمداً:
+  // لا حقول prod/mineMap في الحالة المشتركة، ورياضيات السقف اليومي (sell_prod) وبداية
+  // السفر (travel_mine) من الخادم وحده. أي نوع جديد عادي يجب أن يُضاف محلياً وإلا سقط الاختبار.
+  const SERVER_AUTHORITATIVE = new Set(['sell_prod', 'ship_raw', 'travel_mine']);
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const m = serverSrc.match(/const OP_TYPES = new Set\(\[([^\]]+)\]\)/);
   assert.ok(m, 'OP_TYPES must stay in server.js');
@@ -496,7 +501,7 @@ test('applyOpLocally يغطي كل أنواع OP_TYPES المقبولة في ser
   const fnB = engine.indexOf('function adoptServerState');
   assert.ok(fnA >= 0 && fnB > fnA, 'applyOpLocally must stay inside the sync engine block');
   const localTypes = new Set([...engine.slice(fnA, fnB).matchAll(/op\.type === '([^']+)'/g)].map((x) => x[1]));
-  const missing = serverTypes.filter((t) => !localTypes.has(t));
+  const missing = serverTypes.filter((t) => !localTypes.has(t) && !SERVER_AUTHORITATIVE.has(t));
   assert.deepEqual(missing, [], `applyOpLocally missing op types: ${missing.join(', ')}`);
 });
 
