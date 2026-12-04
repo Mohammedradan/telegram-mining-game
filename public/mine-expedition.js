@@ -250,6 +250,9 @@
     let discoveries = store.load();
     let toastTimer = 0;
     let pollTimer = 0;
+    let loopTimer = 0;
+    const startLoop = () => { if (!loopTimer && root.setInterval) loopTimer = root.setInterval(update, 500); };
+    const stopLoop = () => { if (loopTimer && root.clearInterval) { root.clearInterval(loopTimer); loopTimer = 0; } };
     let lastGoalSignature = '';
     let primed = false;
     const celebrated = new Set();
@@ -403,11 +406,22 @@
     });
 
     if (root.addEventListener) root.addEventListener('resize', scheduleUpdate, { passive: true });
-    if (doc.addEventListener) doc.addEventListener('visibilitychange', () => { if (!doc.hidden) scheduleUpdate(); });
+    const miningTabActive = () => {
+      const tab = doc.getElementById('tab-mining');
+      return !!(tab && tab.classList && tab.classList.contains('active'));
+    };
+    if (doc.addEventListener) doc.addEventListener('visibilitychange', () => {
+      if (doc.hidden) stopLoop();
+      else if (miningTabActive()) startLoop();
+      else scheduleUpdate();
+    });
     syncFullscreenButton();
     update();
-    if (root.setInterval) root.setInterval(update, 500);
+    startLoop();
     api.active = true;
+    // M4: الحلقة تدور فقط ما دام تبويب المنجم ظاهراً — تُوقف عند المغادرة وإخفاء الصفحة وتعود عند الدخول
+    api.onTab = (tabId) => { if (!api.active) return; if (tabId === 'mining') startLoop(); else stopLoop(); };
+    if (!miningTabActive()) stopLoop(); // الحالة المبدئية: التبويب الافتراضي ليس المنجم
     return true;
   }
 

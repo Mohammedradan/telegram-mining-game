@@ -457,7 +457,7 @@
           </div>
           <button id="platform-resume" type="button" hidden>متابعة الجولة</button>
         </div>
-        <div id="platform-coach" class="platform-coach" hidden role="dialog" aria-modal="false" aria-label="إرشاد أول مرة">
+        <div id="platform-coach" class="platform-coach" hidden role="dialog" aria-modal="true" aria-label="إرشاد أول مرة">
           <div class="coach-card">
             <div class="coach-step" id="coach-step">1/3</div>
             <h4 id="coach-title">اختر هدفك أولًا</h4>
@@ -1836,6 +1836,21 @@
   <!-- Game Logic Script -->
   <script>
     // --- State Management ---
+    // --- Toast موحّد (M3): بديل الحوارات الأصلية — رسالة عابرة فوق الشريط السفلي ---
+    let toastTimer = 0;
+    function showToast(message) {
+      const text = String(message == null ? '' : message);
+      try {
+        const el = document.getElementById('app-toast');
+        if (!el) return;
+        el.textContent = text;
+        el.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; toastTimer = 0; }, 3600);
+      } catch (_) { /* تجاهل — الرسالة اختيارية */ }
+    }
+    window.showToast = showToast;
+
     const STORAGE_KEY = 'mining_game_state';
     const DEFAULT_STATE = {
       gold: 0,
@@ -2254,7 +2269,7 @@
         // الخادم سوّى أرباح الغياب بنفسه (حتى 8 ساعات) — نعرضها كما كانت تُعرض محلياً
         adoptServerState(data);
         if (data.offline && data.offline.gold >= 1 && data.offline.seconds >= 60) {
-          setTimeout(() => alert(`💤 أثناء غيابك عدّن عمالك ${Math.floor(data.offline.gold).toLocaleString()} 🪙`), 400);
+          setTimeout(() => showToast(`💤 أثناء غيابك عدّن عمالك ${Math.floor(data.offline.gold).toLocaleString()} 🪙`), 400);
         }
         flushOps();
       } catch (e) {
@@ -2263,7 +2278,7 @@
         setSyncStatus('💾 حفظ محلي فقط — لا اتصال بالخادم');
         renderMissions();
         renderWeeklyMissions();
-        if (localOfflineGain >= 1) setTimeout(() => alert(`💤 أثناء غيابك عدّن عمالك ${Math.floor(localOfflineGain).toLocaleString()} 🪙`), 400);
+        if (localOfflineGain >= 1) setTimeout(() => showToast(`💤 أثناء غيابك عدّن عمالك ${Math.floor(localOfflineGain).toLocaleString()} 🪙`), 400);
       }
     }
 
@@ -2524,21 +2539,21 @@
           const data = await api('/api/claim-daily', { method: 'POST', body: '{}' });
           adoptServerState(data);
           haptic('success');
-          alert(`🎁 حصلت على مكافأة يومية ${fmt(data.reward)} 🪙 (سلسلة ${data.daily.streak} يوم)${data.xp ? ` +${data.xp} خبرة` : ''}${data.levelUp ? `\n🎉 مستوى جديد: ${data.levelUp.to}` : ''}`);
+          showToast(`🎁 حصلت على مكافأة يومية ${fmt(data.reward)} 🪙 (سلسلة ${data.daily.streak} يوم)${data.xp ? ` +${data.xp} خبرة` : ''}${data.levelUp ? `\n🎉 مستوى جديد: ${data.levelUp.to}` : ''}`);
         } catch (e) {
           if (e.status === 409 && profile) profile.daily = e.data.daily;
           haptic('error');
-          alert(e.message);
+          showToast(e.message);
         }
       } else {
         const info = dailyInfoLocal();
-        if (!info.canClaim) { haptic('error'); alert('استلمت مكافأة اليوم — عُد غداً!'); return; }
+        if (!info.canClaim) { haptic('error'); showToast('استلمت مكافأة اليوم — عُد غداً!'); return; }
         state.dailyStreak = info.streak;
         state.dailyLastClaim = new Date().toISOString().slice(0, 10);
         state.gold += info.reward;
         state.totalEarned += info.reward;
         haptic('success');
-        alert(`🎁 حصلت على مكافأة يومية ${fmt(info.reward)} 🪙 (سلسلة ${info.streak} يوم)`);
+        showToast(`🎁 حصلت على مكافأة يومية ${fmt(info.reward)} 🪙 (سلسلة ${info.streak} يوم)`);
       }
       updateUI();
       save();
@@ -3068,7 +3083,7 @@
     // أسعار الخامات من نفس ملف القواعد المشترك (للعرض فقط؛ الخادم هو من يمنح الذهب).
     const ORE_DEFS = (window.PlatformRules && window.PlatformRules.ORES) || { copper: { name: 'نحاس', price: 2 } };
     function sellOre(key, count) {
-      if (!serverMode) { alert('بيع الخامات يحتاج اتصالاً بالخادم.'); return; }
+      if (!serverMode) { showToast('بيع الخامات يحتاج اتصالاً بالخادم.'); return; }
       const n = Math.max(1, Math.floor(count || 0));
       if (!(key in ORE_DEFS) || !Number.isFinite(n)) return;
       // تفاؤل فوري (H1): الخامة تنقص والذهب يزيد لحظياً؛ أول اعتماد للخادم يعيد تطبيق
@@ -3174,6 +3189,7 @@
       document.getElementById('energy-container').style.display = (tabId === 'mining') ? 'block' : 'none';
       window.ClickerFX?.onTab?.(tabId); // يُفرغ المؤثرات العالقة عند المغادرة ويُنعش العرض عند الدخول
       window.DigSite?.onTab?.(tabId);   // يوقف المعدّن عند المغادرة ويعيد قياس الساحة عند الدخول
+      window.MiningExpedition?.onTab?.(tabId); // M4: توقف حلقة الـ2Hz عند مغادرة تبويب المنجم
       // لا نشغّل العالم حين تكون الشاشة الكلاسيكية هي الظاهرة؛ المشهد يملك مستمع لوحة مفاتيح عاماً.
       const adventureVisible = document.getElementById('adv-scene')?.hidden === false;
       if (tabId === 'mining' && adventureVisible) window.AdvMine?.scene?.show?.();
@@ -3189,7 +3205,6 @@
         if (!document.body.classList.contains('duel-live')) window.PlatformGame?.hideArenaPreview?.();
       }
       if (tabId === 'leaderboard' || tabId === 'arena') loadLeaderboard();
-      if (tabId === 'arena') updateArenaUI();
       haptic('light');
     }
 
@@ -3213,7 +3228,7 @@
 
     async function shareReferral() {
       const refUrl = referralUrl();
-      if (!refUrl) { alert('رابط الدعوة غير متاح حالياً — حاول لاحقاً'); return; }
+      if (!refUrl) { showToast('رابط الدعوة غير متاح حالياً — حاول لاحقاً'); return; }
       const shareText = `⛏️ انضم إليّ في إمبراطورية التعدين واجمع الذهب! ${refUrl}`;
       // داخل تيليجرام: فتح نافذة مشاركة أصلية
       if (tg?.openTelegramLink) {
@@ -3222,7 +3237,7 @@
       }
       try {
         await navigator.clipboard.writeText(shareText);
-        alert('✅ تم نسخ رابط الدعوة بنجاح!');
+        showToast('✅ تم نسخ رابط الدعوة بنجاح!');
       } catch (e) {
         // احتياطي للمتصفحات/النطاقات غير الآمنة
         const ta = document.createElement('textarea');
@@ -3231,7 +3246,7 @@
         ta.select();
         document.execCommand('copy');
         ta.remove();
-        alert('✅ تم نسخ رابط الدعوة بنجاح!');
+        showToast('✅ تم نسخ رابط الدعوة بنجاح!');
       }
     }
 
@@ -3986,6 +4001,7 @@
   <!-- جسر منجم المنصّة: يربط مشهد اللعبة بواجهات المزامنة والمصادقة أعلاه -->
   <script src="/platform-bridge.js?v=3"></script>
   <script src="/mine-machinery-client.js?v=1"></script>
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
   <script>window.DigSite?.syncMachinery?.();</script>
   <!-- طبقة الاستكشاف: ملء الشاشة، الخريطة، الأهداف ومخابئ الكهف (لا تمنح موارد من العميل) -->
   <script src="/mine-expedition.js?v=4"></script>

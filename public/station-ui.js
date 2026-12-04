@@ -71,7 +71,7 @@
       window.DigSite?.onTab?.('station');
       message(`محفوظ على الحساب · ${receipt.progress.visited.length}/6 مواقع`);
       canvas.focus();wake();
-    } catch(e) {if(open) fail(e);else window.alert(e.message||'تعذر فتح المحطة');}
+    } catch(e) {if(open) fail(e);else if(window.showToast) window.showToast(e.message||'تعذر فتح المحطة');else window.alert(e.message||'تعذر فتح المحطة');}
     finally {starting=false;entry.disabled=false;}
   }
   async function close() {

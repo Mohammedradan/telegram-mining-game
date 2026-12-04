@@ -668,3 +668,8 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 @media(max-width:768px){.mine-controls-actions .move-btn{display:none}}
 /* في المبارزة لا تعدين: زر الحفر يختفي لتبقى أزرار القتال واسعة ومتباعدة */
 .mine-controls.duel-mode .mine-btn{display:none}
+
+/* M3: تنبيه عابر موحّد بدل الحوارات الأصلية — أعلى الشريط السفلي بلا حجب للنقر */
+.app-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);padding:10px 16px;border-radius:12px;background:rgba(15,23,42,.95);color:#f8fafc;font-size:14px;line-height:1.5;text-align:center;white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
+@keyframes app-toast-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.app-toast:not([hidden]){animation:app-toast-in .18s ease both}
