@@ -1831,3 +1831,57 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   }
 }
 
+/* ===== C1: واجهة الاستعداد على الشاشات المكتبية القصيرة (عرض ≥1200، ارتفاع 521–852) =====
+   زر البدء المطلق `top:465 + height:155` كان ينتهي عند y≈774 أي أسفل حد التبويب
+   (H−79) فتبتلعه شريط التنقل ويعجز عن النقر؛ وكذلك الأهداف (bottom y≈789).
+   هنا: المسرح يتمدد flex بدل ارتفاع ثابت 660px، وتُخفى البطاقات الجانبية،
+   وتُثبَّت الأهداف وزر البدء أسفل المسرح بارتفاعات مضمونة داخل حدود التبويب.
+   (مرآة قواعد اللوح 601–1199 في الأسفل، مع min-height:0 بدل 360) */
+@media (min-width: 1200px) and (min-height: 521px) and (max-height: 852px) {
+  #platform-scene.scene-lobby .mine-stage {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    background-size: cover !important;
+    background-position: center 28% !important;
+  }
+  #platform-scene.scene-lobby .lobby-compass-card,
+  #platform-scene.scene-lobby .lobby-side-card {
+    display: none !important;
+  }
+  #platform-scene.scene-lobby #platform-goals {
+    top: auto !important;
+    bottom: 132px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(460px, calc(100% - 32px)) !important;
+    height: auto !important;
+    z-index: 12 !important;
+  }
+  #platform-scene.scene-lobby .goal-options {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  #platform-scene.scene-lobby .goal-option {
+    height: auto !important;
+    min-height: 92px !important;
+  }
+  #platform-scene.scene-lobby .goal-hint {
+    display: none !important;
+  }
+  #platform-scene.scene-lobby #platform-start,
+  #platform-scene.scene-lobby #platform-resume,
+  #platform-scene.scene-lobby .adv-golden-cta {
+    top: auto !important;
+    bottom: 66px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(320px, calc(100% - 32px)) !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    font-size: 19px !important;
+  }
+}
+

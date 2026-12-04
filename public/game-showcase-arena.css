@@ -1239,3 +1239,26 @@ body.arena-live:not(.arena-more) #tab-arena .ar-showcase-panel {
   #platform-scene.scene-lobby #platform-start,
   #tab-arena .ar-balance u { transition: none !important; }
 }
+
+/* ===== C2: مسرح الساحة في وضع الهاتف الأفقي (ارتفاع ≤560) =====
+   السبب: خطأ الوسوم `#tab-arena:not(.arena-fighting) .arena-stage { position:relative !important }`
+   في أعلى الملف يتغلب على `position:absolute` غير المهم في app-shell.css، فيصير المسرح
+   بارتفاع محتواه (≈487px) داخل تبويب أقصر (≈266px) وتُقصّ `.ar-showdown-bottom` أسفل
+   حد التبويب فلا يصل زر `#ar-start` للنقر. هنا: نعيد `position:absolute !important`
+   بأولوية أعلى (2 معرّف + 4 أصناف) ليملأ المسرح التبويب كاملاً، فتظهر أزرار
+   `.ar-flank-row` (الفريق/الموسم/السكة) وزر البدء داخل حدود الشاشة.
+   يُستثنى `arena-more` و`duel-live` و`arena-fighting` لإبقاء تخطيطاتها كما هي. */
+@media (max-height: 560px) and (orientation: landscape) {
+  body.arena-live:not(.arena-more):not(.duel-live) #tab-arena:not(.arena-fighting) > #arena-stage {
+    position: absolute !important;
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+}

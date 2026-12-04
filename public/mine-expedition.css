@@ -1487,3 +1487,27 @@ body.ck-cave #tap-hint { display: none !important; }
     width: 148px !important;
   }
 }
+
+/* ===== H3: زر الحفر لا يتداخل مع لوحة المنشآت (عرض ≥760) =====
+   عند العرض ≥760 تجلس اللوحة يمين الكونسول (right:14 عرض256) وأزرارها — ولو كانت
+   مغلقة `<details>` — تُبقي صناديقها أسفل المشهد القصير فيتداخل مربّع «احفر» مع
+   أزرار الآلة (68–74px) ويستولي على النقر (مُثبَت في 768/1280/1920).
+   قاعدة `right:286` الأصلية كانت ميتة خلف `body.ck-cave #ck-stage .ck-dig` (:962 —
+   نفس الأهمية وسبقها بمعرّف)؛ هنا نعيد الإزاحة بمستوى معرّف متأخر يفوز على :962،
+   فيبقى الحفر يسار اللوحة بفارق ≥16px في كل حالتي اللوحة (مغلقة/مفتوحة). */
+@media (min-width: 760px) {
+  body.ck-cave #ck-stage .ck-dig {
+    right: calc(286px + env(safe-area-inset-right, 0px)) !important;
+  }
+  body.ck-cave #ck-stage .ck-climb {
+    right: calc(286px + env(safe-area-inset-right, 0px)) !important;
+  }
+}
+@media (min-width: 1280px) {
+  body.ck-cave #ck-stage .ck-dig {
+    right: calc(320px + env(safe-area-inset-right, 0px)) !important;
+  }
+  body.ck-cave #ck-stage .ck-climb {
+    right: calc(320px + env(safe-area-inset-right, 0px)) !important;
+  }
+}
