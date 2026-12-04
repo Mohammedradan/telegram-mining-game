@@ -246,7 +246,7 @@ test('V6 UI: the page ships the goal picker, the summary and the first-run coach
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
   // V6.2: لا تمرير في غطاء البدء — الشرح داخل «كيف ألعب؟» والكثافة تتبع قياس المشهد
   assert.match(html, /id="overlay-help"/);
-  assert.match(html, /<summary>كيف ألعب\؟<\/summary>/, 'the long instructions are behind an explicit toggle');
+  assert.match(html, /<summary>كيف ألعب؟<\/summary>/, 'the long instructions are behind an explicit toggle');
   assert.match(html, /class="overlay-lead"/);
   assert.match(game, /syncStageDensity\(\)/);
   assert.match(game, /'stage-short'|"stage-short"/);
@@ -275,7 +275,7 @@ test('V6 UI: the page ships the goal picker, the summary and the first-run coach
   const block = css.slice(css.indexOf('/* ===== V6:'));
   assert.ok(block.length > 500, 'the V6 styles are present');
   assert.equal(/backdrop-filter/.test(block), false, 'the new styles never use backdrop-filter');
-  assert.equal(/[🎮💎⛏️🪙]/.test(html.slice(html.indexOf('id="platform-goals"'), html.indexOf('id="platform-coach"'))), false, 'the new UI text uses no emoji');
+  assert.equal(/[🎮💎⛏🪙]/u.test(html.slice(html.indexOf('id="platform-goals"'), html.indexOf('id="platform-coach"'))), false, 'the new UI text uses no emoji');
 });
 
 test('V6.3 fit ladder: drops content step by step and stops as soon as nothing overflows', () => {

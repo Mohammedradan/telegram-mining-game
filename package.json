@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build": "node scripts/check-build.cjs",
+    "lint": "eslint . && node scripts/lint-inline.cjs",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:visual": "node scripts/visual-arena.cjs",
     "shots": "node scripts/render-scenes.cjs",
@@ -37,7 +38,10 @@
     "ws": "^8.22.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@napi-rs/canvas": "^1.1.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "playwright-core": "^1.64.1"
   }
 }

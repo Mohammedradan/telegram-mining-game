@@ -153,7 +153,7 @@ test('B5: wave, slam and charge lanes carry a white/black edge, so the danger ne
 
 test('B5: marker contrast is at least 4.5:1 on every mine ground tone and on any luminance', () => {
   // نغمات الأرض الفعلية من جلد كل منجم (rock[0], rock[1], top[0..2], moss)
-  const skins = read('public/platform-scenery.js').match(/const SKINS = \{[\s\S]*?\n  \};/)[0];
+  const skins = read('public/platform-scenery.js').match(/const SKINS = \{[\s\S]*?\n {2}\};/)[0];
   const tones = [...skins.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
   assert.ok(tones.length >= 30, `read ${tones.length} real ground tones from the skins`);
   let worst = { ratio: 99, tone: '' };

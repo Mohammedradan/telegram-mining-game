@@ -602,7 +602,7 @@
   function economicHit() {
     if (mineWorld && mineWorld.mode === 'overland') return;
     const pt = hitPoint();
-    let ok = false;
+    let ok;
     try { ok = !!opts.swing(pt.x, pt.y); } catch (e) { ok = false; }
     if (!ok) { dryUntil = clock + CFG.DRY_MS; stats.refused++; return; }
     stats.swings++;

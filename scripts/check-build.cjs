@@ -53,7 +53,7 @@ let jsAssets = 0;
 for (const file of fs.readdirSync(path.join(root, 'public'))) {
   if (!file.endsWith('.js')) continue;
   const source = fs.readFileSync(path.join(root, 'public', file), 'utf8');
-  for (const [, reference] of source.matchAll(/[\"'`](\/assets\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_])(?:\?[^\"'`]*)?[\"'`]/g)) {
+  for (const [, reference] of source.matchAll(/["'`](\/assets\/[A-Za-z0-9_./-]*[A-Za-z0-9_])(?:\?[^"'`]*)?["'`]/g)) {
     if (!fs.existsSync(path.join(root, 'public', reference.replace(/^\//, '')))) {
       throw new Error(`Missing asset referenced by public/${file}: ${reference}`);
     }

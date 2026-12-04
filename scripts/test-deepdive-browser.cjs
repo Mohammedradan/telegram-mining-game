@@ -209,7 +209,7 @@ async function main() {
     //   and when it lands on him: two hearts, the hearts show it, the screen shakes
     await page.evaluate(BLANK);
     await page.evaluate(() => { const D = DeepDig, g = DeepDigUI.debug.game(); DeepDigUI.debug.teleport(3, 12); for (let r = 9; r <= 13; r++) g.tiles[D.idx(3, r)] = D.TILE.AIR; g.tiles[D.idx(3, 8)] = D.TILE.BOULDER; g.loose.push({ c: 3, r: 8, wobble: 0.02, fall: null }); });
-    const shook = await page.evaluate(() => { let max = 0; for (let i = 0; i < 80 && DeepDigUI.debug.game().miner.hp === 5; i++) { DeepDigUI.debug.step(1 / 60, 1); } max = DeepDigUI.inspect().shake; DeepDigUI.debug.step(1 / 60, 20); return max; });
+    const shook = await page.evaluate(() => { let max; for (let i = 0; i < 80 && DeepDigUI.debug.game().miner.hp === 5; i++) { DeepDigUI.debug.step(1 / 60, 1); } max = DeepDigUI.inspect().shake; DeepDigUI.debug.step(1 / 60, 20); return max; });
     const hit = await page.evaluate(() => ({ hp: DeepDigUI.debug.game().miner.hp, empty: document.querySelectorAll('#dd-hearts .dd-heart.is-empty').length, label: document.getElementById('dd-hearts').getAttribute('aria-label') }));
     assert.deepEqual([hit.hp, hit.empty, hit.label], [3, 2, 'الصحة 3 من 5'], 'a boulder costs two hearts and the hearts show it');
     assert.ok(shook > 0, `the screen shook on impact (${shook})`);

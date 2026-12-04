@@ -566,7 +566,7 @@ test('wiring: markup, styles, script order and the hooks in the page', () => {
   const badge = /\.guide-entry\[data-news="1"\] \.guide-new \{[^}]*\}/.exec(css)[0];
   assert.match(badge, /top: calc\(100% - 10px\)/, 'the badge sits on the icon\'s lower edge, inside the corner square'); assert.match(badge, /line-height: 14px/);
   assert.match(css, /\.gd-sr \{[^}]*position: absolute[^}]*clip: rect\(0 0 0 0\)/, 'the label stays for screen readers');
-  assert.match(css, /\.guide-new \{ display: none; \}/, 'the \"new\" badge is hidden by default');
+  assert.match(css, /\.guide-new \{ display: none; \}/, 'the "new" badge is hidden by default');
   assert.match(css, /\.guide-entry\[data-news="1"\] \.guide-new \{[^}]*display: block; position: absolute/, 'and floats under the icon (no layout space) when a chapter is new');
   assert.match(css, /@media \(max-height: 480px\)/, 'landscape phones are handled');
   assert.match(css, /prefers-reduced-motion/);

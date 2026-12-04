@@ -15,7 +15,7 @@ test('TABLES يطابق جداول المخطط في db.js تماماً (لا ج
   const previous = { url: process.env.DATABASE_URL, file: process.env.DATABASE_FILE };
   process.env.DATABASE_URL = '';
   process.env.DATABASE_FILE = file;
-  let created = [];
+  let created;
   try {
     const { createStore } = require('../db');
     const store = createStore();

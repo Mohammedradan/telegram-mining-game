@@ -92,6 +92,14 @@
           sfx('stagger');
         } else if (ev.type === 'boss_windup') {
           sfx('boss_windup');
+          // V12.1: أول صدمة كاسرة فوق الرأس بعد خفوت التلميح تحصل على تذكير مختصر واحد — لا مع كل ضربة.
+          // كان فرع «فوق الرأس» ميتاً خلف هذا الفرع العام (no-dupe-else-if): دُمج هنا كي يعمل التذكير.
+          if (ev.attack === 'overhead') {
+            const plan = !withSound ? null : rules.duelHintPlan?.(ev, {
+              phase: fromSim.enemies?.[0]?.phase, hintVisible: arenaHintVisible(), reminderShown: hintReminderShown,
+            });
+            if (plan && plan.kind === 'reminder') { hintReminderShown = true; arenaHint(plan.text, plan.ms, plan.kind); }
+          }
         } else if (ev.type === 'boss_charge') {
           sfx('boss_charge');
         } else if (ev.type === 'boss_enrage') {
@@ -101,13 +109,6 @@
           // فلا معنى لإرشاد لاعب غير موجود.
           const plan = !withSound ? null : rules.duelHintPlan?.(ev, { hintVisible: arenaHintVisible(), reminderShown: hintReminderShown });
           if (plan) arenaHint(plan.text, plan.ms, plan.kind);
-        } else if (ev.type === 'boss_windup' && ev.attack === 'overhead') {
-          sfx('boss_windup');
-          // V12.1: أول صدمة كاسرة بعد خفوت التلميح تحصل على تذكير مختصر واحد — لا مع كل ضربة
-          const plan = !withSound ? null : rules.duelHintPlan?.(ev, {
-            phase: fromSim.enemies?.[0]?.phase, hintVisible: arenaHintVisible(), reminderShown: hintReminderShown,
-          });
-          if (plan && plan.kind === 'reminder') { hintReminderShown = true; arenaHint(plan.text, plan.ms, plan.kind); }
         } else if (ev.type === 'hurt') {
           sfx('hurt');
           arenaShake = Math.max(arenaShake, 0.7);

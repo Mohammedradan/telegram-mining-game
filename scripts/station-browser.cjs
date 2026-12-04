@@ -88,7 +88,7 @@ module.exports=async function stationBrowser(page,tag){
     await page.waitForFunction(()=>StationUI.inspect().state.player.x>=1300,null,{timeout:30000,polling:50});
   }catch(e){
     const probe=await page.evaluate(()=>{const s=StationUI.inspect().state;return {player:s.player,tick:s.tick,lastMask:s.lastMask,lift:s.lift,anchor:s.anchor};});
-    throw new Error(tag+': did not reach the public lift-call range with held right control; '+JSON.stringify(probe)+'; '+e.message);
+    throw new Error(tag+': did not reach the public lift-call range with held right control; '+JSON.stringify(probe)+'; '+e.message, { cause: e });
   }finally{
     await page.mouse.up();
     await runButton.click();
