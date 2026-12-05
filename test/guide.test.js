@@ -599,3 +599,9 @@ test('art: the guide portrait is a transparent cut-out of the size the markup re
   assert.match(read('public', 'guide.js'), /PORTRAIT: '\/assets\/cave\/guide\/siraj\.webp\?v=1'/);
   assert.equal(G.renderGoal(G.snapOf(st()), 0).includes(`width="${size.w}" height="${size.h}"`), true, 'the <img> reserves exactly the picture size');
 });
+
+test('L3: guide init is a no-op when already active so re-entry cannot rebind listeners', () => {
+  const guideSrc = read('public', 'guide.js');
+  assert.match(guideSrc, /function init\(options\) \{\s*if \(api\.active\) return true;/,
+    'the guard mirrors ClickerFX/DigSite/DeepDigUI: repeat init returns before touching the DOM');
+});
