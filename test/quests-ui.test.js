@@ -16,7 +16,10 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 // the page's own code, from the icon helper to the end of the claim function
 const from = html.indexOf('    function questIconHtml(icon) {'), to = html.indexOf("    document.getElementById('quests-list')?.addEventListener('click'");
 assert.ok(from > 0 && to > from, 'the quests code was found in the page');
-const SOURCE = html.slice(from, to);
+const credit = (html.match(/function creditGold\(amount\) \{[\s\S]{0,160}?\}/) || [])[0];
+assert.ok(credit, 'creditGold must stay in index.html');
+const SOURCE = credit + '\n' + html.slice(from, to);
+assert.match(SOURCE, /creditGold\(item\.gold\)/, 'the quest claim credits through the shared creditGold');
 
 function sandbox({ serverMode = true, quests = Quests.view(Quests.normalize(), [0, 0, 0, 0, 0, 0]) } = {}) {
   const els = {

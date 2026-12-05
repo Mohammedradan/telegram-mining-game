@@ -502,7 +502,7 @@ test('the boost button keeps its markup contract and shows its state through dat
 });
 
 test('local passive income uses the boosted rate, matching the header chip and the server settlement', () => {
-  assert.match(html, /const tick = passiveGain\(\) \/ 10;[^\n]*\n\s+state\.gold \+= tick;\s+state\.totalEarned \+= tick;/);
+  assert.match(html, /const tick = passiveGain\(\) \/ 10;[^\n]*\n\s+creditGold\(tick\);/);
   assert.doesNotMatch(html, /state\.gold \+= state\.passiveIncome \/ 10/);
   const server = read('server.js');
   assert.match(server, /const gain = s\.passiveIncome \* \(effectiveSec \+ boostedSec\)/, 'the server pays the boosted window double');

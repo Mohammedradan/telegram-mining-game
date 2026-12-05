@@ -14,8 +14,12 @@ const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
 const from = html.indexOf('    function claimMission(key) {');
 const to = html.indexOf('    async function claimDaily() {');
 assert.ok(from > 0 && to > from, 'the claim code was found in the page');
-const SOURCE = html.slice(from, to);
+// creditGold تُعرَّف خارج الشريحة (قسم إدارة الحالة) — نُحقن مصدرها الحقيقي كي تبقى السلسلة تُختبر كما هي
+const credit = (html.match(/function creditGold\(amount\) \{[\s\S]{0,160}?\}/) || [])[0];
+assert.ok(credit, 'creditGold must stay in index.html');
+const SOURCE = credit + '\n' + html.slice(from, to);
 assert.match(SOURCE, /function acceptClaim\(/, 'the shared core lives inside the extracted slice');
+assert.match(SOURCE, /creditGold\(item\.gold\)/, 'the claim credits through the shared creditGold');
 
 const plain = (arr) => arr.map((x) => ({ ...x })); // كائنات الـVM تملك prototype مختلفاً
 
