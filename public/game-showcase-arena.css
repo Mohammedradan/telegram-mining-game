@@ -1262,3 +1262,15 @@ body.arena-live:not(.arena-more) #tab-arena .ar-showcase-panel {
     border-radius: 0 !important;
   }
 }
+
+/* ===== M2 — أهداف اللمس ≥40px (زر اليوم في الساحة: كان 26×26) ===== */
+.ar-daily-plus{min-width:40px;min-height:40px}
+
+/* ===== M2 — أهداف لمس ≥40px: تجاوزات نهائية (آخر ورقة أنماط في الرأس) =====
+   قواعد متجاوبة سابقة تفرض 28px/32px/24px بـ !important (لوبي مضغوط، كهف مصغّر) —
+   تُرفع هنا بـ !important مكافئ في موضع متأخر كي يفوز الحدّ الأدنى 40px في كل نقاط التوقف. */
+#platform-scene.scene-lobby .mine-heading-actions button,
+#platform-scene.scene-live .mine-heading-actions button{min-height:40px !important;min-width:40px !important}
+.guide-entry{min-width:40px !important;min-height:40px !important}
+body.ck-cave #ck-stage .ck-machine-console button,
+body.ck-cave .ck-machine-console button{min-height:40px !important}

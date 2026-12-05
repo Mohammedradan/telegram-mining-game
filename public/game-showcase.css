@@ -1885,3 +1885,6 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   }
 }
 
+
+/* ===== M2 — أهداف اللمس ≥40px (شريط أزرار اللوبي: كان ≈28px ارتفاعاً) ===== */
+#platform-scene.scene-lobby .mine-heading-actions button{min-height:40px}

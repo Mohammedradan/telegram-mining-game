@@ -101,8 +101,8 @@ test('the page loads the joystick module before the game and samples it on fixed
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   const game = fs.readFileSync(path.join(root, 'public/platform-game.js'), 'utf8');
-  const joystickTag = '<script src="/platform-game-joystick.js?v=1"></script>';
-  const gameTag = html.match(/<script src="\/platform-game\.js\?v=\d+"><\/script>/)?.[0];
+  const joystickTag = '<script defer src="/platform-game-joystick.js?v=1"></script>';
+  const gameTag = html.match(/<script(?: defer)? src="\/platform-game\.js\?v=\d+"><\/script>/)?.[0];
   assert.ok(gameTag, 'the platform game script remains cache-versioned');
 
   assert.ok(html.indexOf(joystickTag) >= 0, 'joystick module is included');

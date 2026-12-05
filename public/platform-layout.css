@@ -494,3 +494,6 @@ body.scene-live .bottom-nav button {
 }
 body.scene-live .bottom-nav button span { display: none; }
 body.scene-live .bottom-nav .nav-icon { width: 18px; height: 18px; }
+
+/* ===== M2 — أهداف اللمس ≥40px (شريط أزرار المشهد الحيّ: كان min-height:32px) ===== */
+.mine-heading-actions button{min-height:40px}

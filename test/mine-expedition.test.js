@@ -203,6 +203,6 @@ test('upgrade backdrop stays above fixed mining controls and machine console', (
   assert.ok(Number.isFinite(sheetZ), 'the upgrade sheet has a numeric stacking level');
   assert.ok(sheetZ > 120, 'upgrade backdrop must cover the machine console layer');
   assert.ok(sheetZ > 46, 'upgrade backdrop must cover the fixed adventure launcher');
-  assert.match(html, /href="\/clicker\.css\?v=25"/,
+  assert.match(html, /href="\/clicker\.css\?v=26"/,
     'the stacking fix must be loaded by the current stylesheet version');
 });
