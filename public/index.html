@@ -2260,7 +2260,6 @@
 
     // توافق: استدعاءات قديمة للحفظ الكامل تتحول إلى مزامنة عمليات
     const saveToServer = () => flushOps();
-    setInterval(() => flushOps(), 3000);
 
     async function bootstrap() {
       try {
@@ -3141,7 +3140,15 @@
     }
 
     // --- Auto Income & Energy Regeneration Loop ---
+    // L3 (تدقيق 2026-12-03): حلقة نبض واحدة بدل ثلاث مؤقّتات — الرسم والدخل/الطاقة كل 100ms،
+    // والحفظ كل 20 نبضة (ثانيتان) والإرسال كل 30 نبضة (3 ثوانٍ) بنفس الفترات السابقة.
+    // الحفظ والإرسال معزولان بـtry كي لا يعطّل أيّ منهما الرسم في نبضه، والعدّاد آمن بلا نهاية
+    // (≈315 مليون نبضة سنوياً تبقى ضمن دقة Number التامة).
+    let houseTick = 0;
     setInterval(() => {
+      houseTick += 1;
+      try { if (houseTick % 20 === 0) save(); } catch (_) {}       // حفظ دوري خفيف كل ثانيتين
+      try { if (houseTick % 30 === 0) flushOps(); } catch (_) {}   // إرسال العمليات المكدّسة كل 3 ثوانٍ
       if (state.passiveIncome > 0) {
         const tick = passiveGain() / 10; // ×2 أثناء التعزيز كما يحتسب الخادم الدخل داخل نافذته (والرقم المعروض في الشريط)
         state.gold += tick;
@@ -3153,7 +3160,6 @@
       }
       updateUI();
     }, 100);
-    setInterval(save, 2000); // حفظ دوري خفيف بدلاً من الحفظ كل 100ms
 
     // --- Play sub-navigation: one focused panel instead of one long web page ---
     function switchPlayPanel(panelId) {
