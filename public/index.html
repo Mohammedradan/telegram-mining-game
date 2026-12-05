@@ -1898,8 +1898,7 @@
         const elapsedSec = Math.max(0, (Date.now() - (saved.lastSeen || Date.now())) / 1000);
         const offlineGain = Math.min(elapsedSec, 8 * 3600) * state.passiveIncome;
         if (offlineGain >= 1) {
-          state.gold += offlineGain;
-          state.totalEarned += offlineGain;
+          creditGold(offlineGain);
           localOfflineGain = offlineGain; // يُعرض فقط إن لم يتولَّ الخادم تسوية الغياب
         }
         // تجديد الطاقة أثناء الغياب (3/ثانية)
@@ -1942,6 +1941,13 @@
     const fmtRate = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 }); // ذهب/ثانية: 5.5 لا 5 بعد التبجيل
 
     let saveQueued = false;
+    // إضافة الذهب الموحّدة (بند التدقيق): الذهب وسقف المستوى (totalEarned) يُضافان معاً دائماً —
+    // لا يمر أي مكسب جديد بغير هذا لكي لا ينحرف أحدهما عن الآخر (دالة معلَّنة تُرفع فوق كل المواقع).
+    function creditGold(amount) {
+      state.gold += amount;
+      state.totalEarned += amount;
+    }
+
     function save() {
       syncDirty = true;
       if (saveQueued) return;
@@ -2441,7 +2447,7 @@
       item.claimed = true;
       onAccepted?.(item);
       // تفاؤلياً: نعرض الذهب فوراً، والخادم يؤكد (أو يصحح) في المزامنة التالية
-      state.gold += item.gold; state.totalEarned += item.gold;
+      creditGold(item.gold);
       enqueueOp({ ...op, expected: item.gold });
       haptic('success');
       render?.();
@@ -2556,8 +2562,7 @@
         if (!info.canClaim) { haptic('error'); showToast('استلمت مكافأة اليوم — عُد غداً!'); return; }
         state.dailyStreak = info.streak;
         state.dailyLastClaim = new Date().toISOString().slice(0, 10);
-        state.gold += info.reward;
-        state.totalEarned += info.reward;
+        creditGold(info.reward);
         haptic('success');
         showToast(`🎁 حصلت على مكافأة يومية ${fmt(info.reward)} 🪙 (سلسلة ${info.streak} يوم)`);
       }
@@ -2868,8 +2873,7 @@
 
       const gain = clickGain(); // ×2 أثناء التعزيز كما يعرض الزر
       state.energy -= state.clickPower;
-      state.gold += gain;
-      state.totalEarned += gain;
+      creditGold(gain);
       // تُجمَّع النقرات وتُرسل كعملية واحدة؛ الخادم يحاسبها على الطاقة ومعدل النقر ونافذة التعزيز
       SYNC.clicks += 1;
       if (boostActive()) SYNC.boostedClicks += 1;
@@ -3151,8 +3155,7 @@
       try { if (houseTick % 30 === 0) flushOps(); } catch (_) {}   // إرسال العمليات المكدّسة كل 3 ثوانٍ
       if (state.passiveIncome > 0) {
         const tick = passiveGain() / 10; // ×2 أثناء التعزيز كما يحتسب الخادم الدخل داخل نافذته (والرقم المعروض في الشريط)
-        state.gold += tick;
-        state.totalEarned += tick;
+        creditGold(tick);
       }
       // تجديد الطاقة: 3/ثانية
       if (state.energy < state.maxEnergy) {
