@@ -540,3 +540,12 @@ test('sell_all يُعاد تطبيقه محلياً: كل خامة بسعر قو
   h.e.applyOpLocally(empty, { type: 'sell_all' });
   assert.equal(empty.gold, 5, 'no ores at all: no-op');
 });
+
+// ============================== L3: حلقة النبض الموحّدة ==============================
+test('L3: a single housekeeping loop — render every 100ms, save every 20 ticks, flush every 30', () => {
+  assert.equal((html.match(/setInterval/g) || []).length, 1, 'the page schedules exactly one interval (the three old loops are merged)');
+  assert.match(html, /houseTick % 20 === 0\) save\(\)/, 'save keeps its two-second cadence');
+  assert.match(html, /houseTick % 30 === 0\) flushOps\(\)/, 'flush keeps its three-second cadence');
+  assert.doesNotMatch(html, /setInterval\(save, 2000\)/, 'the standalone save loop is gone');
+  assert.doesNotMatch(html, /setInterval\(\(\) => flushOps\(\), 3000\)/, 'the standalone flush loop is gone');
+});

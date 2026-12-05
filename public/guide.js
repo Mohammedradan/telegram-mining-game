@@ -434,6 +434,7 @@
   });
 
   function init(options) {
+    if (api.active) return true; // L3: إعادة الاستدعاء لا تعيد ربط المستمعات (مثل ClickerFX/DigSite)
     deps = options || {};
     const overlay = el('guide-overlay'), body = el('guide-body');
     if (!overlay || !body || !root.document) return false;
