@@ -289,7 +289,7 @@ test('phase 3 UI: the workshop is server-backed, the mines map is wired in and t
   assert.match(html, /platform-renderer\.js\?v=26/);
   assert.match(html, /platform-scenery\.js\?v=3/);
   assert.match(html, /platform-bosses\.js\?v=6/);
-  assert.match(html, /platform\.css\?v=26/);
+  assert.match(html, /platform\.css\?v=27/);
 });
 
 

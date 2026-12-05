@@ -12,9 +12,9 @@ test('viewport meta enables viewport-fit=cover so env(safe-area-inset-*) works o
   assert.match(html, /<meta\s+name="viewport"\s+content="[^"]*\bviewport-fit=cover\b/);
   assert.match(html, /href="\/adventure\/adventure\.css\?v=5"/);
   assert.match(html, /href="\/deep-dig\.css\?v=5"/);
-  assert.match(html, /href="\/guide\.css\?v=1"/);
-  assert.match(html, /href="\/platform\.css\?v=26"/);
-  assert.match(html, /href="\/game-showcase-arena\.css\?v=6"/);
+  assert.match(html, /href="\/guide\.css\?v=2"/);
+  assert.match(html, /href="\/platform\.css\?v=27"/);
+  assert.match(html, /href="\/game-showcase-arena\.css\?v=8"/);
 });
 
 test('all modified stylesheets have balanced braces', () => {

@@ -164,3 +164,6 @@
 @media (prefers-reduced-motion: reduce) {
   .gd-action:active { transform: none; }
 }
+
+/* ===== M2 — أهداف اللمس ≥40px (مدخل الدليل داخل المنجم: كان 36×36) ===== */
+.mine-overlay .guide-entry{min-width:40px;min-height:40px}

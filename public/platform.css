@@ -673,3 +673,8 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
 .app-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);padding:10px 16px;border-radius:12px;background:rgba(15,23,42,.95);color:#f8fafc;font-size:14px;line-height:1.5;text-align:center;white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
 @keyframes app-toast-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 .app-toast:not([hidden]){animation:app-toast-in .18s ease both}
+
+/* ===== M2 — أهداف اللمس ≥40px (تدقيق 2026-12-03، نافذة التحكم) =====
+   أزرار الصفوف كانت ≈22–23px (font-size:10px + padding:3px) — تُرفع بالحدّ الأدنى
+   دون تغيير الخط أو الحشوة كي لا تتغيّر كثافة الصفوف بصرياً. */
+.ctl-row button{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center}

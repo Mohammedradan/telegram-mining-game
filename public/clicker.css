@@ -1423,3 +1423,8 @@ body.ck-cave .ck-sound { display: grid; }
   .map-connector { align-self: center; flex: none; width: 16px; height: 2px; background: repeating-linear-gradient(90deg, #6b5836 0 3px, transparent 3px 6px); }
   .map-node { flex: none; width: 232px; }
 }
+
+/* ===== M2 — أهداف اللمس ≥40px (أزرار الآلات ≈24–31px وصندوق العدة) =====
+   يأتي بعد media(max-width:520px) كي يبقى الحدّ الأدنى سارياً على الشاشات الصغيرة. */
+.ck-machine-console button{min-height:40px}
+.yard-act-btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
