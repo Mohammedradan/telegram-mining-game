@@ -114,15 +114,19 @@
 }
 
 /* (ب) عالم المنجم adv-scene: حزمة أزرار السياق اليمنى (12 زرّاً) كانت تفيض
-      وتُقصّ على الهواتف الطويلة (الشبكة المدمجة كانت تُفعَّل للشاشات القصيرة فقط).
-      نجعلها شبكة مدمجة قابلة للتمرير داخل كبسولة واحدة — تبقى كل الأزرار قابلة
-      للوصول ولا تبدو كأزرار متفرّقة تزحم المشهد. */
-@media (max-width: 600px) {
+      وتُقصّ — الشبكة المدمجة القديمة كانت تُفعَّل للشاشات القصيرة/الأفقية فقط،
+      ففي الهاتف العمودي والهواتف الأفقية العريضة (>600px) بقيت عموداً طويلاً
+      يتجاوز overflow:hidden فيتقصّ. نفعّل كبسولة مدمجة قابلة للتمرير في العمودي
+      والشاشات الأفقية القصيرة معاً — كل الأزرار تبقى قابلة للوصول، وتبدو مجموعة
+      واحدة لا أزراراً متفرّقة تزحم المشهد. */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 600px) {
   #adv-scene .adv-stack {
     display: grid !important;
     grid-template-columns: repeat(3, 42px) !important;
+    justify-content: center !important;
     gap: 5px !important;
-    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 150px) !important;
+    max-width: 196px !important;
+    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 148px) !important;
     overflow-y: auto !important;
     scrollbar-width: none !important;
     padding: 6px !important;
@@ -135,7 +139,20 @@
   #adv-scene .adv-stack::-webkit-scrollbar { display: none !important; }
   #adv-scene .adv-round { width: 42px !important; height: 42px !important; }
   /* لوح المهمة اليسرى يضيق قليلاً كي لا يبتلع الكانفاس في المنتصف */
-  #adv-scene .adv-hud--left { width: min(168px, 50vw) !important; }
+  #adv-scene .adv-hud--left {
+    width: min(168px, 50vw) !important;
+    gap: 6px !important;
+  }
+  #adv-scene .adv-quest { padding: 6px 8px !important; }
+  #adv-scene .adv-quest > p { font-size: 11px !important; margin-bottom: 4px !important; }
+  #adv-scene .adv-quest-steps li { font-size: 9.5px !important; line-height: 1.25 !important; }
+  /* الشريط العلوي: تضييق الشارات الاقتصادية كي لا تتزاحم مع الهوية والأزرار */
+  #adv-scene .adv-economy .adv-chip {
+    padding: 0 6px !important;
+    font-size: 11px !important;
+    min-height: 28px !important;
+  }
+  #adv-scene .adv-identity-text b { font-size: 11px !important; }
 }
 
 /* الشاشات العريضة/اللوحية: نبعِد ألواح التعدين عن الكانفاس المركزي كما هو معتاد */
