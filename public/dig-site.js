@@ -188,7 +188,7 @@
   // عالم المنجم الحي (المرحلة 1 — عرض فقط): يُبنى من public/mine-hub-scene.js من واقع الحالة
   // (المنجم/الطابق/الآلات/الطاقم) ولا يقرأ ولا يلمس أي اقتصاد: الذهب والطاقة قرارهما الخادم.
   let hubScene = null;
-  const hubCrew = { bot: 0, rig: 0, robot: 0, workers: null, machines: null };
+  const hubCrew = { bot: 0, rig: 0, robot: 0, workers: null, machines: null, roster: null, fleetDetail: null, chain: null };
   let hubQuality = 'high';
   let lastHubMine = -1;
   // المرحلة 2 — التنقل بين الطوابق: الضغط المطوّل على زر الطوابق يقود المعدّن لأقرب سلم/مصعد
@@ -598,6 +598,15 @@
     if (r.broken) breakRock();
   }
 
+  // قوة الضربة البصرية: قوة النقرة الحقيقية التي يمنحها الخادم (opts.power) — عرض فقط،
+  // والصخرة تتفكك بنفس الإيقاع الذي يدفع به اللاعب الخام فعلاً. الافتراضي 1 حين لا يُمرَّر شيء.
+  function miningPower(value) {
+    let raw;
+    if (value !== undefined) raw = Number(value);
+    else { try { raw = Number(typeof opts.power === 'function' ? opts.power() : opts.power); } catch (e) { raw = NaN; } }
+    return clamp(Math.floor(Number.isFinite(raw) ? raw : 1), 1, CFG.ROCK_HP);
+  }
+
   // ضربة تعدّن فعلاً: handleMine الأصلي يحسم الطاقة والذهب؛ نصيب الصخرة فقط إن قُبلت
   function economicHit() {
     if (mineWorld && mineWorld.mode === 'overland') return;
@@ -606,7 +615,7 @@
     try { ok = !!opts.swing(pt.x, pt.y); } catch (e) { ok = false; }
     if (!ok) { dryUntil = clock + CFG.DRY_MS; stats.refused++; return; }
     stats.swings++;
-    damageRock(1);
+    damageRock(miningPower());
   }
 
   // ---------- الحلقة ----------
@@ -848,7 +857,7 @@
     stats.taps++;
     approachUntil = clock + CFG.APPROACH_MS;
     if (!wantsDig()) pendingShow = 1;
-    damageRock(1);
+    damageRock(miningPower());
     wake();
   }
 
@@ -965,8 +974,15 @@
     const workers = crew.workers !== null && crew.workers !== undefined && Number.isFinite(Number(crew.workers)) ? Math.max(0, Math.floor(Number(crew.workers))) : null;
     // ساحة الآلات (المرحلة 4): عدد الآلات العاملة — null = لا ساحة بعد (لا عدّاد قديم يعوّضها)
     const machines = crew.machines !== null && crew.machines !== undefined && Number.isFinite(Number(crew.machines)) ? Math.max(0, Math.floor(Number(crew.machines))) : null;
-    if (bot === hubCrew.bot && rig === hubCrew.rig && robot === hubCrew.robot && workers === hubCrew.workers && machines === hubCrew.machines) return false;
+    // العالم الحي: هوية العمال (role/level/status) + حالة الساحة + مرحلة السلسلة — عرض فقط
+    const roster = Array.isArray(crew.roster) ? crew.roster.slice(0, 8) : null;
+    const fleetDetail = crew.fleetDetail && typeof crew.fleetDetail === 'object' ? { working: Math.max(0, Math.floor(num(crew.fleetDetail.working, 0))), broken: Math.max(0, Math.floor(num(crew.fleetDetail.broken, 0))) } : null;
+    const chain = crew.chain && typeof crew.chain === 'object' ? { pit: Math.max(0, Math.floor(num(crew.chain.pit, 0))), staging: Math.max(0, Math.floor(num(crew.chain.staging, 0))), store: Math.max(0, Math.floor(num(crew.chain.store, 0))), ingots: Math.max(0, Math.floor(num(crew.chain.ingots, 0))) } : null;
+    const rosterKey = roster ? JSON.stringify(roster) : '';
+    const prevKey = hubCrew.roster ? JSON.stringify(hubCrew.roster) : '';
+    if (bot === hubCrew.bot && rig === hubCrew.rig && robot === hubCrew.robot && workers === hubCrew.workers && machines === hubCrew.machines && rosterKey === prevKey && JSON.stringify(fleetDetail) === JSON.stringify(hubCrew.fleetDetail) && JSON.stringify(chain) === JSON.stringify(hubCrew.chain)) return false;
     hubCrew.bot = bot; hubCrew.rig = rig; hubCrew.robot = robot; hubCrew.workers = workers; hubCrew.machines = machines;
+    hubCrew.roster = roster; hubCrew.fleetDetail = fleetDetail; hubCrew.chain = chain;
     pushHub();
     return true;
   }
@@ -1106,7 +1122,7 @@
     if (api.active) return true;
     const doc = root.document;
     if (!doc || !doc.getElementById) return false;
-    opts = Object.assign({ swing() { return false; }, haptic() {}, rng: Math.random }, options || {});
+    opts = Object.assign({ swing() { return false; }, haptic() {}, power: 1, rng: Math.random }, options || {});
     const $ = (id) => doc.getElementById(id);
     els = {
       tab: $('tab-mining'), root: $('ck-stage'), world: $('ck-world'), miner: $('ck-miner'), rockBtn: $('mine-btn'), ore: $('ck-ore'),
@@ -1208,7 +1224,7 @@
   };
 
   Object.assign(api, {
-    VERSION: 5, CFG, ORE_SITES, oreSite, stickVector, MineWorld, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, pickRockSpot, depthScale, poseFor,
+    VERSION: 5, CFG, ORE_SITES, oreSite, stickVector, MineWorld, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, miningPower, pickRockSpot, depthScale, poseFor,
     init: safe(init), onTab: safe(onTab), onTap: safe(onTap), syncMachinery: safe(syncMachinery), setHubCrew: safe(setHubCrew), setRefresh(fn) { if (opts && typeof fn === 'function') opts.refresh = fn; }, inspect, debug,
   });
   return api;

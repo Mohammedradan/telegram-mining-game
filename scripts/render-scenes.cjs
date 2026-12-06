@@ -32,7 +32,9 @@ function frame(sim, opts, file, w, h, scale = 1) {
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  for (const f of ['platform-scenery.js', 'platform-bosses.js', 'platform-arena-scene.js', 'platform-renderer.js'])
+  // نفس ترتيب التحميل في index.html: الرسم يحتاج Telegraphs وCharacters قبل Renderer
+  for (const f of ['platform-scenery.js', 'platform-bosses.js', 'platform-arena-scene.js',
+    'platform-telegraphs.js', 'platform-characters.js', 'platform-renderer.js'])
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'public', f), 'utf8'), sandbox);
   const { hint, caption, ...drawOpts } = opts;
   sandbox.PlatformRenderer.draw(canvas, sim, { particles: [], floaters: [], beams: [], shake: 0, ...drawOpts });
@@ -121,8 +123,9 @@ function duelSim() {
 // 1) مبارزة جارية
 const duel = duelSim();
 for (let i = 0; i < 150; i++) R.step(duel, demoMask(duel, i));
-frame(duel, { reduced: false }, 'arena-duel.png', 960, 540);
-frame(duel, { reduced: false }, 'arena-duel-phone.png', 360, 203);
+// arena:true إلزامي — بدونه يرسم Renderer منجمًا عاديًا وتكون اللقطة مضلّلة
+frame(duel, { arena: true, arenaId: 0, reduced: false }, 'arena-duel.png', 960, 540);
+frame(duel, { arena: true, arenaId: 0, reduced: false }, 'arena-duel-phone.png', 360, 203);
 
 // 2) لحظة إنذار الخصم (قراءة النيّة)
 const warn = duelSim();
@@ -130,14 +133,14 @@ let guard = 0;
 while (guard++ < 900 && !(warn.enemies[0].state === 'windup' && warn.enemies[0].timer < warn.enemies[0].ai.windup * 0.45)) {
   R.step(warn, demoMask(warn, guard));
 }
-frame(warn, { reduced: false }, 'arena-windup.png', 960, 540);
+frame(warn, { arena: true, arenaId: 0, reduced: false }, 'arena-windup.png', 960, 540);
 
 // 2.5) ساحة ثانية (البامبو) لإثبات أن البيئات قابلة للتعدّد بنفس البنية
 const bamboo = R.create(1, 9001, { zone: 1, mode: 'duel' });
 bamboo.enemies[0].x = 380;
 bamboo.player.x = 240;
 for (let i = 0; i < 90; i++) R.step(bamboo, demoMask(bamboo, i));
-frame(bamboo, { arenaId: 1, reduced: false }, 'arena-bamboo.png', 960, 540);
+frame(bamboo, { arena: true, arenaId: 1, reduced: false }, 'arena-bamboo.png', 960, 540);
 
 // 3) جولة تعدين عادية للمقارنة (يجب أن تبقى أنفاقًا لا ساحة)
 const mine = R.create(0, 4242, { zone: 0 });

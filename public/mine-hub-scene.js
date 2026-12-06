@@ -36,7 +36,7 @@
         '<div class="mhw-rail mhw-rail-upper"><i></i></div>' +
         '<i class="mhw-ladder mhw-ladder-upper"></i>' +
         '<b class="mhw-depth-sign" data-depth-for="upper">الممر العلوي</b>' +
-        '<span class="mhw-worker mhw-worker-a"><i></i><b></b></span>' +
+        '<span class="mhw-worker mhw-worker-a"><i></i><b></b><u></u></span>' +
       '</div>' +
       '<div class="mhw-level mhw-level-main" aria-hidden="true">' +
         '<i class="mhw-tunnel-wall"></i>' +
@@ -56,8 +56,8 @@
         '<i class="mhw-lamp mhw-lamp-c"></i>' +
         '<i class="mhw-lamp mhw-lamp-d"></i>' +
         '<i class="mhw-ladder mhw-ladder-lower"></i>' +
-        '<span class="mhw-worker mhw-worker-b"><i></i><b></b></span>' +
-        '<span class="mhw-worker mhw-worker-c"><i></i><b></b></span>' +
+        '<span class="mhw-worker mhw-worker-b"><i></i><b></b><u></u></span>' +
+        '<span class="mhw-worker mhw-worker-c"><i></i><b></b><u></u></span>' +
         '<span class="mhw-robot"><i></i></span>' +
         '<b class="mhw-depth-sign" data-depth-for="main">منطقة الاستخراج</b>' +
         '<i class="mhw-steam mhw-steam-a"></i><i class="mhw-steam mhw-steam-b"></i>' +
@@ -137,14 +137,43 @@
       ds.conveyor = machines.conveyor ? 'on' : 'off';
       ds.worker = machines.worker ? 'assigned' : 'idle';
       ds.shift = machines.shiftActive ? 'on' : 'off';
-      ds.workers = String(Math.max(0, num(crew.workers, 0)));
+      // العالم الحي: الشخصيات المشتقة من الطاقم تُظهر نفسها حتى لو كان بعضها خاملاً — وإلا
+      // اختفت شخصية الميكانيكي المنتظر لأن عدّاد المؤسَّدين وحده يقرر الظهور (خطأ سابق).
+      var figuresList = Array.isArray(plan.figures) ? plan.figures : [];
+      ds.workers = String(Math.max(0, num(crew.workers, 0), figuresList.length));
       ds.robot = crew.robot ? '1' : '0';
       // ساحة الآلات (المرحلة 4): 0..3 آلات عاملة — CSS يشعل العتاد تدريجياً بلا عناصر جديدة
       ds.fleet = String(Math.max(0, Math.min(3, num(plan.fleet, 0))));
       ds.fxDust = fx.dust ? '1' : '0';
       ds.fxSparks = fx.sparks ? '1' : '0';
       ds.fxSteam = fx.steam ? '1' : '0';
+      ds.fxSmoke = fx.smoke ? '1' : '0';
       ds.fxCart = fx.cart ? '1' : '0';
+      // العالم الحي: هوية كل شخصية مرئية (دور/حالة/مستوى) + حالة الساحة + مرحلة السلسلة
+      var figures = figuresList;
+      var workerCount = Math.max(0, num(crew.workers, 0));
+      var figKeys = ['a', 'b', 'c'];
+      for (var fi = 0; fi < figKeys.length; fi++) {
+        var fig = figures[fi] || null;
+        var legacyWorking = workerCount > fi;
+        ds['role' + figKeys[fi]] = fig ? String(fig.role || 'miner') : 'miner';
+        ds['status' + figKeys[fi]] = fig ? (fig.status === 'working' ? 'working' : 'idle') : (legacyWorking ? 'working' : 'idle');
+        ds['level' + figKeys[fi]] = String(fig ? Math.max(1, Math.min(10, num(fig.level, 1))) : 1);
+      }
+      // مسار العمل: اتجاه الحركة ووجود الحمولة لكل شخصية (من routes المشتقة من الحالة)
+      var routes = Array.isArray(plan.routes) ? plan.routes : [];
+      for (var ri = 0; ri < figKeys.length; ri++) {
+        var route = routes[ri] || null;
+        ds['move' + figKeys[ri]] = route && route.moving ? '1' : '0';
+        ds['carry' + figKeys[ri]] = route && route.carries ? '1' : '0';
+        ds['post' + figKeys[ri]] = route ? String(route.from || 'face') : 'face';
+      }
+      var fleetDetail = plan.fleetDetail && typeof plan.fleetDetail === 'object' ? plan.fleetDetail : {};
+      ds.fleetWorking = String(Math.max(0, Math.min(6, num(fleetDetail.working, num(plan.fleet, 0)))));
+      ds.fleetBroken = String(Math.max(0, Math.min(6, num(fleetDetail.broken, 0))));
+      var chain = plan.chain && typeof plan.chain === 'object' ? plan.chain : {};
+      ds.chain = String(chain.stage || 'empty');
+      ds.chainActive = chain.active ? '1' : '0';
       // لوحات الأعماق تتبع المنجم الحالي (نص فقط — لا حالة لعبة)
       if (el.querySelectorAll) {
         var signs = el.querySelectorAll('[data-depth-for]');
