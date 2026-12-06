@@ -6,6 +6,7 @@
 // same generic bot the unit tests use, (3) moves the run's start time back by the round's duration, and (4) feeds the inputs through the
 // client's own step function (PlatformGame.feed) in stages, checking the screen at the moments that matter.
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,7 +40,7 @@ function trace(seed, hero, config, inputs) {
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find(p => fs.existsSync(p));
   if (!executablePath) throw new Error('Set CHROMIUM_PATH to an installed Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   const errors = [], report = { map: null, fights: [], errors };
   fs.mkdirSync(media, { recursive: true });
   const store = createStore();
