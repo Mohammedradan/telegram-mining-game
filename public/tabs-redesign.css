@@ -1,0 +1,87 @@
+/* ============================================================================
+   تنظيف التبويبات الخمسة الثانية — منجم/متجر/أصدقاء/صدارة/ساحة
+   ----------------------------------------------------------------------------
+   نفس فلسفة إعادة تصميم ردهة «العب»: تجاوب + تنفّس بصري + ترويض الكروم التزييني.
+   كل القواعد مقيّدة بـ #tab-* المحدّدة ولا تلمس مشاهد اللعب الحيّة (الكانفاس/HUD)
+   ولا أي عنصر يقرؤه JavaScript (كـ arena-ready و ck-go و boost-btn تبقى كما هي).
+   يُحمَّل بعد كل ستايلات العرض ليكون له الأفضلية والأحدث موضعاً.
+   ============================================================================ */
+
+/* 1) أمان التمرير: التبويبات القائمية (قوائم) تتمرّر رأسياً إن طالت عن الشاشة،
+      فلا يفقد المستخدم الأزرار السفلية على الجوال (سبب شائع لشعور «غير قابلة للّعب»). */
+#tab-shop,
+#tab-friends,
+#tab-leaderboard {
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 2) حماية عامة: أي صورة داخل هذه التبويبات لا تتجاوز عرض حاويتها (تمنع فيضان
+      الصور الكبيرة الذي يخلق الزحمة على العرض الضيّق). */
+#tab-mining img,
+#tab-shop img,
+#tab-friends img,
+#tab-leaderboard img,
+#tab-arena img {
+  max-width: 100%;
+}
+
+/* 3) الساحة — رأس «الاستعداد»: كبح صورة الإكليل الكبيرة المتمركزة التي تتداخل
+      مع كبسولات الملفّ والتصنيف على الشاشات الضيّقة. */
+@media (max-width: 600px) {
+  #tab-arena .ar-showdown-crest-img {
+    height: 42px !important;
+    max-width: 150px !important;
+    opacity: 0.9 !important;
+  }
+  #tab-arena .ar-showdown-header {
+    gap: 6px !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    top: 6px !important;
+  }
+  #tab-arena .ar-showdown-profile {
+    gap: 6px !important;
+    padding: 3px 10px 3px 5px !important;
+  }
+  #tab-arena .ar-profile-meta {
+    min-width: 0 !important;
+    margin-left: 4px !important;
+  }
+  #tab-arena .ar-profile-bar {
+    height: 18px !important;
+  }
+  #tab-arena .ar-profile-lvl {
+    font-size: 9px !important;
+    padding: 0 6px !important;
+  }
+  #tab-arena .ar-showdown-season {
+    gap: 6px !important;
+  }
+  #tab-arena .ar-season-rank,
+  #tab-arena .ar-season-timer {
+    padding: 4px 8px !important;
+  }
+  #tab-arena .ar-season-rank b,
+  #tab-arena .ar-season-timer b {
+    font-size: 12px !important;
+  }
+}
+
+/* 4) المنجم (النمط الكلاسيكي ck-stage): ضمان عدم فيضان حلقة الميداليات وأن العنوان
+      لا يضغط المحتوى. لا تُغيَّر مواضع اللعب نفسها (عصا/صخرة/أزرار). */
+#tab-mining .ck-screen-title {
+  flex-wrap: wrap !important;
+}
+#tab-mining .ck-nodes {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+}
+
+/* 5) تنفّس بصري إضافي للقوائم على الجوال */
+@media (max-width: 600px) {
+  #tab-shop { gap: 10px !important; padding-left: 8px !important; padding-right: 8px !important; }
+  #tab-leaderboard { gap: 8px !important; padding-left: 8px !important; padding-right: 8px !important; }
+  #tab-friends { gap: 12px !important; padding-left: 12px !important; padding-right: 12px !important; }
+}

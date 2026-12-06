@@ -1,0 +1,218 @@
+/* ============================================================================
+   إعادة تصميم ردهة «العب» — تقليل الزحمة وجعلها متجاوبة (Play-lobby redesign)
+   ----------------------------------------------------------------------------
+   المشكلة: ردهة المنجم معرّفة بإحداثيات سطح مكتب ثابتة (لوحة أهداف بعرض 500px،
+   زرّ بدء بعرض 420px، بطاقات تزيينية بمواقع top/right ثابتة). على شاشة Telegram
+   الضيّقة (عرض ~340px) تفيض هذه اللوحات وتتراكب فوق بعضها ⇒ «شاشة مزدحمة».
+
+   الحل: تحويل الردهة إلى تخطيط متجاوب نظيف — لوحة تحكّم سفلية (bottom sheet)
+   فوق مشهد المنجم، مع إخفاء البطاقات التزيينية. كل القواعد مقيّدة بـ
+   `#platform-scene.scene-lobby` فقط، فلا تمسّ حالة اللعب الحيّة (.scene-live).
+
+   يُحمَّل هذا الملف بعد game-showcase*.css ليتجاوزها بنفس الأفضلية وأحدث موضع.
+   ============================================================================ */
+
+/* 1) المسرح: يملأ المساحة المتاحة بدل ارتفاع ثابت 660px يتجاوز الشاشة */
+#platform-scene.scene-lobby .mine-stage {
+  height: auto !important;
+  min-height: 240px !important;
+  flex: 1 1 auto !important;
+  max-height: 62vh !important;
+}
+
+/* 2) الطبقة العلوية للردهة: لوحة سفلية متمركزة فوق المشهد بدل بطاقات متراكبة */
+#platform-scene.scene-lobby .mine-overlay {
+  position: absolute !important;
+  inset: auto 0 0 0 !important;          /* مثبّتة للأسفل فقط */
+  top: auto !important;
+  left: 0 !important;
+  right: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  padding: 14px 12px 12px !important;
+  background: linear-gradient(to top,
+      rgba(2, 6, 23, 0.96) 72%,
+      rgba(2, 6, 23, 0.78) 88%,
+      rgba(2, 6, 23, 0) 100%) !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+#platform-scene.scene-lobby .mine-overlay > * {
+  pointer-events: auto !important;
+}
+
+/* 3) إخفاء التزيين التسويقي الذي لا قيمة وظيفية له ويتداخل بصرياً */
+#platform-scene.scene-lobby .lobby-compass-card,
+#platform-scene.scene-lobby .lobby-side-card,
+#platform-scene.scene-lobby .overlay-kicker,
+#platform-scene.scene-lobby .mine-overlay h3,
+#platform-scene.scene-lobby .overlay-lead,
+#platform-scene.scene-lobby .overlay-help,
+#platform-scene.scene-lobby .overlay-mission {
+  display: none !important;
+}
+
+/* 4) بطاقة الأهداف: تدفّق طبيعي بعرض مناسب بدل 500px مطلقة */
+#platform-scene.scene-lobby #platform-goals {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  max-width: 460px !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+#platform-scene.scene-lobby #platform-goals::before {
+  text-align: center !important;
+  font-size: 13px !important;
+  margin-bottom: 8px !important;
+}
+#platform-scene.scene-lobby .goal-options {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 8px !important;
+}
+#platform-scene.scene-lobby .goal-option {
+  height: auto !important;
+  min-height: 76px !important;
+  padding: 10px 8px !important;
+  border-radius: 14px !important;
+  font-size: 12px !important;
+  transform: none !important;
+}
+#platform-scene.scene-lobby .goal-option.active {
+  transform: translateY(-1px) !important;
+}
+#platform-scene.scene-lobby .goal-hint {
+  text-align: center !important;
+  font-size: 11px !important;
+  margin: 2px 0 0 !important;
+  color: #cbd5e1 !important;
+}
+
+/* 5) زرّ البدء (والمتابعة): حبّة كاملة العرض بقياس معقول بدل 420x155 مطلقة */
+#platform-scene.scene-lobby #platform-start,
+#platform-scene.scene-lobby #platform-resume,
+#platform-scene.scene-lobby .adv-golden-cta {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 460px !important;
+  height: auto !important;
+  min-height: 52px !important;
+  margin: 0 auto !important;
+  padding: 12px 24px !important;
+  border-width: 2px !important;
+  border-radius: 16px !important;
+  font-size: 17px !important;
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+}
+#platform-scene.scene-lobby #platform-start:hover,
+#platform-scene.scene-lobby #platform-resume:hover,
+#platform-scene.scene-lobby .adv-golden-cta:hover {
+  transform: translateY(-1px) scale(1.01) !important;
+}
+
+/* 6) صفّ اختيار المنجم + الورشة: تدفّق طبيعي فوق الزرّ */
+#platform-scene.scene-lobby .overlay-row {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  max-width: 460px !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  gap: 8px !important;
+}
+#platform-scene.scene-lobby .overlay-row button {
+  flex: 1 1 0 !important;
+  min-height: 42px !important;
+  border-radius: 12px !important;
+  font-size: 12px !important;
+}
+
+/* 7) لوحة اختيار الشخصية: ثلاث بطاقات مدمجة في صفّ على الجوال */
+#platform-scene.scene-lobby .mine-hero-bar {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  top: auto !important;
+  left: auto !important;
+}
+#platform-scene.scene-lobby .mine-hero-btn {
+  min-height: 64px !important;
+  padding: 6px !important;
+}
+#platform-scene.scene-lobby .hero-desc {
+  display: none !important;       /* الوصف يضيّع المساحة على البطاقة المدمجة */
+}
+#platform-scene.scene-lobby .hero-name {
+  font-size: 11px !important;
+}
+
+/* 8) الشريط العلوي: السماح للأزرار بالالتفاف بدل التجاوز على العرض الضيّق */
+#platform-scene.scene-lobby .mine-topbar {
+  flex-wrap: wrap !important;
+  height: auto !important;
+  min-height: 0 !important;
+  gap: 6px !important;
+}
+#platform-scene.scene-lobby .mine-heading-actions {
+  flex-wrap: wrap !important;
+}
+
+/* 9) الشريط الفرعي: تقليص الشرائح (chips) لتلتفّ بدل التمدّد الأفقي */
+#platform-scene.scene-lobby .lobby-subbar {
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  padding: 8px 10px !important;
+}
+#platform-scene.scene-lobby .lobby-subbar-chips {
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+#platform-scene.scene-lobby .lobby-subbar-quest {
+  flex: 1 1 100% !important;
+  order: 3 !important;
+}
+
+/* 10) على الشاشات الصغيرة تحديداً: تقليص ارتفاع المسرح ليتّسع كل شيء */
+@media (max-width: 600px) {
+  #platform-scene.scene-lobby .mine-stage {
+    min-height: 200px !important;
+    max-height: 52vh !important;
+  }
+  #platform-scene.scene-lobby .goal-options {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  #platform-scene.scene-lobby #platform-goals,
+  #platform-scene.scene-lobby #platform-start,
+  #platform-scene.scene-lobby #platform-resume,
+  #platform-scene.scene-lobby .adv-golden-cta,
+  #platform-scene.scene-lobby .overlay-row {
+    max-width: 100% !important;
+  }
+}
+
+/* 11) تأكيد: لا تتداخل بطاقات الردهة أبداً مع أزرار التحكّم الأساسية */
+#platform-scene.scene-lobby .lobby-compass-card,
+#platform-scene.scene-lobby .lobby-side-card {
+  pointer-events: none !important;
+  display: none !important;
+}
