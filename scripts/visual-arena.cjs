@@ -203,8 +203,10 @@ async function main() {
       const duel = await page.evaluate(() => window.PlatformGame.duelBusy());
       assert.ok(duel.running && duel.hearts > 0 && duel.rivalHp > 0, `${vp.name}: real fighter state from the engine (${JSON.stringify(duel)})`);
       await page.screenshot({ path: path.join(outDir, `duel-${vp.name}.png`) });
-      await page.locator('#nav-arena').click();
-      await page.evaluate(() => window.PlatformGame.abandon());
+      // المبارزة تجري داخل تبويب الساحة نفسه (V14) والتنقل مخفي أثناءها عمداً —
+      // لا نقر على شريط غير مرئي؛ نتحقق أننا على الساحة ثم نتخلّى مباشرة.
+      assert.equal(await page.evaluate(() => document.querySelector('.tab-content.active')?.id), 'tab-arena', `${vp.name}: the duel runs inside the arena tab`);
+      await page.evaluate(() => window.PlatformGame.duelAbandon());
       await page.waitForFunction(() => window.PlatformGame.duelBusy().running === false, null, { timeout: 10000 });
 
       report.push({ viewport: `${vp.width}x${vp.height}`, touch: vp.touch, stage: `${Math.round(stats.box.w)}x${Math.round(stats.box.h)}`, colors: stats.colors, rivalSwitch: true, pad });
