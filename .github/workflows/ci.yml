@@ -86,6 +86,13 @@ jobs:
           done
           cat /tmp/platform-server.log
           exit 1
+      # اختبار الساحة البصري: يمنع رجوع الفراغ الكبير أو إخفاء الكانفاس أو زر خلف
+      # التنقل أو نقرة مزدوجة تبدأ مبارزتين — فحوصات المرحلة2 مكتوبة فيه.
+      - name: Run arena visual browser end-to-end test
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci-run-e2e.sh "Arena visual E2E" test:visual
+        env:
+          TEST_APP_URL: http://127.0.0.1:3000
       - name: Run first-run coach browser end-to-end test
         if: ${{ !cancelled() }}
         run: bash scripts/ci-run-e2e.sh "Coach E2E" test:coach
