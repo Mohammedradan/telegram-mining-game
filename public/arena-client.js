@@ -162,6 +162,8 @@
       txt('ar-rival-moves', String(m.rival.moves));
       txt('ar-rival-reward', String(m.rival.reward));
       txt('ar-showcase-reward', String(m.rival.reward));
+      // أعلى مكافأة متاحة في أعلى ساحة مفتوحة — من نفس النموذج (لا رقم ثابت في الصفحة)
+      txt('ar-showcase-best', String(m.record.best));
       txt('ar-showcase-wins', String(m.record.wins));
       txt('ar-showcase-losses', String(m.record.losses));
       txt('ar-season-wins', String(m.record.wins ?? 0));

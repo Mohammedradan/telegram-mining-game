@@ -624,7 +624,9 @@
     if (isPlayer && typeof drawHero === 'function') {
       c.save();
       c.translate(cx, feet);
-      const heroScale = (Number.isFinite(drawScale) && drawScale > 0 ? drawScale : 1) * 1.4;
+      // 1.4 كان يجعل البطل (92×1.4×drawScale) أطول من المبارز فيغطّيه عند الالتحام؛
+      // 1.15 يحفظ حضور البطل ويترك وجه الخصم وسلاحه مقروءين (رسم فقط — الفيزياء 24×38 كما هي).
+      const heroScale = (Number.isFinite(drawScale) && drawScale > 0 ? drawScale : 1) * 1.15;
       c.scale(heroScale, heroScale);
       c.translate(-cx, -feet);
       drawHero(c, ent, tick, reduced);

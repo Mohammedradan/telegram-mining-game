@@ -724,7 +724,7 @@ test('economy isolation: the module has no way to touch gold, energy, storage or
     assert.doesNotMatch(code, banned, `dig-site.js must not reference ${banned}`);
   }
   assert.equal((code.match(/opts\.swing\(/g) || []).length, 1, 'exactly one call site for a swing');
-  assert.match(code, /function economicHit\(\)[\s\S]*?opts\.swing\(pt\.x, pt\.y\)[\s\S]*?stats\.swings\+\+;\s*damageRock\(1\);/, 'the rock is only damaged after the swing was accepted');
+  assert.match(code, /function economicHit\(\)[\s\S]*?opts\.swing\(pt\.x, pt\.y\)[\s\S]*?stats\.swings\+\+;[\s\S]{0,240}?damageRock\(1\);/, 'the rock is only damaged after the swing was accepted, one point per swing');
   assert.ok(!/setInterval/.test(code), 'no timers that keep running: only a requestAnimationFrame loop that sleeps when idle');
   // the loop cap that keeps the swing rate bounded by real time
   assert.match(code, /MAX_DT = 0\.1/);

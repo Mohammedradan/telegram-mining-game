@@ -403,12 +403,14 @@
   const ARENA_FRAME = Object.freeze({
     minW: 200,          // أضيق نافذة: مبارزة متلاصقة بلا قصّ
     maxW: 760,          // سقف مطلق حتى لا يبتعد المشهد كثيراً لو تفرّق المقاتلان
-    minWorldH: 300,     // لا نسحق المشهد رأسياً: نطاق الرسم مصمّم على 300–460
+    minWorldH: 380,     // كان 300: نافذة ملتصقة تُكبّر البطل حتى يغطّي الخصم (37% من المسرح)؛ 380 يُظهر الاثنين
     groundAt: 0.82,     // خط الأرض عند 82% من ارتفاع المسرح (18% أرضية أمامية للعمق)
     heroRatio: 0.19,    // هدف: البطل ≈19% من ارتفاع المسرح حين يكونان متقاربين
     margin: 26,         // هامش كل جهة بين المقاتل والحد
     fighterScale: 1.3,  // تكبير رسم المقاتلين — بصري فقط، الهيئة الفيزيائية كما هي
     panLerp: 0.24,      // تلطيف متابعة الكاميرا
+    separateGap: 96,    // الامتلاص الذي يبدأ عنده الفصل البصري (وحدة عالم)
+    separateShove: 40,  // أقصى إزاحة رسم للخصم — عرض فقط، لا فيزياء ولا حكم
   });
   const ARENA_WORLD_W = 520;   // عرض ساحة القتال المنطقي كما صُمّم في المحرك
 
@@ -1187,8 +1189,27 @@
     // ---- Boss warning lane, enemies, boss, shockwaves ----
     const bosses = root.PlatformBosses;
     if (bosses) for (const enemy of s.enemies) if (enemy.boss) bosses.drawTelegraph(c, enemy, s, reduced);
+    // ===== فصل بصري عند الالتحام =====
+    // حين يلتصق المقاتلان يتوارى الخصم (أطول بـ1.9×) خلف البطل فيبدو المشهد كمقاتل واحد.
+    // الحل رسميّ بحت: يُزاح **رسم** الخصم عن مركزه حتى 26 وحدة عالمية بقدر الالتحام، ويُرسم
+    // خلفه هالته الملوّنة. صندوق التصادم والمحاكاة والكاميرا والحكم لا تتغيّر (نفس قاعدة fighterScale).
+    const heroCenter = s.player ? s.player.x + (s.player.w || 0) / 2 : 0;
     if (s.enemies) for (const enemy of s.enemies) {
-      if (arenaMode && ArenaScene && ArenaScene.fighter) ArenaScene.fighter(c, enemy, false, s.tick, reduced, arenaId, ARENA_FRAME.fighterScale);
+      if (arenaMode && ArenaScene && ArenaScene.fighter) {
+        const dir = (enemy.x + (enemy.w || 0) / 2) >= heroCenter ? 1 : -1;
+        const gap = Math.abs((enemy.x + (enemy.w || 0) / 2) - heroCenter);
+        const tuck = Math.max(0, Math.min(1, (ARENA_FRAME.separateGap - gap) / ARENA_FRAME.separateGap));
+        const shown = tuck > 0 ? { ...enemy, x: enemy.x + dir * tuck * ARENA_FRAME.separateShove } : enemy;
+        if (tuck > 0.02 && !reduced) {
+          const gx = (shown.x + (shown.w || 0) / 2), gy = (shown.y || 0) + (shown.h || 0) * 0.55;
+          const halo = c.createRadialGradient(gx, gy, 4, gx, gy, 62);
+          halo.addColorStop(0, `rgba(232,121,249,${0.30 * tuck})`);
+          halo.addColorStop(0.6, `rgba(180,60,220,${0.14 * tuck})`);
+          halo.addColorStop(1, 'rgba(0,0,0,0)');
+          c.fillStyle = halo; c.beginPath(); c.arc(gx, gy, 62, 0, Math.PI * 2); c.fill();
+        }
+        ArenaScene.fighter(c, shown, false, s.tick, reduced, arenaId, ARENA_FRAME.fighterScale);
+      }
       else if (enemy.boss) { if (bosses) bosses.drawBoss(c, enemy, s, reduced); }
       else Characters.drawEnemy(c, enemy, s.tick, reduced);
     }

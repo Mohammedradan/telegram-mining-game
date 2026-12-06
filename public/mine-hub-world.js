@@ -13,6 +13,10 @@
   const CREW_MAX = Object.freeze({ bot: 5, rig: 2 });
   // ساحة الآلات (المرحلة 4): ما يزيد عن 3 آلات عاملة يُختصر في المشهد (عتادات CSS ثلاث)
   const FLEET_MAX = 3;
+  // العالم الحي (هوية العمال): المشهد يعرض 3 شخصيات كحد أقصى — الباقي يبقى في اللوحة
+  const FIGURE_MAX = 3;
+  const FIGURE_ROLES = Object.freeze(['miner', 'transporter', 'mechanic', 'operator', 'processor']);
+  const FIGURE_ROLE_ORDER = Object.freeze({ miner: 0, transporter: 1, processor: 2, operator: 3, mechanic: 4 });
 
   // المقطع الرأسي الثابت لمنجم المركز. depthFraction نسبة عمق المستوى إلى عمق المنجم الحالي
   // (لكل منجم عمقه الخاص: 120م ← 1500م)، فيبقى الترميز صحيحاً عند التنقل بين المناجم.
@@ -104,6 +108,77 @@
     });
   }
 
+  // هوية العمال المرئيين: من قائمة الطاقم الحقيقي (role/level/status) — لا أسماء هنا
+  // (المشهد 12px لا يقرأ اسماً)؛ الدور واللون والحالة والمستوى هي الهوية البصرية.
+  // آمن ضد أي مدخل معادٍ: الدور المجهول يُسقط، والحالة غير working تُعامل idle.
+  function normalizeFigures(roster) {
+    const rows = Array.isArray(roster) ? roster : [];
+    const out = [];
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const role = String(row.role || '').toLowerCase();
+      if (FIGURE_ROLES.indexOf(role) < 0) continue;
+      const level = clamp(int(row.level, 1), 1, 10);
+      const status = row.status === 'working' ? 'working' : 'idle';
+      out.push({ role, level, status });
+    }
+    // حتمي: العاملون أولاً، ثم ترتيب الدور، ثم المستوى الأعلى — نفس المدخل ⇒ نفس الشخصيات
+    out.sort((a, b) => {
+      const wa = a.status === 'working' ? 0 : 1, wb = b.status === 'working' ? 0 : 1;
+      if (wa !== wb) return wa - wb;
+      const ra = FIGURE_ROLE_ORDER[a.role], rb = FIGURE_ROLE_ORDER[b.role];
+      if (ra !== rb) return ra - rb;
+      return b.level - a.level;
+    });
+    return out.slice(0, FIGURE_MAX).map((f) => Object.freeze(f));
+  }
+
+  // ===== مسار العمل (المرحلة 6): كل دور يمشي بين محطتين حقيقيتين في المشهد =====
+  // المسار مشتق من **موضع محطة الدور** في الخريطة البصرية، لا من مؤقت: العامل يجمع في محطته
+  // ثم يسلّم عند المحطة التالية في السلسلة (المعدّن→السير، الناقل→المخزن، المعالج→السبائك…).
+  // الحالة الخاملة تلغي الحركة تماماً، والعطل يوقف المسار لأن الساحة لا تنتج.
+  const STATIONS = Object.freeze({
+    miner: Object.freeze({ from: 'face', to: 'conveyor' }),
+    transporter: Object.freeze({ from: 'conveyor', to: 'storage' }),
+    processor: Object.freeze({ from: 'storage', to: 'ingots' }),
+    operator: Object.freeze({ from: 'drill', to: 'face' }),
+    mechanic: Object.freeze({ from: 'drill', to: 'conveyor' }),
+  });
+
+  // مسار عامل واحد: direction=1 يعني «في طريقه إلى المحطة التالية»، 0 يعني يعمل في مكانه.
+  // stage السلسلة يحدد هل هناك حمولة تنتقل فعلاً؛ وغياب الحمولة يبقي العامل في محطته.
+  function workerRoute(role, status, chainStage) {
+    const st = STATIONS[String(role || '')] || null;
+    if (!st) return Object.freeze({ from: 'face', to: 'face', moving: false, carries: false });
+    const working = status === 'working';
+    const loaded = chainStage && chainStage !== 'empty' && chainStage !== 'unknown';
+    // يحمل حمولة حين يكون دوره في الجهة التي تسبق المرحلة الحالية للسلسلة
+    const carries = working && loaded && (
+      (role === 'miner' && (chainStage === 'pit' || chainStage === 'staging')) ||
+      (role === 'transporter' && (chainStage === 'staging' || chainStage === 'store')) ||
+      (role === 'processor' && chainStage === 'store')
+    );
+    return Object.freeze({ from: st.from, to: st.to, moving: working, carries });
+  }
+
+  // تفاصيل الساحة: عاملة/معطلة — العطل يوقف الشرر ويُظهر الدخان (حالة حقيقية لا مؤقت)
+  function normalizeFleetDetail(detail, fallbackWorking) {
+    const src = detail && typeof detail === 'object' ? detail : {};
+    const working = Number.isFinite(Number(src.working)) ? clamp(Math.max(0, Math.floor(Number(src.working))), 0, 6) : clamp(int(fallbackWorking, 0), 0, 6);
+    const broken = Number.isFinite(Number(src.broken)) ? clamp(Math.max(0, Math.floor(Number(src.broken))), 0, 6) : 0;
+    return { working, broken, hasBroken: broken > 0 };
+  }
+
+  // مرحلة خط الإنتاج من المخزون الحقيقي: أين الخام الآن؟ (pit→staging→store→ingots)
+  function normalizeChain(chain) {
+    const src = chain && typeof chain === 'object' ? chain : {};
+    const total = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
+    const pit = total(src.pit), staging = total(src.staging), store = total(src.store), ingots = total(src.ingots);
+    const active = pit + staging + store + ingots > 0;
+    const stage = ingots > 0 ? 'ingots' : store > 0 ? 'store' : staging > 0 ? 'staging' : pit > 0 ? 'pit' : 'empty';
+    return { pit, staging, store, ingots, active, stage };
+  }
+
   // حالة مستوى العرض: active حيث يقف اللاعب الآن، visible الباقي، locked للبئر العميقة
   function levelState(level, input) {
     if (level.kind === 'deep') return 'locked';
@@ -150,6 +225,15 @@
     const quality = src.quality === 'low' ? 'low' : 'high';
     const motion = !src.reducedMotion;
 
+    // العالم الحي: هوية العمال + حالة الساحة + مرحلة السلسلة — حقول جديدة لا تمسّ crew/fleet القديمة
+    const crewSrc = src.crew && typeof src.crew === 'object' ? src.crew : {};
+    const figures = normalizeFigures(crewSrc.roster);
+    const fleetDetail = normalizeFleetDetail(crewSrc.fleetDetail || crewSrc.machinesDetail, fleet);
+    const chain = normalizeChain(crewSrc.chain);
+
+    // مسار كل شخصية معروضة (من الدور والحالة ومرحلة السلسلة الحقيقية)
+    const routes = Object.freeze(figures.map((f) => workerRoute(f.role, f.status, chain.stage)));
+
     const levels = Object.freeze(LEVELS.map((level) => Object.freeze({
       id: level.id,
       label: level.label,
@@ -159,11 +243,14 @@
       depthMeters: depthOf(mine, level.id),
     })));
 
-    // ميزانية المؤثرات: الأجهزة المتوقفة لا تولد شرراً، والجودة المنخفضة/بلا حركة تكتم الغبار والبخار
+    // ميزانية المؤثرات: مرتبطة بالحالة الحقيقية — الشرر للحفارة العاملة فقط، والدخان للآلة المعطلة،
+    // والعربة للسير العامل. الجودة المنخفضة/بلا حركة تكتم الكل (لا مؤثرات بلا حالة).
+    const drillWorking = machines.shiftActive || fleetDetail.working > 0;
     const fx = {
       dust: quality === 'high' && motion && mode === 'mine',
-      sparks: quality === 'high' && motion && machines.shiftActive,
+      sparks: quality === 'high' && motion && drillWorking && !fleetDetail.hasBroken,
       steam: quality === 'high' && motion && mode === 'mine',
+      smoke: quality === 'high' && motion && fleetDetail.hasBroken && mode === 'mine',
       cart: quality !== 'low' && motion && machines.conveyor && mode === 'mine',
     };
 
@@ -175,6 +262,10 @@
       machines: Object.freeze(machines),
       crew: Object.freeze(crew),
       fleet,
+      figures: Object.freeze(figures),
+      routes,
+      fleetDetail: Object.freeze(fleetDetail),
+      chain: Object.freeze(chain),
       quality, motion,
       levels,
       fx: Object.freeze(fx),
@@ -182,7 +273,7 @@
   }
 
   return Object.freeze({
-    CREW_MAX, FLEET_MAX, LEVELS, LEVEL_IDS, DEFAULT_MINES, THEMES, THEME_IDS,
-    themeFor, levelById, depthOf, depthLabel, normalizeMines, levelState, deriveWorldState,
+    CREW_MAX, FLEET_MAX, FIGURE_MAX, FIGURE_ROLES, STATIONS, workerRoute, LEVELS, LEVEL_IDS, DEFAULT_MINES, THEMES, THEME_IDS,
+    themeFor, levelById, depthOf, depthLabel, normalizeMines, normalizeFigures, normalizeFleetDetail, normalizeChain, levelState, deriveWorldState,
   });
 });
