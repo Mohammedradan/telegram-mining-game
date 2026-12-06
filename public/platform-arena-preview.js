@@ -61,7 +61,7 @@
       const enemies = Array.isArray(sim.enemies) ? sim.enemies : [];
       return Object.assign({}, sim, {
         tick: poseTick,
-        player: Object.assign({}, player, { state: 'idle', vx: 0, vy: 0, air: false, attack: 0, pose: null }),
+        player: Object.assign({}, player, { state: 'idle', vx: 0, vy: 0, air: false, attack: 0, pose: 'idle' }),
         enemies: enemies.map(enemy => Object.assign({}, enemy, { state: 'idle', vx: 0, vy: 0, air: false, attack: 0 })),
       });
     }

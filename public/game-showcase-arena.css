@@ -1116,7 +1116,7 @@ body.arena-live:not(.arena-more) #tab-arena .ar-showcase-panel {
   }
   body.arena-live:not(.arena-more) #tab-arena .ar-showdown-header {
     top: max(6px, env(safe-area-inset-top, 0px)) !important;
-    left: max(144px, calc(env(safe-area-inset-left, 0px) + 140px)) !important;
+    left: max(162px, calc(env(safe-area-inset-left, 0px) + 158px)) !important;
     flex-wrap: nowrap !important;
   }
   #tab-arena .ar-showdown-bottom {
@@ -1274,3 +1274,50 @@ body.arena-live:not(.arena-more) #tab-arena .ar-showcase-panel {
 .guide-entry{min-width:40px !important;min-height:40px !important}
 body.ck-cave #ck-stage .ck-machine-console button,
 body.ck-cave .ck-machine-console button{min-height:40px !important}
+
+/* ==========================================================================
+   ===== المرحلة2: توحيد ارتفاع/تموضع المسرح + إظهار المحرك الحيّ =====
+   سبب الكتلة: قواعد V17 (app-shell: tab block + stage absolute) وقواعد
+   game-showcase-arena (stage relative !important + flex بدون أب مرن) كانت
+   تتضارب — المسرح يسقط على ارتفاع الكانفاس ويبقى فراغ كبير ويختفي الزر خلف
+   التنقل. هذه الكتلة تُعلّن مصدر حقيقة واحداً: التبويب عمود مرن والمسرح يملأ
+   المساحة المتاحة، مع إبقاء الهوية البصرية (الإطار الذهبي والخلفية المرسومة).
+   ========================================================================== */
+
+/* التبويب عمود مرن في كل حالات الساحة — أبٌ واحد يحسب الارتفاع.
+   align-items:stretch ضروري: قاعدة الشبكة ≥780px (app-shell:420) تفرض start
+   ف يصبح المسرح بعرض المحتوى (≈390px) ومحاذاة يمين في RTL ويظهر فراغ يساره. */
+body.arena-live #tab-arena.active {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  position: relative;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* المسرح يملأ المساحة حتى فوق شريط التنقل (التنقل أخٍ خارج التبويب) — لا فراغ ولا تداخل */
+body.arena-live:not(.arena-more):not(.duel-live) #tab-arena:not(.arena-fighting) > #arena-stage {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: auto !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+}
+
+/* المسرح الحيّ بشفافية كاملة: كانفاس المحرك فوق الخلفية المرسومة */
+#tab-arena.arena-idle #arena-preview { opacity: 1; }
+body.duel-live #tab-arena #arena-preview { opacity: 1 !important; }
+
+/* أثناء المبارزة تختفي شاشة الاستعداد كي لا تبرز أزرارها تحت HUD */
+body.duel-live #tab-arena .ar { display: none !important; }
+
+/* السكة (اختيار المنافس) تعرض دائماً في شاشة الاستعداد — بياناتها حقيقية من renderArenaIntent */
+#tab-arena .arena-showdown-view #ar-rail {
+  display: flex !important;
+  margin-top: 6px;
+}
+
+/* [hidden] ينتصر على قواع display المكتوبة لهذه الشارة */
+#tab-arena .ar-season-timer[hidden] { display: none !important; }
