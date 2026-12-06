@@ -1,0 +1,161 @@
+/* ============================================================================
+   تنظيف التبويبات الخمسة الثانية — منجم/متجر/أصدقاء/صدارة/ساحة
+   ----------------------------------------------------------------------------
+   نفس فلسفة إعادة تصميم ردهة «العب»: تجاوب + تنفّس بصري + ترويض الكروم التزييني.
+   كل القواعد مقيّدة بـ #tab-* المحدّدة ولا تلمس مشاهد اللعب الحيّة (الكانفاس/HUD)
+   ولا أي عنصر يقرؤه JavaScript (كـ arena-ready و ck-go و boost-btn تبقى كما هي).
+   يُحمَّل بعد كل ستايلات العرض ليكون له الأفضلية والأحدث موضعاً.
+   ============================================================================ */
+
+/* 1) أمان التمرير: التبويبات القائمية (قوائم) تتمرّر رأسياً إن طالت عن الشاشة،
+      فلا يفقد المستخدم الأزرار السفلية على الجوال (سبب شائع لشعور «غير قابلة للّعب»). */
+#tab-shop,
+#tab-friends,
+#tab-leaderboard {
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 2) حماية عامة: أي صورة داخل هذه التبويبات لا تتجاوز عرض حاويتها (تمنع فيضان
+      الصور الكبيرة الذي يخلق الزحمة على العرض الضيّق). */
+#tab-mining img,
+#tab-shop img,
+#tab-friends img,
+#tab-leaderboard img,
+#tab-arena img {
+  max-width: 100%;
+}
+
+/* 3) الساحة — رأس «الاستعداد»: كبح صورة الإكليل الكبيرة المتمركزة التي تتداخل
+      مع كبسولات الملفّ والتصنيف على الشاشات الضيّقة. */
+@media (max-width: 600px) {
+  #tab-arena .ar-showdown-crest-img {
+    height: 42px !important;
+    max-width: 150px !important;
+    opacity: 0.9 !important;
+  }
+  #tab-arena .ar-showdown-header {
+    gap: 6px !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    top: 6px !important;
+  }
+  #tab-arena .ar-showdown-profile {
+    gap: 6px !important;
+    padding: 3px 10px 3px 5px !important;
+  }
+  #tab-arena .ar-profile-meta {
+    min-width: 0 !important;
+    margin-left: 4px !important;
+  }
+  #tab-arena .ar-profile-bar {
+    height: 18px !important;
+  }
+  #tab-arena .ar-profile-lvl {
+    font-size: 9px !important;
+    padding: 0 6px !important;
+  }
+  #tab-arena .ar-showdown-season {
+    gap: 6px !important;
+  }
+  #tab-arena .ar-season-rank,
+  #tab-arena .ar-season-timer {
+    padding: 4px 8px !important;
+  }
+  #tab-arena .ar-season-rank b,
+  #tab-arena .ar-season-timer b {
+    font-size: 12px !important;
+  }
+}
+
+/* 4) المنجم (النمط الكلاسيكي ck-stage): ضمان عدم فيضان حلقة الميداليات وأن العنوان
+      لا يضغط المحتوى. لا تُغيَّر مواضع اللعب نفسها (عصا/صخرة/أزرار). */
+#tab-mining .ck-screen-title {
+  flex-wrap: wrap !important;
+}
+#tab-mining .ck-nodes {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+}
+
+/* 5) تنفّس بصري إضافي للقوائم على الجوال */
+@media (max-width: 600px) {
+  #tab-shop { gap: 10px !important; padding-left: 8px !important; padding-right: 8px !important; }
+  #tab-leaderboard { gap: 8px !important; padding-left: 8px !important; padding-right: 8px !important; }
+  #tab-friends { gap: 12px !important; padding-left: 12px !important; padding-right: 12px !important; }
+}
+
+/* ============================================================================
+   6) تبويب «التعدين» — تحسينات إضافية
+   ============================================================================ */
+
+/* (أ) الكلاسيكي ck-stage: تخفيف تنافس العنوان مع منطقة اللعب.
+      العنوان يصغُر قليلاً ويتحيّد لونه كي تبرز منطقة الحفر والأزرار الرئيسية. */
+#tab-mining .ck-screen-title {
+  font-size: 0.95rem !important;
+  opacity: 0.9 !important;
+}
+#tab-mining .ck-screen-title small {
+  font-size: 0.7rem !important;
+  opacity: 0.75 !important;
+}
+/* «عالم المنجم» مدخل ثانوي: نجعله أهدأ بصرياً حتى لا يتنافس مع زرّ «إلى المنجم» الرئيسي */
+#tab-mining #adv-open {
+  font-size: 12px !important;
+  padding: 6px 14px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 204, 77, 0.4) !important;
+  color: #ffe9a6 !important;
+}
+#tab-mining #adv-open:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* (ب) عالم المنجم adv-scene: حزمة أزرار السياق اليمنى (12 زرّاً) كانت تفيض
+      وتُقصّ — الشبكة المدمجة القديمة كانت تُفعَّل للشاشات القصيرة/الأفقية فقط،
+      ففي الهاتف العمودي والهواتف الأفقية العريضة (>600px) بقيت عموداً طويلاً
+      يتجاوز overflow:hidden فيتقصّ. نفعّل كبسولة مدمجة قابلة للتمرير في العمودي
+      والشاشات الأفقية القصيرة معاً — كل الأزرار تبقى قابلة للوصول، وتبدو مجموعة
+      واحدة لا أزراراً متفرّقة تزحم المشهد. */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 600px) {
+  #adv-scene .adv-stack {
+    display: grid !important;
+    grid-template-columns: repeat(3, 42px) !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    max-width: 196px !important;
+    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 148px) !important;
+    overflow-y: auto !important;
+    scrollbar-width: none !important;
+    padding: 6px !important;
+    background: rgba(10, 7, 20, 0.5) !important;
+    border: 1px solid rgba(244, 181, 42, 0.35) !important;
+    border-radius: 14px !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+  }
+  #adv-scene .adv-stack::-webkit-scrollbar { display: none !important; }
+  #adv-scene .adv-round { width: 42px !important; height: 42px !important; }
+  /* لوح المهمة اليسرى يضيق قليلاً كي لا يبتلع الكانفاس في المنتصف */
+  #adv-scene .adv-hud--left {
+    width: min(168px, 50vw) !important;
+    gap: 6px !important;
+  }
+  #adv-scene .adv-quest { padding: 6px 8px !important; }
+  #adv-scene .adv-quest > p { font-size: 11px !important; margin-bottom: 4px !important; }
+  #adv-scene .adv-quest-steps li { font-size: 9.5px !important; line-height: 1.25 !important; }
+  /* الشريط العلوي: تضييق الشارات الاقتصادية كي لا تتزاحم مع الهوية والأزرار */
+  #adv-scene .adv-economy .adv-chip {
+    padding: 0 6px !important;
+    font-size: 11px !important;
+    min-height: 28px !important;
+  }
+  #adv-scene .adv-identity-text b { font-size: 11px !important; }
+}
+
+/* الشاشات العريضة/اللوحية: نبعِد ألواح التعدين عن الكانفاس المركزي كما هو معتاد */
+@media (min-width: 900px) {
+  #adv-scene .adv-hud--left { width: 236px !important; }
+}
