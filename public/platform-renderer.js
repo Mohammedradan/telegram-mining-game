@@ -425,8 +425,13 @@
     // ولا نكبّرها أكثر من اللازم وإلا صغر المقاتلان بلا داعٍ.
     const fitW = sep + ARENA_FRAME.margin * 2;
     let w = Math.min(ARENA_FRAME.maxW, Math.max(ARENA_FRAME.minW, fitW));
-    // لا نضغط العالم رأسياً أكثر من اللازم: في الشاشات العريضة يفرض ذلك نافذة أوسع
-    w = Math.max(w, ARENA_FRAME.minWorldH * aspect);
+    // لا نضغط العالم رأسياً أكثر من اللازم: في الشاشات العريضة يفرض ذلك نافذة أوسع.
+    // لكن في الوضع الأفقي القصير كان هذا الحدّ يُجبر نافذة عالية فيصغُر البطل بلا داعٍ
+    // (64px على 844×390). نسمح تدريجياً بنافذة أضيق بحدّ أدنى محافظ 240 —
+    // الخلفية مصمّمة لتضيّقها مع view.top: السماء تنكمش والقمر يكبر (لقطة سينمائية).
+    const wide = Math.max(0, aspect - 2);
+    const minH = Math.max(240, ARENA_FRAME.minWorldH - wide * 55);
+    w = Math.max(w, minH * aspect);
     const worldH = w / aspect;
     const mid = (pc + ec) / 2;
     return {

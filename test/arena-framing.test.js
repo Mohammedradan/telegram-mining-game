@@ -76,7 +76,7 @@ const bbox = (pts) => pts.reduce((b, [x, y]) => ({
 }), { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
 
 const duel = (zone = 1, seed = 4242) => R.create('miner', seed, { zone, mode: 'duel', loadout: {} });
-const VIEWPORTS = [[390, 844], [390, 620], [360, 520], [430, 932], [800, 360]];
+const VIEWPORTS = [[390, 844], [390, 620], [360, 520], [430, 932], [800, 360], [844, 390]];
 
 test('A: النافذة تكفي المقاتلين دائماً — فلا أحد يُقصّ عند أي مقاس أو مسافة', () => {
   for (const [W, H] of VIEWPORTS) {

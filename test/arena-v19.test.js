@@ -21,7 +21,10 @@ test('نافذة الساحة تُشتق من المقاتلين لا من نس�
   assert.match(renderer, /function arenaLayout\(state, cssW, cssH\)/, 'a pure framing function exists');
   assert.match(frame, /const fitW = sep \+ ARENA_FRAME\.margin \* 2;/, 'the window fits the pair plus a margin');
   assert.match(frame, /let w = Math\.min\(ARENA_FRAME\.maxW, Math\.max\(ARENA_FRAME\.minW, fitW\)\)/, 'and never drops below what fits them');
-  assert.match(frame, /w = Math\.max\(w, ARENA_FRAME\.minWorldH \* aspect\)/, 'wide screens widen the window instead of squashing the world');
+  // الشاشات العريضة توسّع النافذة بدل سحق العالم: حدّ أدنى مشتق من minWorldH ينخفض
+  // تدريجياً فوق 2:1 حتى سقف محافظ 240 (تكبير الشخصية في الوضع الأفقي) — لا سحق ولا قصّ.
+  assert.match(frame, /const minH = Math\.max\(240, ARENA_FRAME\.minWorldH - wide \* 55\)/, 'wide screens widen the window instead of squashing the world');
+  assert.match(frame, /w = Math\.max\(w, minH \* aspect\)/, 'and that widened floor still governs the window');
   assert.match(renderer, /const w = arena \? arena\.w : Math\.max\(280, \(360 \/ zoom\) \* aspect\);/, 'the arena and the mine each keep their own width rule');
   assert.match(renderer, /const worldH = arena \? arena\.worldH : Math\.max\(360 \/ zoom, w \/ aspect\);/, 'same for the height');
 });
