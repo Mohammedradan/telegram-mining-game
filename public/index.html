@@ -1195,10 +1195,10 @@
           <div class="ar-showdown-profile" aria-label="ملف اللاعب">
             <div class="ar-profile-avatar-wrap">
               <div class="ar-profile-avatar"><img src="/assets/arena-avatar.webp" alt="المعدّن"></div>
-              <span class="ar-profile-lvl">Lv.12</span>
+              <span class="ar-profile-lvl">Lv.—</span>
             </div>
             <div class="ar-profile-meta">
-              <div class="ar-profile-bar"><div class="ar-profile-fill" style="width:65%;"></div><span class="ar-profile-xp">520 / 800</span></div>
+              <div class="ar-profile-bar"><div class="ar-profile-fill" style="width:0%;"></div><span class="ar-profile-xp">—</span></div>
             </div>
           </div>
 
@@ -1207,8 +1207,8 @@
           </div>
 
           <div class="ar-showdown-season" aria-label="تصنيف الموسم">
-            <div class="ar-season-rank"><span class="ar-trophy-ico">🏆</span> <div class="ar-rank-text"><b>1250</b><small>تصنيفك الحالي</small></div></div>
-            <div class="ar-season-timer"><span class="ar-clock-ico">⏰</span> <div class="ar-timer-text"><small>ينتهي الموسم بعد:</small><b>12 يوم</b></div></div>
+            <div class="ar-season-rank"><span class="ar-trophy-ico">🏆</span> <div class="ar-rank-text"><b id="ar-season-wins">0</b><small id="ar-season-label">انتصاراتك</small></div></div>
+            <div class="ar-season-timer" hidden><span class="ar-clock-ico">⏰</span> <div class="ar-timer-text"><small>ينتهي الموسم بعد:</small><b>12 يوم</b></div></div>
           </div>
         </div>
 
@@ -1312,27 +1312,16 @@
 
           <div class="ar-showdown-cta-box">
             <div class="ar-flank-row">
-              <button type="button" class="ar-sub-btn team-btn" onclick="switchTab('mining')"><span class="ar-sub-ico">👥</span> تشكيل الفريق</button>
+              <button type="button" class="ar-sub-btn team-btn" onclick="switchTab('mining')"><span class="ar-sub-ico">👥</span> طاقم المنجم</button>
               <button id="ar-start" class="ar-cta ar-cta-showdown" type="button">
                 <span class="ar-cta-ico">⚔️</span>
                 <b class="ar-cta-title">بدء المعركة</b>
-                <span class="ar-cta-energy">⚡ 10</span>
               </button>
-              <button type="button" class="ar-sub-btn season-btn" onclick="switchTab('shop')"><span class="ar-sub-ico">🎁</span> مكافآت الموسم</button>
+              <button type="button" class="ar-sub-btn season-btn" onclick="switchTab('shop')"><span class="ar-sub-ico">🎁</span> المتجر</button>
             </div>
             <div id="ar-rail" class="ar-rail" role="tablist" aria-label="الساحات المتاحة"></div>
           </div>
 
-          <div class="ar-showdown-card ar-daily-card" aria-label="مباريات اليوم">
-            <div class="ar-card-title"><span class="ar-swords-ico">⚔️</span> <b>مباريات اليوم</b></div>
-            <div class="ar-daily-body">
-              <span class="ar-daily-val" dir="ltr">3 / 5</span>
-              <button type="button" class="ar-daily-plus">+</button>
-            </div>
-            <div class="ar-daily-reward-tag">
-              <small>المكافأة المتبقية:</small> <b>25 💎</b>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1346,6 +1335,15 @@
       </div>
       <div id="arena-hint" class="arena-hint" role="status" aria-live="polite"></div>
       <div id="arena-ko" class="arena-ko" hidden aria-live="assertive"><b id="arena-ko-title"></b><span id="arena-ko-sub"></span></div>
+      <!-- حكم المباراة فوق المسرح: النتيجة والمكافأة وإعادة سريعة بلا تمرير -->
+      <div id="arena-verdict" class="arena-verdict" hidden>
+        <div class="av-card">
+          <div id="arena-verdict-badge" class="av-badge">🏆</div>
+          <b id="arena-verdict-title">انتصار!</b>
+          <span id="arena-verdict-sub"></span>
+          <button id="arena-verdict-again" type="button" onclick="verdictAgain()">مباراة جديدة</button>
+        </div>
+      </div>
     </div>
     <div class="as-bar">
       <button id="arena-duel-btn" type="button" onclick="startArenaDuel()" class="arena-duel-btn">ابدأ المبارزة</button>
@@ -1440,15 +1438,6 @@
         <span class="arena-fighter-fx" aria-hidden="true"></span>
       </div>
 
-      <!-- حكم المباراة فوق المسرح: النتيجة والمكافأة وإعادة سريعة بلا تمرير -->
-      <div id="arena-verdict" class="arena-verdict" hidden>
-        <div class="av-card">
-          <div id="arena-verdict-badge" class="av-badge">🏆</div>
-          <b id="arena-verdict-title">انتصار!</b>
-          <span id="arena-verdict-sub"></span>
-          <button id="arena-verdict-again" type="button" onclick="startBattle()">مباراة جديدة</button>
-        </div>
-      </div>
     </div>
 
     <!-- شريط الدور: نص الحالة + نيّة الخصم المعلنة للدور الحالي -->
@@ -2822,6 +2811,27 @@
       }
       const xpText = document.getElementById('xp-text');
       if (xpText) xpText.textContent = prog ? `${fmt(prog.current)}/${fmt(prog.needed)} XP` : '';
+
+      // المرحلة2: ترويسة الساحة واللوبي تعكسان الحالة الحقيقية — لا أرقام ثابتة كتقدم للاعب
+      const arLvl = document.querySelector('.ar-profile-lvl');
+      if (arLvl) {
+        arLvl.textContent = `Lv.${level}`;
+        const arXp = document.querySelector('.ar-profile-xp');
+        if (arXp) arXp.textContent = prog ? `${fmt(prog.current)} / ${fmt(prog.needed)}` : '—';
+        const arFill = document.querySelector('.ar-profile-fill');
+        if (arFill) arFill.style.width = `${prog ? Math.max(2, Math.min(100, Math.floor(prog.current / Math.max(1, prog.needed) * 100))) : 0}%`;
+      }
+      const lobbyLvl = document.querySelector('.lobby-level-badge');
+      if (lobbyLvl) {
+        lobbyLvl.textContent = `Lv.${level}`;
+        const lobbyXp = document.querySelector('.lobby-xp-text');
+        if (lobbyXp) lobbyXp.textContent = prog ? `${fmt(prog.current)} / ${fmt(prog.needed)} XP` : '— XP';
+        const lobbyFill = document.querySelector('.lobby-xp-fill');
+        if (lobbyFill) lobbyFill.style.width = `${prog ? Math.max(2, Math.min(100, Math.floor(prog.current / Math.max(1, prog.needed) * 100))) : 0}%`;
+        const lobbyName = document.querySelector('.lobby-player-name');
+        const userName = document.getElementById('username');
+        if (lobbyName && userName && userName.innerText) lobbyName.textContent = userName.innerText;
+      }
 
       // مؤثرات تبويب التعدين (عرض فقط): حالة الطاقة والتعزيز والهدف التالي وعدّ الذهب والاحتفال بالمستوى
       window.ClickerFX?.sync({

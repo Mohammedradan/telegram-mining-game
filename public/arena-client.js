@@ -164,6 +164,7 @@
       txt('ar-showcase-reward', String(m.rival.reward));
       txt('ar-showcase-wins', String(m.record.wins));
       txt('ar-showcase-losses', String(m.record.losses));
+      txt('ar-season-wins', String(m.record.wins ?? 0));
       txt('ar-rival-skill', m.rival.locked && m.rival.needs.length ? `مقفل — يحتاج: ${m.rival.needs.join(' · ')}` : (m.rival.tag || m.rival.role));
       // توازن القوة (مؤشر عرض فقط)
       const fill = document.getElementById('ar-balance-fill');
@@ -171,7 +172,7 @@
       // زر البدء
       const cta = document.getElementById('ar-start');
       if (cta) {
-        cta.innerHTML = `<span class="ar-cta-ico">⚔️</span> <b class="ar-cta-title">${m.cta.label === 'ابدأ المبارزة' ? 'بدء المعركة' : m.cta.label}</b> <span class="ar-cta-energy">⚡ 10</span>`;
+        cta.innerHTML = `<span class="ar-cta-ico">⚔️</span> <b class="ar-cta-title">${m.cta.label === 'ابدأ المبارزة' ? 'بدء المعركة' : m.cta.label}</b>`;
         cta.disabled = m.cta.disabled;
       }
       // شريط الساحات
@@ -216,6 +217,7 @@
       const cta = document.getElementById('ar-start');
       if (arenaEntering || (cta && cta.disabled)) { try { haptic('error'); } catch (_) {} return false; }
       if (window.PlatformGame?.duelBusy?.().running) return false;
+      hideArenaVerdict();
       arenaEntering = true;
       document.body.classList.add('arena-entering');
       try { haptic('medium'); } catch (_) {}
@@ -260,7 +262,7 @@
       const cta = document.getElementById('ar-start');
       if (cta) {
         cta.disabled = locked;
-        cta.innerHTML = `<span class="ar-cta-ico">⚔️</span> <b class="ar-cta-title">${locked ? 'مبارز مقفل' : 'بدء المعركة'}</b> <span class="ar-cta-energy">⚡ 10</span>`;
+        cta.innerHTML = `<span class="ar-cta-ico">⚔️</span> <b class="ar-cta-title">${locked ? 'مبارز مقفل' : 'بدء المعركة'}</b>`;
       }
     }
 
@@ -446,7 +448,9 @@
     }
 
     // نهاية المبارزة: نُعيد الزر والسلّم ونفتح مبارزة أخرى
-    window.addEventListener('platform-duel-done', () => {
+    let duelOutcome = null;
+    window.addEventListener('platform-duel-result', (e) => { duelOutcome = e.detail || null; });
+    window.addEventListener('platform-duel-done', (e) => {
       document.body.classList.remove('duel-live');
       arenaFullscreen(false);
       const pad = document.getElementById('arena-pad'); if (pad) pad.hidden = true;
@@ -454,6 +458,18 @@
       const ladder = document.getElementById('arena-ladder'); if (ladder) ladder.hidden = false;
       window.PlatformGame?.showArenaPreview?.(arenaSelectedZone ?? deepestUnlockedMine());
       refreshArenaDuelState();
+      // المرحلة2: بطاقة النتيجة الحقيقية بعد المبارزة (إيصال الخادم أو حالة التدريب)
+      if (!e.detail?.abandoned) {
+        const won = duelOutcome?.won ?? e.detail?.won;
+        if (typeof won === 'boolean') {
+          const receipt = duelOutcome?.receipt;
+          showArenaVerdict(won ? 'win' : 'loss',
+            receipt ? `+${receipt.gold} ذهب · +${receipt.xp} خبرة — مؤكَّدة على الخادم`
+              : (won ? 'مبارزة تدريبية — بلا مكافأة' : 'لا مكافأة، والموارد لم تُمسّ'));
+          verdictSource = 'duel';
+        }
+      }
+      duelOutcome = null;
     });
 
     function arenaEnemyFighter(level = 1) {
@@ -540,7 +556,10 @@
     }
 
     // حكم النهاية: بطاقة فوق المسرح (نتيجة + مكافأة + إعادة فورية) بلا حاجة إلى تمرير
+    // مصدر الحكم: 'battle' للمباراة بالأدوار، 'duel' لمبارزة المنصّات — وزر الإعادة يفتح الصحيح
+    let verdictSource = 'battle';
     function showArenaVerdict(outcome, sub) {
+      verdictSource = 'battle';
       const box = document.getElementById('arena-verdict');
       if (!box) return;
       const meta = outcome === 'win' ? { badge: '🏆', title: 'انتصار!' } :
@@ -554,6 +573,12 @@
     function hideArenaVerdict() {
       const box = document.getElementById('arena-verdict');
       if (box) { box.hidden = true; box.className = 'arena-verdict'; }
+    }
+    // زر «مباراة جديدة» داخل بطاقة الحكم: يعيد لنفس النظام الذي انتهى منه
+    function verdictAgain() {
+      hideArenaVerdict();
+      if (verdictSource === 'duel') { arenaEnterDuel(); return; }
+      startBattle();
     }
 
     function showArenaBanner(text, kind = '') {

@@ -12,7 +12,7 @@
       ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4, KeyW: 4, ArrowUp: 4,
       KeyJ: 16, Enter: 16, KeyK: 256, KeyL: 128, KeyS: 64, KeyQ: 32, KeyE: 32,
     };
-    let duelSim = null, duelTicket = null, duelRaf = 0, duelAcc = 0, duelStamp = 0, duelEndedTick = 0;
+    let duelSim = null, duelTicket = null, duelRaf = 0, duelAcc = 0, duelStamp = 0, duelEndedTick = 0, duelWon = null;
     let duelRunning = false, duelPaused = false, duelSubmitting = false, duelZone = 0, duelOver = false;
     let duelInputs = [];
     // تجميد عرض قصير عند الضربة (لا يوقف الإدخال ولا يغيّر المحاكاة الخادمية)
@@ -157,7 +157,7 @@
         return false;
       }
       duelSim = R.create(getHero(), duelTicket?.id ? R.seedFromId(duelTicket.id) : undefined, config);
-      duelRunning = true; duelPaused = false;
+      duelRunning = true; duelPaused = false; duelWon = null;
       document.body.classList.add('duel-live');
       const pad = el('arena-pad'); if (pad) pad.hidden = false;
       audioUnlock();
@@ -175,6 +175,7 @@
       document.body.classList.remove('duel-live');
       const pad = el('arena-pad'); if (pad) pad.hidden = true;
       const won = duelSim.status === 'won';
+      duelWon = won;
       const rival = duelSim.enemies[0];
       duelStatusLine('');
       duelVerdict(won, rival);
@@ -227,7 +228,8 @@
       duelStatusLine('');
       // نُعيد مسرح الاستعراض الحيّ بعد انتهاء المبارزة
       if (arenaDuelVisible()) { arenaPreview.reset(duelZone); showArenaPreview(duelZone); }
-      window.dispatchEvent(new CustomEvent('platform-duel-done', { detail: { zone: duelZone } }));
+      window.dispatchEvent(new CustomEvent('platform-duel-done', { detail: { zone: duelZone, won: duelWon } }));
+      duelWon = null;
     }
     // خطوة يدوية (للاختبار الآلي ولمُغذّي المتصفح): تُسجّل الإدخال وتُقدّم المحاكاة بلا rAF
     function duelAdvance(mask = 0, frames = 1) {
