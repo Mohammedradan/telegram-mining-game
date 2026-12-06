@@ -6,6 +6,7 @@
 // لا يغيّر سلوك اللعبة: كل ما يفعله هو نقر الأزرار التي ينقرها اللاعب.
 // CHROMIUM_PATH=/path/to/chromium npm run test:coach
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
@@ -15,7 +16,7 @@ if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Erro
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find((p) => fs.existsSync(p));
   if (!executablePath) throw new Error('Set CHROMIUM_PATH to an installed Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   const errors = [];
   const report = { freshDevice: null, skipPath: null, restoredRound: null, errors };
 

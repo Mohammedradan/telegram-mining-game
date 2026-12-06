@@ -8,6 +8,7 @@
 // round paused, and fits phones (320x568, 390x844) and a landscape phone (844x390). Writes docs/media/guide-*.jpg.
 // FONT_STRESS=1.4 npm run test:guide repeats it with every glyph spread by 1.4px (a wider font, as on the CI runner).
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,7 +25,7 @@ const MAXED = Object.fromEntries(R.EQUIPMENT_ORDER.map((id) => [id, R.MAX_EQUIP_
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find((p) => fs.existsSync(p));
   if (!executablePath) throw new Error('Set CHROMIUM_PATH to an installed Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   const errors = [], report = { newPlayer: null, progress: null, veteran: null, phones: [], errors };
   fs.mkdirSync(media, { recursive: true });
   const store = createStore();

@@ -3,13 +3,17 @@
 // يفتح اللعبة محليًا، يلتقط لقطات للكمبيوتر والجوال، ويفشل إذا كان المسرح فارغًا أو مقصوصًا
 // أو إذا ظهرت أزرار لمس على الكمبيوتر (أو اختفت على الجوال)، أو بدأت جولة تلقائيًا.
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 const base = process.env.TEST_APP_URL || 'http://127.0.0.1:3000';
 if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Visual tests require a local development server');
-const outDir = path.join(__dirname, '../docs/media');
+// الوجهة الافتراضية مجلد مؤقت: تشغيل الاختبار محلياً كان يكتب فوق صور الأدلة المُلتزمة
+// في docs/media/ (17 صورة تغيّرت بصمت في تشغيل واحد). من يريد تحديث الأدلة يمرّر EVIDENCE_OUT.
+const outDir = process.env.EVIDENCE_OUT ? path.resolve(process.env.EVIDENCE_OUT) : path.join(os.tmpdir(), 'arena-visual');
 const VIEWPORTS = [
   { name: 'desktop-1440', width: 1440, height: 900, touch: false },
   { name: 'desktop-1280', width: 1280, height: 800, touch: false },
@@ -40,7 +44,7 @@ async function canvasStats(page, selector) {
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', chromium.executablePath()].find((p) => p && fs.existsSync(p));
   if (!executablePath) throw new Error('No Chromium found. Set CHROMIUM_PATH=/path/to/chrome');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   fs.mkdirSync(outDir, { recursive: true });
   const report = [];
   const errors = [];

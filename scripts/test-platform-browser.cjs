@@ -1,6 +1,7 @@
 // Real Chromium E2E; run against a LOCAL development server, never production.
 // CHROMIUM_PATH=/path/to/chromium npm run test:browser
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 // سقوف المكافأة تُقرأ من المحرك المشترك، لا من أرقام مكتوبة في الاختبار.
 const R = require('../public/platform-rules');
@@ -14,7 +15,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find(p => fs.existsSync(p));
   if (!executablePath) throw new Error('Set CHROMIUM_PATH to an installed Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   const errors = [];
   const report = { viewports: [], networkRecovery: false, keyboardWin: false, cosmeticZones: false, regressionSmoke: false, errors };
   fs.mkdirSync(screenshots, { recursive: true });
