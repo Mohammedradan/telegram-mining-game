@@ -85,3 +85,60 @@
   #tab-leaderboard { gap: 8px !important; padding-left: 8px !important; padding-right: 8px !important; }
   #tab-friends { gap: 12px !important; padding-left: 12px !important; padding-right: 12px !important; }
 }
+
+/* ============================================================================
+   6) تبويب «التعدين» — تحسينات إضافية
+   ============================================================================ */
+
+/* (أ) الكلاسيكي ck-stage: تخفيف تنافس العنوان مع منطقة اللعب.
+      العنوان يصغُر قليلاً ويتحيّد لونه كي تبرز منطقة الحفر والأزرار الرئيسية. */
+#tab-mining .ck-screen-title {
+  font-size: 0.95rem !important;
+  opacity: 0.9 !important;
+}
+#tab-mining .ck-screen-title small {
+  font-size: 0.7rem !important;
+  opacity: 0.75 !important;
+}
+/* «عالم المنجم» مدخل ثانوي: نجعله أهدأ بصرياً حتى لا يتنافس مع زرّ «إلى المنجم» الرئيسي */
+#tab-mining #adv-open {
+  font-size: 12px !important;
+  padding: 6px 14px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 204, 77, 0.4) !important;
+  color: #ffe9a6 !important;
+}
+#tab-mining #adv-open:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* (ب) عالم المنجم adv-scene: حزمة أزرار السياق اليمنى (12 زرّاً) كانت تفيض
+      وتُقصّ على الهواتف الطويلة (الشبكة المدمجة كانت تُفعَّل للشاشات القصيرة فقط).
+      نجعلها شبكة مدمجة قابلة للتمرير داخل كبسولة واحدة — تبقى كل الأزرار قابلة
+      للوصول ولا تبدو كأزرار متفرّقة تزحم المشهد. */
+@media (max-width: 600px) {
+  #adv-scene .adv-stack {
+    display: grid !important;
+    grid-template-columns: repeat(3, 42px) !important;
+    gap: 5px !important;
+    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 150px) !important;
+    overflow-y: auto !important;
+    scrollbar-width: none !important;
+    padding: 6px !important;
+    background: rgba(10, 7, 20, 0.5) !important;
+    border: 1px solid rgba(244, 181, 42, 0.35) !important;
+    border-radius: 14px !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+  }
+  #adv-scene .adv-stack::-webkit-scrollbar { display: none !important; }
+  #adv-scene .adv-round { width: 42px !important; height: 42px !important; }
+  /* لوح المهمة اليسرى يضيق قليلاً كي لا يبتلع الكانفاس في المنتصف */
+  #adv-scene .adv-hud--left { width: min(168px, 50vw) !important; }
+}
+
+/* الشاشات العريضة/اللوحية: نبعِد ألواح التعدين عن الكانفاس المركزي كما هو معتاد */
+@media (min-width: 900px) {
+  #adv-scene .adv-hud--left { width: 236px !important; }
+}
