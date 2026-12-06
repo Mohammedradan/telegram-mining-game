@@ -139,21 +139,19 @@ test('hub CSS ties motion to status/broken/chain, never to a bare timer', () => 
   assert.match(css, /\[data-motion="off"\] \* \{ animation: none !important; transition: none !important; \}/, 'motion-off freezes the walk too');
 });
 
-test('rock visual strength follows the real click power (display only)', () => {
+test('one accepted swing is one health point, and the dig site never reads game state directly', () => {
   const DS = require('../public/dig-site.js');
-  assert.equal(DS.miningPower(), 1, 'default power is one swing = one hit');
-  assert.equal(DS.miningPower(7), 7);
-  assert.equal(DS.miningPower(0), 1, 'zero/negative can never soften the rock');
-  assert.equal(DS.miningPower('junk'), 1);
-  assert.equal(DS.miningPower(1e9), DS.CFG.ROCK_HP, 'a huge power breaks the rock in one hit, never more');
-  // a rock with 12 hp now needs two hits at power 6 instead of twelve
+  // الصخرة تحمل 12 نقطة، وكل ضربة مقبولة تأخذ واحدة: ترقية المعول تزيد الذهب/الطاقة لا سرعة تفتيت الصخرة
   const rock = DS.createRock({}, 12);
-  assert.equal(DS.hitRock(rock, DS.miningPower(6)).broken, false);
-  assert.equal(DS.hitRock(rock, DS.miningPower(6)).broken, true);
+  assert.equal(DS.hitRock(rock, 1).hp, 11, 'a swing takes exactly one point');
+  // الاقتصاد يبقى في الصفحة: الملف لا يعرف شيئاً عن state/gold/clickPower
+  const code = read('public', 'dig-site.js');
+  for (const banned of ['state.clickPower', 'state.gold', 'state.energy']) {
+    assert.ok(!code.includes(banned), `dig-site must not read ${banned}`);
+  }
   const html = read('public', 'index.html');
-  assert.match(html, /power: \(\) => state\.clickPower/, 'the page feeds the confirmed click power into the dig site');
-  // the economy file must not gain a second source of truth for the rock
-  assert.ok(!/state\./.test(read('public', 'dig-site.js')), 'dig-site never reads game state directly');
+  assert.ok(!/power:\s*\(\)\s*=>\s*state\.clickPower/.test(html), 'the page does not feed tap power into the rock (that would change how fast rocks break)');
+  assert.match(html, /window\.DigSite\?\.init\(\{ swing: \(x, y\) => handleMine\(\{ clientX: x, clientY: y, dig: true \}\), haptic \}\);/, 'the dig site is wired to handleMine and nothing else');
 });
 
 test('every stylesheet is balanced — a truncated keyframes block would silently kill the walk', () => {

@@ -598,15 +598,6 @@
     if (r.broken) breakRock();
   }
 
-  // قوة الضربة البصرية: قوة النقرة الحقيقية التي يمنحها الخادم (opts.power) — عرض فقط،
-  // والصخرة تتفكك بنفس الإيقاع الذي يدفع به اللاعب الخام فعلاً. الافتراضي 1 حين لا يُمرَّر شيء.
-  function miningPower(value) {
-    let raw;
-    if (value !== undefined) raw = Number(value);
-    else { try { raw = Number(typeof opts.power === 'function' ? opts.power() : opts.power); } catch (e) { raw = NaN; } }
-    return clamp(Math.floor(Number.isFinite(raw) ? raw : 1), 1, CFG.ROCK_HP);
-  }
-
   // ضربة تعدّن فعلاً: handleMine الأصلي يحسم الطاقة والذهب؛ نصيب الصخرة فقط إن قُبلت
   function economicHit() {
     if (mineWorld && mineWorld.mode === 'overland') return;
@@ -615,7 +606,9 @@
     try { ok = !!opts.swing(pt.x, pt.y); } catch (e) { ok = false; }
     if (!ok) { dryUntil = clock + CFG.DRY_MS; stats.refused++; return; }
     stats.swings++;
-    damageRock(miningPower());
+    // صخرة العرض تُكلِّف دائماً نقطة صحة واحدة: عقد الموقع هو «كل ضربة مقبولة = ضربة واحدة»،
+    // وترقية المعول تعني ذهباً وطاقةً أكثر لكل نقرة لا صخرةً تفكك أسرع (انظر §3.2 في تقرير التدقيق).
+    damageRock(1);
   }
 
   // ---------- الحلقة ----------
@@ -857,7 +850,7 @@
     stats.taps++;
     approachUntil = clock + CFG.APPROACH_MS;
     if (!wantsDig()) pendingShow = 1;
-    damageRock(miningPower());
+    damageRock(1);
     wake();
   }
 
@@ -1122,7 +1115,7 @@
     if (api.active) return true;
     const doc = root.document;
     if (!doc || !doc.getElementById) return false;
-    opts = Object.assign({ swing() { return false; }, haptic() {}, power: 1, rng: Math.random }, options || {});
+    opts = Object.assign({ swing() { return false; }, haptic() {}, rng: Math.random }, options || {});
     const $ = (id) => doc.getElementById(id);
     els = {
       tab: $('tab-mining'), root: $('ck-stage'), world: $('ck-world'), miner: $('ck-miner'), rockBtn: $('mine-btn'), ore: $('ck-ore'),
@@ -1224,7 +1217,7 @@
   };
 
   Object.assign(api, {
-    VERSION: 5, CFG, ORE_SITES, oreSite, stickVector, MineWorld, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, miningPower, pickRockSpot, depthScale, poseFor,
+    VERSION: 5, CFG, ORE_SITES, oreSite, stickVector, MineWorld, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, pickRockSpot, depthScale, poseFor,
     init: safe(init), onTab: safe(onTab), onTap: safe(onTap), syncMachinery: safe(syncMachinery), setHubCrew: safe(setHubCrew), setRefresh(fn) { if (opts && typeof fn === 'function') opts.refresh = fn; }, inspect, debug,
   });
   return api;

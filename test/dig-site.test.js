@@ -724,7 +724,7 @@ test('economy isolation: the module has no way to touch gold, energy, storage or
     assert.doesNotMatch(code, banned, `dig-site.js must not reference ${banned}`);
   }
   assert.equal((code.match(/opts\.swing\(/g) || []).length, 1, 'exactly one call site for a swing');
-  assert.match(code, /function economicHit\(\)[\s\S]*?opts\.swing\(pt\.x, pt\.y\)[\s\S]*?stats\.swings\+\+;\s*damageRock\(miningPower\(\)\);/, 'the rock is only damaged after the swing was accepted');
+  assert.match(code, /function economicHit\(\)[\s\S]*?opts\.swing\(pt\.x, pt\.y\)[\s\S]*?stats\.swings\+\+;[\s\S]{0,240}?damageRock\(1\);/, 'the rock is only damaged after the swing was accepted, one point per swing');
   assert.ok(!/setInterval/.test(code), 'no timers that keep running: only a requestAnimationFrame loop that sleeps when idle');
   // the loop cap that keeps the swing rate bounded by real time
   assert.match(code, /MAX_DT = 0\.1/);
@@ -738,7 +738,7 @@ test('page wiring: the dig site is initialised with handleMine as its only effec
   assert.match(html, /<script src="\/dig-site\.js\?v=\d+"><\/script>/);
   assert.ok(html.indexOf('/clicker-fx.js') < html.indexOf('/dig-site.js'), 'ClickerFX is ready before the dig site looks for it');
   assert.ok(html.indexOf('/dig-site.js') < html.indexOf('<!-- Game Logic Script -->'), 'loaded before the game script initialises it');
-  assert.match(html, /window\.DigSite\?\.init\(\{ swing: \(x, y\) => handleMine\(\{ clientX: x, clientY: y, dig: true \}\), haptic, power: \(\) => state\.clickPower \}\);/);
+  assert.match(html, /window\.DigSite\?\.init\(\{ swing: \(x, y\) => handleMine\(\{ clientX: x, clientY: y, dig: true \}\), haptic \}\);/);
   assert.ok(html.indexOf('window.ClickerFX?.init(') < html.indexOf('window.DigSite?.init('), 'ClickerFX first: DigSite reads ClickerFX.active at init');
   assert.match(html, /window\.DigSite\?\.onTab\?\.\(tabId\);/);
   for (const id of ['ck-world', 'ck-miner', 'ck-hero', 'mine-btn', 'ck-ore', 'ck-rockhp', 'ck-pad', 'ck-stick', 'ck-dig']) assert.match(html, new RegExp(`id="${id}"`), id);
