@@ -629,7 +629,7 @@ async function main() {
             hidden: document.hidden, stick: i.stick, clock: i.clock,
           };
         });
-        throw new Error(`the miner did not walk left on ArrowLeft: ${JSON.stringify(diag)}`);
+        throw new Error(`the miner did not walk left on ArrowLeft: ${JSON.stringify(diag)}`, { cause: again });
       }
     }
     const left = await page.evaluate(() => ({
