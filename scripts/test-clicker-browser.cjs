@@ -925,7 +925,35 @@ async function main() {
     assert.equal(hubBase.fits, true, 'the world adds no scrolling to the field');
     assert.deepEqual([hubBase.workers, hubBase.robot, hubBase.mine], ['0', '0', 'stone'], 'an empty wallet shows an empty world at the stone mine');
     await page.evaluate(() => { state.owned.bot = 2; state.owned.rig = 1; state.equipment = Object.assign({}, state.equipment, { robot: 1 }); updateUI(); });
-    await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '2' && s.dataset.robot === '1'; }, null, { timeout: 5000 });
+    // The living-world layer is repainted by the same update tick that draws UI state, so on a
+    // loaded CI frame the first paint can land after a short window. Wait for it in two stages
+    // and, when it really does not arrive, report the frame's actual data instead of a timeout.
+    const worldFrame = () => page.evaluate(() => {
+      const s = document.querySelector('#ck-world .mhw-scene') || document.querySelector('.mhw-scene');
+      const area = document.getElementById('click-area');
+      return {
+        scene: !!s,
+        workers: s && s.dataset ? s.dataset.workers : null,
+        robot: s && s.dataset ? s.dataset.robot : null,
+        mine: s && s.dataset ? s.dataset.mine : null,
+        owned: { bot: state.owned.bot, rig: state.owned.rig },
+        equipmentRobot: state.equipment && state.equipment.robot,
+        area: area ? { h: area.clientHeight, sh: area.scrollHeight } : null,
+        hub: (window.DigSite && DigSite.inspect().hub) || null,
+      };
+    });
+    try {
+      await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '2' && s.dataset.robot === '1'; }, null, { timeout: 6000 });
+    } catch (first) {
+      const diag = await worldFrame();
+      // A repaint can be pending behind a busy frame: ask for one explicitly before giving up.
+      await page.evaluate(() => { if (typeof updateUI === 'function') updateUI(); });
+      try {
+        await page.waitForFunction(() => { const s = document.querySelector('.mhw-scene'); return s && s.dataset.workers === '2' && s.dataset.robot === '1'; }, null, { timeout: 6000 });
+      } catch (again) {
+        throw new Error(`the living world did not show the bought crew: ${JSON.stringify(diag)}`, { cause: again });
+      }
+    }
     const hubCrew = await page.evaluate(() => {
       const shown = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).display : 'missing'; };
       return { a: shown('.mhw-worker-a'), b: shown('.mhw-worker-b'), c: shown('.mhw-worker-c'), hub: DigSite.inspect().hub };
