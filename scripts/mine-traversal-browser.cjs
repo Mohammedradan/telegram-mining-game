@@ -6,20 +6,13 @@ const assert = require('node:assert/strict');
 // actual shaft/exit activation and focus changes use browser keyboard events.
 module.exports = async function verifyTraversal(page, tag) {
   await page.waitForFunction(() => window.MiningExpedition?.active && window.DigSite?.active);
-  const area = () => page.locator('#click-area').boundingBox();
-  const before = await area();
-  await page.locator('#ck-map-panel').evaluate(el => { el.open = true; });
-  await page.waitForFunction(() => !document.querySelector('#ck-goals-panel').open);
-  await page.locator('#ck-goals-panel').evaluate(el => { el.open = true; });
-  await page.waitForFunction(() => !document.querySelector('#ck-map-panel').open);
-  const after = await area();
-  assert.deepEqual(after, before, `${tag}: sheets never resize the field`);
-  await page.locator('#ck-goals-panel summary').focus();
-  await page.keyboard.press('ArrowRight');
-  assert.equal(await page.evaluate(() => DigSite.inspect().keys.r), false, `${tag}: summary owns arrow navigation`);
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#ck-goals-panel').evaluate(el => el.open), false);
-  assert.equal(await page.locator('#ck-goals-panel summary').evaluate(el => el === document.activeElement), true);
+  // النسخة المبسّطة: لا لوحات خريطة/أهداف تعيد تحجيم الساحة، ولا حاجة لاختبار نافذة تنكشف وتنطوي.
+  assert.equal(await page.locator('#ck-map-panel').count(), 0, `${tag}: the side map sheet is gone`);
+  assert.equal(await page.locator('#ck-goals-panel').count(), 0, `${tag}: the side goals sheet is gone`);
+  assert.equal(await page.locator('.ck-expedition-rail').count(), 0, `${tag}: no expedition rail in the clicker stage`);
+  assert.equal(await page.locator('.ck-cache').count(), 0, `${tag}: no secret caches in the clicker stage`);
+  const area = await page.locator('#click-area').boundingBox();
+  assert.ok(area.width > 0 && area.height > 200, `${tag}: the field keeps a usable size (${JSON.stringify(area)})`);
 
   await page.evaluate(() => {
     document.activeElement?.blur();
@@ -33,108 +26,44 @@ module.exports = async function verifyTraversal(page, tag) {
   assert.equal(await page.evaluate(() => DigSite.inspect().keys.u), false);
 
   const baseline = await page.evaluate(() => ({gold:state.gold, stats:DigSite.inspect().stats, passive:state.passiveIncome}));
-  for (let index=0; index<1; index++) {
-    await page.evaluate(() => {
-      // These report accepted visual rock breaks, not gold or ores.
-      for(let n=0;n<3;n++) { DigSite.debug.setRock({x:.5,y:.8},1); DigSite.onTap({}); }
-      // Finish any approach animation before testing the upper route.
-      DigSite.onTab('mining');
-      DigSite.debug.place({x:.14,y:.4});
-      DigSite.debug.setStick(0,-1); DigSite.debug.step(.05); DigSite.debug.setStick(0,0);
-      const band = DigSite.inspect().band;
-      DigSite.debug.place({x:band.x1-.025,y:.4});
-    });
-    // Leave the upper tunnel first; forward travel then runs left across the mountain.
-    await page.keyboard.down('ArrowRight');
-    try {
-      await page.waitForFunction(() => DigSite.inspect().mine.mode === 'overland', null, { timeout: 30000 }).catch(async () => {
-        throw new Error(`overland timeout: ${JSON.stringify(await page.evaluate(() => ({ mine: DigSite.inspect().mine, miner: DigSite.inspect().miner, band: DigSite.inspect().band, keys: DigSite.inspect().keys })))}`);
-      });
-    } finally { await page.keyboard.up('ArrowRight'); }
-    const direction = await page.evaluate(() => DigSite.inspect().mine.travelDirection < 0 ? 'ArrowLeft' : 'ArrowRight');
-    // Find a cross-track lane that physically intersects the boulder but clears
-    // every earlier obstacle with room for movement-step and collision margins.
-    const boulder = await page.evaluate((travel) => {
-      const state = DigSite.inspect(), aspect = Math.max(0.2, state.size.W / state.size.H);
-      const obstacles = MineWorld.routeObstacles(state.mine);
-      const rock = obstacles.find((item) => item.id === 'boulder');
-      if (!rock) return null;
-      const before = obstacles.filter((item) => item !== rock &&
-        (travel === 'ArrowLeft' ? item.x > rock.x : item.x < rock.x));
-      const limits = DigSite.CFG.BAND, clearance = 0.04, laneTolerance = 0.025;
-      const rockAllowance = rock.radius * 0.65, candidates = [];
-      for (let step = 0; step <= 1000; step++) {
-        const y = limits.y0 + (limits.y1 - limits.y0) * step / 1000;
-        if (Math.abs(y - rock.y) / aspect > rockAllowance) continue;
-        if (before.some((item) => Math.abs(y - item.y) / aspect < item.radius + clearance)) continue;
-        candidates.push(y);
-      }
-      if (!candidates.length) return { y: null, rockY: rock.y, radius: rock.radius, aspect, before };
-      const y = candidates.reduce((best, candidate) =>
-        Math.abs(candidate - state.miner.y) < Math.abs(best - state.miner.y) ? candidate : best);
-      return { y, rockY: rock.y, radius: rock.radius, aspect, before, laneTolerance };
-    }, direction);
-    assert.ok(boulder && Number.isFinite(boulder.y),
-      `${tag}: find a lane that hits the boulder and clears the previous obstacle (${JSON.stringify(boulder)})`);
-    const lane = await page.evaluate(({ y, laneTolerance }) => {
-      const state = DigSite.inspect(), aspect = Math.max(0.2, state.size.W / state.size.H);
-      if (Math.abs(state.miner.y - y) / aspect < laneTolerance) return null;
-      return state.miner.y < y ? 'ArrowDown' : 'ArrowUp';
-    }, boulder);
-    if (lane) {
-      await page.keyboard.down(lane);
-      try {
-        await page.waitForFunction(({ y, laneTolerance }) => {
-          const state = DigSite.inspect(), aspect = Math.max(0.2, state.size.W / state.size.H);
-          return Math.abs(state.miner.y - y) / aspect < laneTolerance;
-        }, boulder, { timeout: 8000 });
-      } finally { await page.keyboard.up(lane); }
-    }
-    // The obstacle is reported only on the frames where it really stops the miner,
-    // so the snapshot is taken inside the same frame that satisfies the wait
-    // (reading it after the key is released would always see `null`).
-    let blocked;
-    await page.keyboard.down(direction);
-    try {
-      const handle = await page.waitForFunction(() => {
-        const mine = DigSite.inspect().mine;
-        return mine.mode === 'overland' && mine.lastObstacle === 'boulder' ? { index: mine.index, lastObstacle: mine.lastObstacle } : null;
-      }, null, { timeout: 30000 }).catch(async () => {
-        throw new Error(`boulder timeout: ${JSON.stringify(await page.evaluate(() => ({ mine: DigSite.inspect().mine, miner: DigSite.inspect().miner, route: MineWorld.routeObstacles(DigSite.inspect().mine), keys: DigSite.inspect().keys })))}`);
-      });
-      blocked = await handle.jsonValue();
-    } finally { await page.keyboard.up(direction); }
-    assert.equal(blocked.index, index, `${tag}: the boulder blocks cave progression until bypassed`);
-    assert.equal(blocked.lastObstacle, 'boulder', `${tag}: the route reports the physical obstacle`);
-    const vertical = await page.evaluate(({ rockY, radius }) => {
-      const state = DigSite.inspect(), aspect = Math.max(0.2, state.size.W / state.size.H), band = DigSite.CFG.BAND;
-      const preferred = state.miner.y <= rockY ? 'ArrowUp' : 'ArrowDown';
-      const canUp = (rockY - band.y0) / aspect > radius * 1.2;
-      const canDown = (band.y1 - rockY) / aspect > radius * 1.2;
-      if (preferred === 'ArrowUp' && !canUp && canDown) return 'ArrowDown';
-      if (preferred === 'ArrowDown' && !canDown && canUp) return 'ArrowUp';
-      return preferred;
-    }, { rockY: boulder.rockY, radius: boulder.radius });
-    await page.keyboard.down(direction);
-    await page.keyboard.down(vertical);
-    try {
-      await page.waitForFunction(expected => DigSite.inspect().mine.index === expected, index+1, { timeout: 30000 });
-    } finally {
-      await page.keyboard.up(direction);
-      await page.keyboard.up(vertical);
-    }
-    const reached = await page.evaluate(() => ({mine:DigSite.inspect().mine, scene:document.querySelector('.ck-mine-set').dataset.mine}));
-    assert.equal(reached.mine.floor,'lower',`${tag}: next cave starts on lower landing`);
-    assert.equal(reached.scene,reached.mine.definition.id,`${tag}: scene follows traversal`);
-  }
+  // Even with three rocks broken and the upper exit cleared, pushing through it keeps the miner in his cave.
+  await page.evaluate(() => {
+    for (let n=0;n<3;n++) { DigSite.debug.setRock({x:.5,y:.8},1); DigSite.onTap({}); }
+    DigSite.onTab('mining');
+    DigSite.debug.place({x:.14,y:.4});
+    DigSite.debug.setStick(0,-1); DigSite.debug.step(.05); DigSite.debug.setStick(0,0);
+  });
+  assert.equal(await page.evaluate(() => DigSite.inspect().mine.floor), 'upper', `${tag}: the lift takes him to the upper landing`);
+  // Walk into the upper exit for a second: the miner stops at the same physical edge he always had,
+  // and the screen keeps him in this cave instead of starting a walk to the next one.
+  await page.keyboard.down('ArrowRight');
+  try {
+    await page.waitForFunction(() => {
+      const state = DigSite.inspect();
+      return state.miner.x >= state.band.x1 - 0.1;
+    }, null, { timeout: 15000 });
+  } finally { await page.keyboard.up('ArrowRight'); }
+  const stayed = await page.evaluate(() => ({ mine: DigSite.inspect().mine, scene: document.querySelector('.ck-mine-set').dataset.mine }));
+  assert.equal(stayed.mine.mode, 'mine', `${tag}: the exit no longer starts a walk between mines`);
+  assert.equal(stayed.mine.routeProgress, 0, `${tag}: no route progress is recorded in the clicker stage`);
+  assert.equal(stayed.scene, stayed.mine.definition.id, `${tag}: the scene still follows the real cave`);
+  // القواعد النقية للطريق ما زالت تعمل (تخدم «عالم المنجم») لكنها لا تُشغّل مشهداً مصغّراً هنا
+  const routeModel = await page.evaluate(() => {
+    const obstacles = MineWorld.routeObstacles(DigSite.inspect().mine);
+    return { count: obstacles.length, ids: obstacles.map((item) => item.id) };
+  });
+  assert.equal(routeModel.count, 2, `${tag}: the shared route model still describes two obstacles (${JSON.stringify(routeModel)})`);
   const economy = await page.evaluate(() => ({gold:state.gold, stats:DigSite.inspect().stats, passive:state.passiveIncome}));
   assert.equal(economy.gold,baseline.gold,`${tag}: traversal and visual setup mint no gold ${JSON.stringify({baseline,economy})}`);
   const exitText = await page.locator('.ck-exit-gate').textContent();
-  assert.ok(['آخر منجم · العودة يساراً', 'انهيار صخري · اكسر 3 صخور'].includes(exitText), `${tag}: the cave advertises its real exit/blocked route`);
+  assert.ok(['آخر منجم · العودة يساراً', 'انهيار صخري · اكسر 3 صخور', 'الممر مفتوح · تابع في عالم المنجم', 'اصعد إلى الممر العلوي'].includes(exitText), `${tag}: the cave advertises its real exit/blocked route (${exitText})`);
+  // المشي بين المناجم لم يبقَ داخل شاشة النقر: بعد كل هذا التنقّل يظل المشهد في الكهف نفسه
+  assert.equal(await page.evaluate(() => DigSite.inspect().mine.mode), 'mine', `${tag}: the clicker stage never leaves the cave`);
+  assert.equal(await page.locator('.ck-overland-world').count(), 0, `${tag}: no mini overland landscape is built`);
 
   // Release must still work if focus changes between keydown and keyup.
   await page.keyboard.down('ArrowLeft');
-  await page.locator('#ck-map-panel summary').focus();
+  await page.locator('#ck-dig').focus();
   await page.keyboard.up('ArrowLeft');
   assert.equal(await page.evaluate(() => DigSite.inspect().keys.l),false,`${tag}: focus change cannot leave movement held`);
   await page.evaluate(() => document.activeElement?.blur());

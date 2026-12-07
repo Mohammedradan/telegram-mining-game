@@ -204,10 +204,30 @@
     const worldState = MineWorld.create(saved.index);
     worldState.unlocked = saved.unlocked;
     worldState.breaks = saved.breaks;
-    worldState.mode = saved.mode;
+    worldState.mode = 'mine';                 // الرحلة البرّية المصغّرة أُزيلت: ما من جلسة قديمة تعيد وضع overland بلا مشهد
     worldState.travelDirection = saved.travelDirection;
-    worldState.routeProgress = saved.routeProgress;
+    worldState.routeProgress = 0;
     return worldState;
+  }
+  // النسخة المبسّطة: لا رحلة مشي بين المناجم داخل شاشة النقر. MineWorld نموذج التنقّل المعتمد
+  // يبقى كاملاً ومختبَراً (test/mine-world.test.js)، لكن أي خروج إلى overland يُلغى فوراً ويبقى المعدّن في كهفه.
+  function stepCave(steer, dt) {
+    const traversal = MineWorld.step(mineWorld, miner, steer, dt, aspect, band, CFG.SPEED, CFG.DEPTH_SPEED);
+    if (mineWorld.mode === 'mine') return traversal;
+    const forward = mineWorld.lastExit === 'forward';
+    // المخرج صار حائطاً: نُلغي عدّ العبور كي لا يتضخّم سجلّ الرحلة بلمسات متكرّرة على البوابة
+    mineWorld.transitions = Math.max(0, Math.floor(num(mineWorld.transitions, 0)) - 1);
+    mineWorld.mode = 'mine';
+    // نُبقي المعدّن على الممر العلوي نفسه؛ MineWorld.step كان قد أنزله إلى الطابق السفلي
+    // حين فتح المخرج، فكان يبدأ المشي داخله في تلك اللقطة ويستدير بعكس اتجاه اللاعب.
+    mineWorld.floor = 'upper';
+    mineWorld.climbing = false;
+    mineWorld.routeProgress = 0;
+    mineWorld.lastObstacle = null;
+    miner.x = forward ? Math.max(band.x0, band.x1 - 0.08) : Math.min(band.x1, band.x0 + 0.08);
+    miner.y = 0.4;
+    miner.face = forward ? -1 : 1;
+    return { moved: 0, transition: null, climbing: false, ladder: false, lift: false, floor: 'upper', overland: false };
   }
   let initialMinerPlaced = false;
   function placeInitialMinerForPhone() {
@@ -230,8 +250,12 @@
     routePositionRestored = true;
     lastRouteSavedProgress = mineWorld.routeProgress;
   }
+  // النسخة المبسّطة: لم تبقَ رحلة برّية مصغّرة، فلا داعي لحفظ تقدّم الطريق.
+  // نُثبّت الحالة على «كهف فقط» كي لا يعود اللاعب من جلسة قديمة إلى وضع overland بلا مشهد له.
   function saveMineRoute() {
-    return !!(routeStore && mineWorld && MineWorld && routeStore.save(mineWorld, MineWorld.MINES.length - 1));
+    if (!mineWorld) return false;
+    if (mineWorld.mode !== 'mine') return false;
+    return !!(routeStore && MineWorld && routeStore.save(mineWorld, MineWorld.MINES.length - 1));
   }
   // معدات ميدانية مرئية تتحرك داخل الساحة: عربة الحفر تتجه نحو الوريد، والعامل يتبع المعدّن عند تكليفه.
   const fieldRig = { x: 0.2, y: 0.82 };
@@ -465,32 +489,6 @@
       if (els.rockBtn.setAttribute) els.rockBtn.setAttribute('aria-label', `المكمن الرئيسي: ${mine.ore} — ${mine.name}`);
     }
     if (els.root && els.root.dataset) els.root.dataset.routeMode = mineWorld.mode;
-    const overland = mineWorld.mode === 'overland';
-    const consoleEl = els.world.querySelector ? els.world.querySelector('.ck-machine-console') : null;
-    if (consoleEl) consoleEl.hidden = overland;
-    const overlandWorld = els.world.querySelector ? els.world.querySelector('.ck-overland-world') : null;
-    if (overlandWorld) {
-      overlandWorld.hidden = !overland;
-      const origin = overlandWorld.querySelector('.ck-road-origin-name');
-      const destination = overlandWorld.querySelector('.ck-road-destination-name');
-      const direction = mineWorld.travelDirection < 0 ? -1 : 1;
-      const destinationIndex = clamp(mineWorld.index + direction, 0, MineWorld.MINES.length - 1);
-      if (origin) origin.textContent = mine.name;
-      if (destination) destination.textContent = MineWorld.MINES[destinationIndex].name;
-      overlandWorld.dataset.direction = direction < 0 ? 'forward' : 'back';
-      overlandWorld.dataset.segment = String(MineWorld.routeSegment(mineWorld));
-      overlandWorld.dataset.progress = String(mineWorld.routeProgress || 0);
-      overlandWorld.dataset.obstacle = mineWorld.lastObstacle || '';
-      for (const obstacle of MineWorld.routeObstacles(mineWorld)) {
-        const element = overlandWorld.querySelector(`[data-obstacle="${obstacle.id}"]`);
-        if (element && element.style) {
-          element.style.left = `${(obstacle.x * 100).toFixed(2)}%`;
-          element.style.bottom = `${((1 - obstacle.y) * 100).toFixed(2)}%`;
-        }
-      }
-      const distance = overlandWorld.querySelector('.ck-outdoor-distance');
-      if (distance) distance.textContent = `امشِ حتى المنجم التالي · ${Math.max(0, Math.round((1 - mineWorld.routeProgress) * 100))}% متبقٍ`;
-    }
     const mineSet = els.world.querySelector ? els.world.querySelector('.ck-mine-set') : null;
     if (mineSet && mineSet.dataset) {
       mineSet.dataset.mine = mine.id;
@@ -509,48 +507,11 @@
     const finalMine = mineWorld.index === MineWorld.MINES.length - 1;
     if (gate) {
       gate.dataset.open = routeOpen ? 'true' : 'false';
-      gate.textContent = finalMine ? 'آخر منجم · العودة يساراً' : routeOpen ? (mineWorld.floor === 'upper' ? 'ادخل الممر التالي ←' : 'اصعد إلى الممر العلوي') : 'انهيار صخري · اكسر ' + (3 - mineWorld.breaks) + ' صخور';
+      // النسخة المبسّطة: لا ممر داخلي إلى منجم تالٍ — البوابة المفتوحة تدلّ على «عالم المنجم»
+      gate.textContent = finalMine ? 'آخر منجم · العودة يساراً' : routeOpen ? (mineWorld.floor === 'upper' ? 'الممر مفتوح · تابع في عالم المنجم' : 'اصعد إلى الممر العلوي') : 'انهيار صخري · اكسر ' + (3 - mineWorld.breaks) + ' صخور';
     }
     const elevator = els.world.querySelector ? els.world.querySelector('.ck-lift-shaft') : null;
     if (elevator) elevator.dataset.floor = mineWorld.floor;
-    const route = els.world.querySelector ? els.world.querySelector('.ck-expedition-route') : null;
-    if (route) {
-      route.dataset.current = String(mineWorld.index);
-      route.dataset.floor = mineWorld.floor;
-      route.dataset.progress = String(Math.min(3, mineWorld.breaks));
-      route.querySelectorAll('[data-route-index]').forEach((node) => {
-        const index = Number(node.getAttribute('data-route-index'));
-        node.classList.toggle('is-current', index === mineWorld.index);
-        node.classList.toggle('is-open', index < mineWorld.index || index <= mineWorld.unlocked);
-        node.classList.toggle('is-locked', index > mineWorld.unlocked);
-        node.setAttribute('aria-current', index === mineWorld.index ? 'location' : 'false');
-      });
-      const caption = route.querySelector('.ck-route-caption');
-      if (caption) {
-        caption.textContent = mineWorld.mode === 'overland'
-          ? `رحلة متصلة ${mineWorld.travelDirection < 0 ? 'نحو' : 'للعودة إلى'} ${MineWorld.MINES[clamp(mineWorld.index + (mineWorld.travelDirection < 0 ? 1 : -1), 0, MineWorld.MINES.length - 1)].name} · تقدّم الطريق ${Math.round(mineWorld.routeProgress * 100)}%`
-          : finalMine
-          ? 'وصلت إلى آخر كهف · بوابة اليسار تعيدك للمناجم السابقة'
-          : !routeOpen
-            ? `تحدّي الانهيار: احفر ${3 - mineWorld.breaks} صخور لفتح الطريق`
-            : mineWorld.floor === 'upper'
-              ? 'الطريق مفتوح · امشِ يميناً نحو بوابة الكهف التالي'
-              : 'الطريق مفتوح · اصعد بالسلم أو المصعد إلى الممر العلوي';
-      }
-      const points = [56, 151, 246, 341, 436, 541];
-      const target = mineWorld.mode === 'overland'
-        ? clamp(mineWorld.index + (mineWorld.travelDirection < 0 ? 1 : -1), 0, points.length - 1)
-        : Math.min(points.length - 1, mineWorld.index + 1);
-      const progress = mineWorld.mode === 'overland' ? mineWorld.routeProgress : Math.min(0.55, mineWorld.breaks / 3 * 0.55);
-      const x = points[mineWorld.index] + (points[target] - points[mineWorld.index]) * progress;
-      const traveler = route.querySelector('.ck-route-traveler');
-      if (traveler) traveler.setAttribute('transform', `translate(${x} 38)`);
-      const hazard = route.querySelector('.ck-route-hazard');
-      if (hazard) {
-        hazard.setAttribute('transform', `translate(${(points[mineWorld.index] + points[target]) / 2} 41)`);
-        hazard.dataset.cleared = MineWorld.canAdvance(mineWorld) || mineWorld.index === MineWorld.MINES.length - 1 ? 'true' : 'false';
-      }
-    }
     const rockslide = els.world.querySelector ? els.world.querySelector('.ck-rockslide') : null;
     if (rockslide) {
       const finalMine = mineWorld.index === MineWorld.MINES.length - 1;
@@ -662,7 +623,7 @@
     if (swing.phase === 'idle') {
       const ox = miner.x, oy = miner.y;
       const traversal = mineWorld && MineWorld
-        ? MineWorld.step(mineWorld, miner, steer, dt, aspect, band, CFG.SPEED, CFG.DEPTH_SPEED)
+        ? stepCave(steer, dt)
         : (stepMiner(miner, steer, dt, aspect, band), { moved: Math.hypot(miner.x - ox, (miner.y - oy) / aspect), transition: null, climbing: false });
       if (mineWorld && traversal.floor && traversal.floor !== lastLiftFloor) updateMineScene();
       // طبقة العالم تعرف أي بئر يشغله المعدّن الآن (سلم/مصعد) — دفع عند التغيّر فقط، بلا حلقة رسم
@@ -687,9 +648,6 @@
           haptic('success');
         }
         updateMineScene(); saveMineRoute();
-      }
-      if (mineWorld && traversal.overland && Math.abs(mineWorld.routeProgress - lastRouteSavedProgress) >= 0.02) {
-        lastRouteSavedProgress = mineWorld.routeProgress; saveMineRoute(); updateMineScene();
       }
       if (els && els.miner && els.miner.dataset) els.miner.dataset.climbing = traversal.climbing ? 'true' : 'false';
       // احسب الحركة بعد فصل التصادم؛ MineWorld.step يحسب الإزاحة قبل أن يمنع
@@ -990,33 +948,6 @@
     set.dataset.drill = 'off'; set.dataset.conveyor = 'off'; set.dataset.worker = 'idle';
     set.setAttribute('aria-label', 'منشآت المنجم وأدوات التحكم بها');
     set.innerHTML = `
-      <div class="ck-expedition-route" data-current="0" data-progress="0" aria-label="طريق الرحلة بين المناجم">
-        <svg viewBox="0 0 600 82" role="img" aria-label="مسار جبلي يربط المناجم الستة">
-          <path class="ck-route-mountain ck-route-mountain-back" d="M0 46 47 12 88 45 142 8 198 46 249 17 299 48 354 9 408 47 461 14 515 49 562 18 600 42v40H0Z"/>
-          <path class="ck-route-mountain ck-route-mountain-front" d="M0 57 56 31 111 58 166 28 225 58 279 34 338 60 393 27 449 59 504 33 555 58 600 36v46H0Z"/>
-          <path class="ck-route-road-shadow" d="M56 42 C98 34 112 56 151 46 S210 33 246 45 302 59 341 45 400 34 436 47 505 57 541 40"/>
-          <path class="ck-route-road" d="M56 42 C98 34 112 56 151 46 S210 33 246 45 302 59 341 45 400 34 436 47 505 57 541 40"/>
-          <g class="ck-route-node" data-route-index="0" transform="translate(56 40)"><circle class="ck-route-halo" r="13"/><path class="ck-route-cave" d="M-9 8V0a9 9 0 0 1 18 0v8Z"/><circle class="ck-route-light" cy="2" r="2"/><text y="25">الحجري</text></g>
-          <g class="ck-route-node" data-route-index="1" transform="translate(151 44)"><circle class="ck-route-halo" r="13"/><path class="ck-route-cave" d="M-9 8V0a9 9 0 0 1 18 0v8Z"/><circle class="ck-route-light" cy="2" r="2"/><text y="25">الحديد</text></g>
-          <g class="ck-route-node" data-route-index="2" transform="translate(246 43)"><circle class="ck-route-halo" r="13"/><path class="ck-route-cave" d="M-9 8V0a9 9 0 0 1 18 0v8Z"/><circle class="ck-route-light" cy="2" r="2"/><text y="25">الذهب</text></g>
-          <g class="ck-route-node" data-route-index="3" transform="translate(341 43)"><circle class="ck-route-halo" r="13"/><path class="ck-route-cave" d="M-9 8V0a9 9 0 0 1 18 0v8Z"/><circle class="ck-route-light" cy="2" r="2"/><text y="25">البلور</text></g>
-          <g class="ck-route-node" data-route-index="4" transform="translate(436 44)"><circle class="ck-route-halo" r="13"/><path class="ck-route-cave" d="M-9 8V0a9 9 0 0 1 18 0v8Z"/><circle class="ck-route-light" cy="2" r="2"/><text y="25">الحمم</text></g>
-          <g class="ck-route-node" data-route-index="5" transform="translate(541 40)"><circle class="ck-route-halo" r="13"/><path class="ck-route-cave" d="M-9 8V0a9 9 0 0 1 18 0v8Z"/><circle class="ck-route-light" cy="2" r="2"/><text y="25">الأسطوري</text></g>
-          <g class="ck-route-hazard" transform="translate(103 41)" aria-hidden="true"><path d="m-10 5 2-8 5-3 4 3 3-2 6 10Z"/><path d="m-3-3 3 3 3-4"/><text y="15">صخور تسد الطريق</text></g>
-          <g class="ck-route-traveler" transform="translate(56 38)" aria-hidden="true"><path d="M-7 0h13l3 5h-19z"/><circle cx="-4" cy="6" r="2"/><circle cx="5" cy="6" r="2"/><path d="m-1-1 5-5 3 5"/></g>
-        </svg>
-        <span class="ck-route-caption">درب الجبال · اجتز الصخور لفتح الممر التالي</span>
-      </div>
-      <div class="ck-overland-world" hidden role="region" aria-label="مسار جبلي متصل بين المناجم، استخدم العصا لتجاوز العوائق والمشي إلى الكهف التالي">
-        <div class="ck-overland-horizon"><i class="ck-outdoor-sun"></i><i class="ck-land-peak ck-land-peak-back"></i><i class="ck-land-peak ck-land-peak-mid"></i><i class="ck-land-peak ck-land-peak-front"></i></div>
-        <div class="ck-land-ground" aria-hidden="true"><i></i><i></i><b></b><span></span></div>
-        <svg class="ck-overland-road" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true"><path class="ck-road-shadow" d="M-10 340 C100 290 125 365 225 325 S345 260 415 315 505 355 620 270"/><path class="ck-road-surface" d="M-10 340 C100 290 125 365 225 325 S345 260 415 315 505 355 620 270"/><path class="ck-road-ruts" d="M-10 340 C100 290 125 365 225 325 S345 260 415 315 505 355 620 270"/></svg>
-        <div class="ck-road-entrance ck-road-origin"><i></i><b class="ck-road-origin-name">المنجم الحالي</b></div>
-        <div class="ck-road-entrance ck-road-destination"><i></i><b class="ck-road-destination-name">المنجم التالي</b></div>
-        <div class="ck-road-obstacle ck-road-boulder" data-obstacle="boulder"><i></i><b>صخور ضخمة · التفاف</b></div>
-        <div class="ck-road-obstacle ck-road-steam" data-obstacle="steam"><i></i><b>نفّاثة بخار · التفاف</b></div>
-        <div class="ck-outdoor-board"><b>درب الجبال</b><span class="ck-outdoor-distance">امشِ حتى مدخل الكهف التالي</span></div>
-      </div>
       <div class="ck-cave-layer ck-cave-far" aria-hidden="true"><i></i><b></b><span></span></div>
       <div class="ck-cave-layer ck-cave-near" aria-hidden="true"><i></i><b></b></div>
       <div class="ck-tunnel ck-tunnel-back"><i></i><b></b></div>

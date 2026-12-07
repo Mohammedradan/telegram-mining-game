@@ -3,12 +3,14 @@
   'use strict';
   const R=window.StationRules, bridge=window.PlatformBridge, tab=document.getElementById('tab-mining');
   if(!R||!bridge||!tab) return;
+  // النسخة المبسّطة: لم يبقَ لـ«محطة الصدى» مدخل عائم داخل شاشة النقر (كان يزاحم زر «عالم المنجم»
+  // وميداليات الترقية). تبقى المحطة قابلة للتشغيل برمجياً من وحدة التحكم للاختبارات والمراحل القادمة،
+  // بلا زرّ في الواجهة وبلا احتلال أي ركن من #ck-stage.
   const entry=document.createElement('button');
   entry.id='station-enter';entry.type='button';entry.className='station-entry';
   entry.setAttribute('aria-label','محطة الصدى — تجربة الحركة');entry.title='محطة الصدى — تجربة الحركة';
+  entry.hidden=true;entry.tabIndex=-1;entry.setAttribute('aria-hidden','true');
   entry.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#i-rope"></use></svg>';
-  const entryHost=tab.querySelector('#ck-stage')||tab;
-  entryHost.append(entry);
   const root=document.createElement('section');root.id='station-view';root.hidden=true;
   root.setAttribute('aria-label','محطة الصدى القديمة — عالم الحركة التجريبي');
   root.innerHTML=`<header><b>محطة الصدى · الحركة والمصعد</b><button type="button" id="station-close">حفظ وعودة</button></header>
@@ -80,7 +82,7 @@
       if(busy&&!await busy) return;
       while(packet||ticks) if(!await flush()) return;
       open=false;root.hidden=true;document.body.classList.remove('station-open');cancelAnimationFrame(raf);raf=0;
-      window.DigSite?.onTab?.('mining');entry.focus();
+      window.DigSite?.onTab?.('mining');
     } finally {closing=false;}
   }
   function mask() {let result=running?R.RUN:0;for(const k of keys) result|=keyMap[k]||0;for(const value of pointers.values()) result|=value;for(const value of pulses)result|=value;pulses.clear();return result;}
@@ -136,5 +138,6 @@
   window.addEventListener('focus',()=>{suspended=false;reset();wake();});
   document.addEventListener('visibilitychange',()=>{reset();if(document.hidden&&open)void flush();else wake();});
   new MutationObserver(()=>{reset();if(!visible()&&open)void flush();else wake();}).observe(tab,{attributes:true,attributeFilter:['class']});
-  window.StationUI=Object.freeze({inspect:()=>({open,seq,error,dirty:!!(ticks||packet),state:sim?JSON.parse(JSON.stringify(sim)):null}),save:flush});
+  // التشغيل البرمجي (اختبارات/مراحل لاحقة) بديل الزرّ العائم الذي أُزيل من #ck-stage
+  window.StationUI=Object.freeze({inspect:()=>({open,seq,error,dirty:!!(ticks||packet),state:sim?JSON.parse(JSON.stringify(sim)):null}),save:flush,start,close});
 })();

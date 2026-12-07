@@ -1,7 +1,7 @@
 // Real-Chromium E2E for the interactive mining hub ("the cave"). Run against a LOCAL development server:
 //   CHROMIUM_PATH=/path/to/chromium TEST_APP_URL=http://127.0.0.1:3000 npm run test:clicker
 // It drives real touch/mouse/keyboard input and checks that the visual layer (cave scene, tilt, floating numbers, particles, streak/heat,
-// energy states, live boost button, upgrade medals + window, "to the mine" button, sound toggle) and the dig site (the miner walks with
+// energy states, live boost button, upgrade medals + window, the single «عالم المنجم» entry, sound toggle) and the dig site (the miner walks with
 // the stick and digs the rock) never change the economy: gold/energy/ops accounting stays exactly what the game logic decides
 // (every swing that hits the rock is one ordinary tap), and the server agrees once the ops queue drains.
 const { chromium } = require('playwright-core');
@@ -76,7 +76,7 @@ async function main() {
     const geo = await page.evaluate(() => {
       const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
       const tab = document.getElementById('tab-mining');
-      return { ore: r('#ck-ore'), hero: r('#ck-hero'), nodes: r('#ck-nodes'), area: r('#click-area'), actions: r('.ck-actions'), go: r('#ck-go'), boost: r('#boost-btn'), advOpen: r('#adv-open'), energy: r('#energy-container'), nav: r('nav'), balance: r('.balance-strip'),
+      return { ore: r('#ck-ore'), hero: r('#ck-hero'), nodes: r('#ck-nodes'), area: r('#click-area'), actions: r('.ck-actions'), boost: r('#boost-btn'), advOpen: r('#adv-open'), energy: r('#energy-container'), nav: r('nav'), balance: r('.balance-strip'),
         scrollFits: tab.scrollHeight <= tab.clientHeight + 1, hScroll: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         medals: [...document.querySelectorAll('#ck-nodes .ck-node')].map((n) => n.dataset.ckItem),
         minerCss: (() => {
@@ -100,8 +100,9 @@ async function main() {
     assert.deepEqual(geo.medals, ['click', 'bot', 'rig', 'workshop', 'deepdive'], 'three upgrade medals, the workshop medal and the deep-dive medal');
     assert.ok(geo.balance.b <= geo.nodes.t + 1, 'the gold counter sits above the medals');
     assert.ok(geo.nodes.b <= geo.area.t + 1 && geo.area.b <= geo.actions.t + 1 && geo.actions.b <= geo.nav.t + 1, `medals, field, buttons and nav stack without overlap (${JSON.stringify(geo)})`);
-    assert.ok(geo.go.l >= geo.boost.r - 1 || geo.boost.l >= geo.go.r - 1, 'the two buttons sit side by side');
-    assert.ok(geo.go.w > geo.boost.w, 'the "to the mine" button is the bigger one');
+    // النسخة المبسّطة: زرّ التعزيز يملأ الصف كاملاً، ولا يوجد زرّ «إلى المنجم» مكرّر داخل الشاشة
+    assert.ok(geo.boost.w >= geo.actions.w - 12, `the boost button owns the action row (${JSON.stringify({ boost: geo.boost.w, actions: geo.actions.w })})`);
+    assert.equal(await page.locator('#ck-go').count(), 0, 'the duplicated "to the mine" button is gone');
     assert.equal(EMOJI.test(geo.text), false, 'the mining screen is emoji-free');
     report.layout.phone = true;
 
@@ -507,17 +508,28 @@ async function main() {
     await page.evaluate(() => switchTab('mining'));
     report.layout.leaveReturn = true;
 
-    // 12) "to the mine": starts a round on the platform tab; coming back and pressing it again resumes instead of restarting
-    await page.locator('#ck-go').tap();
-    await page.waitForFunction(() => document.getElementById('tab-play').classList.contains('active') && window.PlatformGame.inspect().running, null, { timeout: 20000 });
+    // 12) «اللعب» هو مدخل جولة الـ150 ثانية الوحيد: يبدأ جولة، والعودة إليه تعرض «متابعة» لا جولة جديدة
+    await page.locator('#nav-play').tap();
+    await page.waitForFunction(() => document.getElementById('tab-play').classList.contains('active'));
+    await page.waitForFunction(() => { const s = document.getElementById('platform-start'); return s && !s.disabled; }, null, { timeout: 20000 });
+    // إرشاد أول مرة (platform-coach) يغطّي اللوحة على جهاز جديد ويحجب «بدء المغامرة»؛ نغلقه من زرّه
+    // العام كما يفعل اللاعب، بدل تحايلٍ على الحالة (اختبارات اللوحة الأخرى تعَلّم الإرشاد كمقروء).
+    for (let step = 0; step < 4; step++) {
+      if (await page.evaluate(() => document.getElementById('platform-coach')?.hidden !== false)) break;
+      await page.locator('#coach-next').tap();
+      await page.waitForTimeout(80);
+    }
+    await page.waitForFunction(() => document.getElementById('platform-coach')?.hidden !== false, null, { timeout: 8000 });
+    await page.locator('#platform-start').click();
+    await page.waitForFunction(() => window.PlatformGame.inspect().running, null, { timeout: 20000 });
     const run1 = await page.evaluate(() => { const i = PlatformGame.inspect(); return { ticket: i.ticket, running: i.running, paused: i.paused }; });
-    assert.ok(run1.ticket && run1.running && !run1.paused, 'the button started a verified round');
+    assert.ok(run1.ticket && run1.running && !run1.paused, 'the play tab starts a verified round');
     // Active rounds intentionally hide global tabs; pause through the in-game control first.
     await page.locator('#platform-pause').tap();
     await page.waitForFunction(() => window.PlatformGame.inspect().paused && !document.body.classList.contains('scene-live'));
     await page.locator('#nav-mining').tap();
     await page.waitForFunction(() => document.getElementById('tab-mining').classList.contains('active'));
-    await page.locator('#ck-go').tap();
+    await page.locator('#nav-play').tap();
     await page.waitForFunction(() => document.getElementById('tab-play').classList.contains('active'));
     const run2 = await page.evaluate(() => { const i = PlatformGame.inspect(); return { ticket: i.ticket, paused: i.paused, resumeShown: !document.getElementById('platform-resume').hidden }; });
     assert.equal(run2.ticket, run1.ticket, 'the paused round was not replaced by a new one');
@@ -1212,18 +1224,19 @@ async function main() {
       const m = await v.page.evaluate(() => {
         const r = (s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, w: b.width, h: b.height }; };
         const tab = document.getElementById('tab-mining'), cs = getComputedStyle(document.querySelector('.ck-scene'));
-        return { ore: r('#ck-ore'), nodes: r('#ck-nodes'), boost: r('#boost-btn'), advOpen: r('#adv-open'), go: r('#ck-go'), nav: r('nav'), energy: r('#energy-container'), fits: tab.scrollHeight <= tab.clientHeight + 1, h: document.documentElement.scrollWidth > document.documentElement.clientWidth, vh: innerHeight, vw: innerWidth,
+        return { ore: r('#ck-ore'), nodes: r('#ck-nodes'), boost: r('#boost-btn'), advOpen: r('#adv-open'), nav: r('nav'), energy: r('#energy-container'), fits: tab.scrollHeight <= tab.clientHeight + 1, h: document.documentElement.scrollWidth > document.documentElement.clientWidth, vh: innerHeight, vw: innerWidth,
           bg: cs.backgroundImage, display: cs.display, heroShown: getComputedStyle(document.getElementById('ck-hero')).display !== 'none', header: getComputedStyle(document.querySelector('.app-header')).display };
       });
       assert.equal(m.fits, true, `${tag}: the tab needs no scrolling`);
       assert.equal(m.h, false, `${tag}: no horizontal overflow`);
-      for (const k of ['ore', 'nodes', 'boost', 'go']) assert.ok(m[k].t >= 0 && m[k].b <= m.vh + 0.5 && m[k].l >= 0 && m[k].r <= m.vw + 0.5, `${tag}: ${k} is fully on screen (${JSON.stringify(m[k])}; viewport ${m.vw}x${m.vh})`);
+      for (const k of ['ore', 'nodes', 'boost']) assert.ok(m[k].t >= 0 && m[k].b <= m.vh + 0.5 && m[k].l >= 0 && m[k].r <= m.vw + 0.5, `${tag}: ${k} is fully on screen (${JSON.stringify(m[k])}; viewport ${m.vw}x${m.vh})`);
       assert.ok(m.advOpen.t >= 0 && m.advOpen.b <= m.vh + 0.5 && m.advOpen.l >= 0 && m.advOpen.r <= m.vw + 0.5 && m.advOpen.w >= 44 && m.advOpen.h >= 44,
         `${tag}: the adventure entry stays finger-sized and inside the viewport (${JSON.stringify(m.advOpen)})`);
       if (viewport.height > viewport.width) assert.ok(m.advOpen.b <= m.nodes.t + 1,
         `${tag}: the adventure entry clears the portrait medal row (${JSON.stringify({ advOpen: m.advOpen, nodes: m.nodes })})`);
       assert.ok(m.ore.w >= 84, `${tag}: the rock stays tappable (${Math.round(m.ore.w)}px)`);
-      assert.ok(m.boost.h >= 40 && m.go.h >= 40, `${tag}: both buttons keep a finger-sized height`);
+      assert.ok(m.boost.h >= 40, `${tag}: the boost button keeps a finger-sized height`);
+      assert.equal(await v.page.locator('#ck-go').count(), 0, `${tag}: no duplicated "to the mine" button`);
       assert.equal(m.display, 'block');
       const wantWide = viewport.width / viewport.height >= 1 && (viewport.width >= 1024 || viewport.height <= 520);
       assert.match(m.bg, wantWide ? /cave-wide\.jpg/ : /cave-portrait\.jpg/, `${tag}: the right scene picture for this shape`);
@@ -1303,6 +1316,7 @@ async function main() {
       assert.equal(mapDir, viewport.width >= 700 && viewport.width > viewport.height ? 'row' : 'column',
         `${tag}: the mountain trail follows the screen shape (${mapDir})`);
       await require('./mine-traversal-browser.cjs')(v.page, tag);
+      // «محطة الصدى» بلا زرّ عائم الآن: تُشغَّل برمجياً من وحدتها فقط في المقاسات الكبيرة
       if ([320,844,1280].includes(viewport.width)) await require('./station-browser.cjs')(v.page, tag);
       report.viewports.push(tag);
       await v.ctx.close();

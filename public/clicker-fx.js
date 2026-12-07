@@ -1066,7 +1066,7 @@
       bob: q('#mine-btn .ck-bob'), oreImg: q('#ck-ore .ck-ore-img'), glow: q('#ck-ore .ck-glow'), hero: $('ck-hero'),
       streak: $('ck-streak'), streakN: $('ck-streak-n'),
       status: $('ck-status'), statusText: $('ck-status-text'), statusIcon: $('ck-status-icon'), banner: $('ck-banner'), live: $('ck-live'),
-      boost: $('boost-btn'), go: $('ck-go'), nodes: $('ck-nodes'),
+      boost: $('boost-btn'), advOpen: $('adv-open'), nodes: $('ck-nodes'),
       crew: $('ck-crew'), sheet: $('ck-sheet'), sheetCard: q('#ck-sheet .ck-sheet-card'), sheetClose: $('ck-sheet-close'), sheetArt: $('ck-sheet-art'),
       sheetTitle: $('ck-sheet-title'), sheetDesc: $('ck-sheet-desc'), sheetOwned: $('ck-sheet-owned'), sheetNow: $('ck-sheet-now'),
       sheetNext: $('ck-sheet-next'), sheetCostBox: $('ck-sheet-costbox'), sheetCost: $('ck-sheet-cost'), sheetHave: $('ck-sheet-have'), sheetBuy: $('ck-sheet-buy'),
@@ -1100,11 +1100,12 @@
     els.btn.addEventListener('pointermove', onHover);
     els.btn.addEventListener('pointerleave', () => { if (clock() - lastTapAt > 120) release(); });
     els.btn.addEventListener('keyup', release);
-    if (els.go) els.go.addEventListener('click', () => {
-      if (!api.active || typeof opts.mine !== 'function') return;
+    // «عالم المنجم»: الزر الوحيد الذي يفتح المغامرة الكاملة (الصفحة تصل زرّه بـopenMine).
+    // هنا نُضيف اللمسة الصوتية/الاهتزاز فقط — لا ننقل التبويب ولا نبدأ جولة من هذا الملف.
+    if (els.advOpen) els.advOpen.addEventListener('click', () => {
+      if (!api.active) return;
       opts.haptic('medium');
       sound.go();
-      opts.mine();
     });
     if (els.sheetBuy) els.sheetBuy.addEventListener('click', onSheetBuy);
     if (els.sheetClose) els.sheetClose.addEventListener('click', () => closeSheet());

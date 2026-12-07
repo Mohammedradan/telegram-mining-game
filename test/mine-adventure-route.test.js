@@ -22,38 +22,33 @@ test('classic mining stays visible while the adventure world is an explicit swit
   assert.match(page, /sceneEl\.hidden = true;\s*classicEl\.hidden = false;/);
 });
 
-test('a connected overland landscape has walkable terrain, obstacles, and route progress driven by the miner', () => {
-  assert.equal((digSite.match(/class="ck-route-node" data-route-index=/g) || []).length, 6);
-  assert.match(digSite, /class="ck-overland-world" hidden role="region" aria-label="مسار جبلي متصل بين المناجم/);
-  assert.match(digSite, /class="ck-land-ground" aria-hidden="true"/);
-  assert.match(digSite, /class="ck-overland-road"/);
-  assert.match(digSite, /overlandWorld\.dataset\.segment = String\(MineWorld\.routeSegment\(mineWorld\)\)/);
-  assert.match(digSite, /MineWorld\.routeObstacles\(mineWorld\)/);
-  assert.match(digSite, /element\.style\.left = `\$\{\(obstacle\.x \* 100\)\.toFixed\(2\)\}%`/);
-  assert.match(styles, /\.ck-overland-world\[data-segment="4"\]/);
-  assert.match(styles, /\.ck-land-ground:before/);
-  assert.match(digSite, /data-obstacle="boulder"/);
-  assert.match(digSite, /data-obstacle="steam"/);
-  assert.match(digSite, /mineWorld\.routeProgress/);
-  assert.match(digSite, /traveler\.setAttribute\('transform', `translate\(\$\{x\} 38\)`/);
-  assert.match(digSite, /تحدّي الانهيار: احفر/);
-  assert.match(digSite, /اصعد بالسلم أو المصعد إلى الممر العلوي/);
-  assert.match(digSite, /data-route-index/);
-  assert.doesNotMatch(digSite, /showOverlandTrip|ck-overland-transition/);
+test('the simplified screen ships no mini overland landscape and no route rail inside #ck-stage', () => {
+  // النسخة المبسّطة: «درب الجبال» المصغّر أُزيل من شاشة النقر. المشي بين المناجم الحقيقي
+  // يعيش في «عالم المنجم» (#adv-scene) عبر زرّ #adv-open وحده.
+  assert.doesNotMatch(digSite, /class="ck-overland-world"/, 'no overland world layer is built inside the clicker stage');
+  assert.doesNotMatch(digSite, /class="ck-expedition-route"/, 'no mini mine-to-mine rail is built');
+  assert.doesNotMatch(digSite, /class="ck-route-node" data-route-index=/, 'no six-node mountain route ornament');
+  assert.doesNotMatch(digSite, /data-obstacle="boulder"|data-obstacle="steam"/, 'no outdoor obstacles in the clicker stage');
+  assert.doesNotMatch(digSite, /ck-route-traveler|ck-route-hazard|ck-outdoor-distance/, 'no route traveller, hazard or distance labels');
+  // لكن التوجيه داخل الكهف (الطوابق والانهيار) باقٍ كما هو
+  assert.match(digSite, /انهيار صخري · اكسر /);
+  assert.match(digSite, /اصعد إلى الممر العلوي/);
+  assert.match(digSite, /class="ck-rockslide"/);
 });
 
-test('mine exits and overland travel preserve the physical edge while the player walks to the next cave', () => {
+test('mine exits never start an overland walk in the simplified screen', () => {
   const world = fs.readFileSync(path.join(root, 'public/mine-world.js'), 'utf8');
+  // النموذج الصافي يبقى كاملاً (يخدم «عالم المنجم») …
   assert.match(world, /state\.mode='overland'/);
   assert.match(world, /state\.travelDirection=-1/);
   assert.match(world, /state\.index=Math\.min\(MINES\.length-1,state\.index\+1\)/);
   assert.match(world, /state\.lastExit='arrive-forward'; miner\.x=band\.x0/);
-  assert.match(digSite, /overlandWorld\.hidden = !overland/);
+  // … ودج-سايت يلغي أي وضع overland فوراً ويعيد المعدّن إلى كهفه بالطابق العلوي
+  assert.match(digSite, /function stepCave\(steer, dt\) \{/);
+  assert.match(digSite, /mineWorld\.mode = 'mine';[\s\S]{0,400}?mineWorld\.floor = 'upper';/);
+  assert.match(digSite, /worldState\.mode = 'mine';/);
+  assert.match(digSite, /worldState\.routeProgress = 0;/);
   assert.match(digSite, /if \(traversal\.transition === 'arrive'\)/);
-  assert.match(styles, /\.ck-overland-world\[hidden\]\{display:none!important\}/);
-  assert.match(styles, /\.ck-mine-set\[data-route-mode="overland"\]/);
-  assert.match(styles, /#ck-world\[data-route-mode="overland"\] #mine-btn \{ visibility: hidden; pointer-events: none; \}/);
-  assert.match(styles, /\.ck-road-obstacle/);
 });
 
 test('mobile drill and assigned hauler are positioned around the mine deposit', () => {
@@ -69,12 +64,10 @@ test('mobile drill and assigned hauler are positioned around the mine deposit', 
 });
 
 test('the mountain obstacle unlocks only through mining progress, with responsive and reduced-motion styling', () => {
-  assert.match(digSite, /صخور تسد الطريق/);
   assert.match(digSite, /انهيار صخري · 3 صخور متبقية/);
   assert.match(digSite, /class="ck-rockslide"/);
   assert.match(digSite, /rockslide\.dataset\.cleared = MineWorld\.canAdvance\(mineWorld\)/);
   assert.match(styles, /\.ck-rockslide\{/);
-  assert.match(styles, /@media\(max-width:520px\).*ck-expedition-route/);
   assert.match(styles, /@media\(prefers-reduced-motion:reduce\).*ck-mobile-rig-bit/);
   // لا نُثبّت رقم نسخة الكاش (?v=) هنا: كل رفع لرقم النسخة كان يُسقط هذا الاختبار بلا أي عطل حقيقي.
   // المطلوب أن الوسم موجود في الصفحة، وأن الترتيب صحيح (المخزن المحلي قبل DigSite).

@@ -20,8 +20,8 @@
     "hash": "9451ab02798dff31"
   },
   "/clicker.css": {
-    "v": 26,
-    "hash": "0a457cba2ff794bd"
+    "v": 28,
+    "hash": "7fa645e8651f9396"
   },
   "/mine-hub-scene.css": {
     "v": 2,
@@ -32,8 +32,8 @@
     "hash": "48e516308d775ff1"
   },
   "/mining-layout.css": {
-    "v": 1,
-    "hash": "4611ec7a58521177"
+    "v": 2,
+    "hash": "44b51c874d586787"
   },
   "/deep-dig.css": {
     "v": 5,
@@ -44,8 +44,8 @@
     "hash": "1439b7053d461e6f"
   },
   "/ui-redesign.css": {
-    "v": 3,
-    "hash": "440b03d1ab84df02"
+    "v": 4,
+    "hash": "71d4d000632b125f"
   },
   "/arena-polish.css": {
     "v": 1,
@@ -60,8 +60,8 @@
     "hash": "e791bf926caf90f7"
   },
   "/mine-expedition.css": {
-    "v": 23,
-    "hash": "de3e25639c2fa891"
+    "v": 28,
+    "hash": "655fdb679919b202"
   },
   "/platform-layout.css": {
     "v": 10,
@@ -80,8 +80,8 @@
     "hash": "24aca23c13d1727d"
   },
   "/tabs-redesign.css": {
-    "v": 1,
-    "hash": "3cb4c3ea30c600ef"
+    "v": 3,
+    "hash": "660aaa7f7d2f8df3"
   },
   "/play-lobby-redesign.css": {
     "v": 1,
@@ -180,8 +180,8 @@
     "hash": "6b15910ecfa7b36d"
   },
   "/clicker-fx.js": {
-    "v": 6,
-    "hash": "25f9877d8a663bff"
+    "v": 8,
+    "hash": "f666cb1f42e71a30"
   },
   "/adventure/stone-mine-map.js": {
     "v": 2,
@@ -260,8 +260,8 @@
     "hash": "fec8bd2015cfe616"
   },
   "/dig-site.js": {
-    "v": 21,
-    "hash": "4925f6d5c41c101b"
+    "v": 25,
+    "hash": "0e2af6b2f52bf6dc"
   },
   "/deep-dig.js": {
     "v": 2,
@@ -308,8 +308,8 @@
     "hash": "564eb084a25109f7"
   },
   "/mine-expedition.js": {
-    "v": 4,
-    "hash": "086b10941401bcfa"
+    "v": 6,
+    "hash": "3521e34e6c76a4aa"
   },
   "/platform-summary.js": {
     "v": 1,
@@ -364,8 +364,8 @@
     "hash": "a8bf7ca8c2592b54"
   },
   "/station-ui.js": {
-    "v": 4,
-    "hash": "6cef32044baac9eb"
+    "v": 6,
+    "hash": "32d7f7a13e256279"
   },
   "/pwa.js": {
     "v": 1,

@@ -52,7 +52,6 @@ body.ck-cave #ck-stage .ck-machine-console button {
     border-radius: 12px;
   }
   body.ck-cave #ck-stage .ck-actions { order: 3; }
-  body.ck-cave #ck-stage .ck-actions .ck-go { min-width: 96px; }
   body.ck-cave #ck-stage .ck-energy { order: 4; }
   body.ck-cave #ck-stage .ck-machine-console {
     width: min(210px, 48%);
