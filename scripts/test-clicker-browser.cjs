@@ -598,11 +598,16 @@ async function main() {
       if (type === 'touchEnd') touchStarted = false;
     };
     const pc = [padB.l + padB.w / 2, padB.t + padB.h / 2];
-    // Put him in the middle of the field for this probe: from 0.26 the left wall is only a
-    // few hundredths away, so "he walked left" and "he is standing against the wall" become
-    // the same reading on a slow frame (the last red run reported face -1 at the wall, which
-    // is a pass, not a failure). From the middle, leftward travel is unambiguous.
-    await page.evaluate(() => { DigSite.debug.setStick(0, 0); DigSite.debug.place({ x: 0.5, y: 0.8 }); });
+    // Pin both bodies for this probe. Left to chance, the rock can respawn inside the miner's
+    // separation radius and push him before the key is read — then "he walked left" and "he was
+    // pushed" are indistinguishable, which is exactly how this step failed on main. With the
+    // rock far to his right and the miner a third of the way in, the leftward walk is the only
+    // thing that can move him, and there is a third of the field of room to do it.
+    await page.evaluate(() => {
+      DigSite.debug.setStick(0, 0); DigSite.debug.setDig(false);
+      DigSite.debug.setRock({ x: 0.66, y: 0.8 }, 12);
+      DigSite.debug.place({ x: 0.32, y: 0.8 });
+    });
     const m0 = await page.evaluate(() => DigSite.inspect());
     // The cave wall is only a few hundredths past the distance this step asks for, and a slow runner covers that in one or
     // two frames. A sampler inside the page therefore keeps the first frame in which he is past the mark, so the pose is
@@ -643,7 +648,7 @@ async function main() {
       scrollY
     }));
     await page.keyboard.up('ArrowLeft');
-    assert.equal(left.miner.face, -1, 'he turned left');
+    assert.equal(left.miner.face, -1, `he turned left (x=${left.miner.x.toFixed(4)} from ${m0.miner.x.toFixed(4)})`);
     assert.equal(left.faceAttr, '-1', 'the picture is mirrored');
     assert.equal(left.stats.swings, m0.stats.swings, 'walking away from the rock digs nothing');
     assert.equal(left.scrollY, 0, 'the page did not scroll under the finger');
