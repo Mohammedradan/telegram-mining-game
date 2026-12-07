@@ -295,6 +295,52 @@
 .mhw-scene[data-workers="4"] .mhw-worker-b, .mhw-scene[data-workers="5"] .mhw-worker-b { display: block; }
 .mhw-scene[data-workers="4"] .mhw-worker-c, .mhw-scene[data-workers="5"] .mhw-worker-c { display: block; }
 .mhw-worker-a b { animation-duration: 2.6s; }
+/* العالم الحي — هوية وحالة كل عامل (من الطاقم الحقيقي، لا من العدّاد وحده):
+   الدور يلوّن الجسم، والحالة توقف/تشغّل الحركة، والمستوى يكبّر الشكل قليلاً.
+   العامل العامل يمشي بين محطتين (transform فقط) ويحفر؛ الخامل يقف بلا حركة. */
+.mhw-worker u { position: absolute; left: 50%; bottom: -3px; width: 10px; height: 2px; margin-left: -5px;
+  border-radius: 1px; background: var(--mhw-lamp); opacity: .9; }
+/* موضع كل عامل حسب دوره: المعدّن عند جبهة الحفر، الناقل عند السير، المعالج عند المخزن،
+   والمشغّل/الميكانيكي عند الحفّارة — الوظيفة تحدد المكان (transform/left فقط، بلا عناصر جديدة). */
+.mhw-scene[data-rolea="transporter"] .mhw-worker-a,
+.mhw-scene[data-roleb="transporter"] .mhw-worker-b,
+.mhw-scene[data-rolec="transporter"] .mhw-worker-c { left: 58%; top: 60%; }
+.mhw-scene[data-rolea="processor"] .mhw-worker-a,
+.mhw-scene[data-roleb="processor"] .mhw-worker-b,
+.mhw-scene[data-rolec="processor"] .mhw-worker-c { left: 12%; top: 60%; }
+.mhw-scene[data-rolea="operator"] .mhw-worker-a,
+.mhw-scene[data-roleb="operator"] .mhw-worker-b,
+.mhw-scene[data-rolec="operator"] .mhw-worker-c { left: 76%; top: 58%; }
+.mhw-scene[data-rolea="mechanic"] .mhw-worker-a,
+.mhw-scene[data-roleb="mechanic"] .mhw-worker-b,
+.mhw-scene[data-rolec="mechanic"] .mhw-worker-c { left: 72%; top: 62%; }
+.mhw-scene[data-rolea="miner"] .mhw-worker-a i, .mhw-scene[data-roleb="miner"] .mhw-worker-b i, .mhw-scene[data-rolec="miner"] .mhw-worker-c i { background: linear-gradient(180deg, #c98f4e, #7a4a1a); }
+.mhw-scene[data-rolea="transporter"] .mhw-worker-a i, .mhw-scene[data-roleb="transporter"] .mhw-worker-b i, .mhw-scene[data-rolec="transporter"] .mhw-worker-c i { background: linear-gradient(180deg, #3b6aa8, #27456f); }
+.mhw-scene[data-rolea="processor"] .mhw-worker-a i, .mhw-scene[data-roleb="processor"] .mhw-worker-b i, .mhw-scene[data-rolec="processor"] .mhw-worker-c i { background: linear-gradient(180deg, #e07a3a, #8a3a12); }
+.mhw-scene[data-rolea="operator"] .mhw-worker-a i, .mhw-scene[data-roleb="operator"] .mhw-worker-b i, .mhw-scene[data-rolec="operator"] .mhw-worker-c i { background: linear-gradient(180deg, #58c7e8, #1d6f8f); }
+.mhw-scene[data-rolea="mechanic"] .mhw-worker-a i, .mhw-scene[data-roleb="mechanic"] .mhw-worker-b i, .mhw-scene[data-rolec="mechanic"] .mhw-worker-c i { background: linear-gradient(180deg, #9aa7ba, #4a5568); }
+.mhw-scene[data-statusa="idle"] .mhw-worker-a, .mhw-scene[data-statusb="idle"] .mhw-worker-b, .mhw-scene[data-statusc="idle"] .mhw-worker-c { filter: grayscale(.5) brightness(.75); }
+.mhw-scene[data-statusa="idle"] .mhw-worker-a b, .mhw-scene[data-statusb="idle"] .mhw-worker-b b, .mhw-scene[data-statusc="idle"] .mhw-worker-c b { animation: none; transform: rotate(8deg); }
+/* الحركة تتبع المسار الحقيقي: moves=1 يعني أن العامل في طريقه بين محطتيه (وإلا يعمل واقفاً
+   في محطته)؛ ومدة المشي تختلف بحسب الدور/SLOT كي لا يتحرّك الجميع بتزامن مصطنع. */
+.mhw-scene[data-movea="1"] .mhw-worker-a, .mhw-scene[data-moveb="1"] .mhw-worker-b, .mhw-scene[data-movec="1"] .mhw-worker-c { animation: mhw-worker-walk 7s ease-in-out infinite alternate; }
+/* الحمولة المرئية: العامل الذي ينقل خاماً فعلاً يظهر معه مربّع خام صغير فوق كتفه (u) */
+.mhw-scene[data-carrya="1"] .mhw-worker-a u, .mhw-scene[data-carryb="1"] .mhw-worker-b u, .mhw-scene[data-carryc="1"] .mhw-worker-c u { width: 5px; height: 5px; bottom: 3px; border-radius: 1px;
+  background: linear-gradient(135deg, var(--mhw-vein-soft, #f7d77b), #8b541e); box-shadow: 0 0 4px rgba(255, 202, 90, .8); }
+.mhw-scene[data-statusb="working"] .mhw-worker-b { animation-duration: 8.5s; }
+.mhw-scene[data-statusc="working"] .mhw-worker-c { animation-duration: 6s; }
+.mhw-scene[data-levela="5"] .mhw-worker-a, .mhw-scene[data-levela="6"] .mhw-worker-a, .mhw-scene[data-levela="7"] .mhw-worker-a, .mhw-scene[data-levela="8"] .mhw-worker-a, .mhw-scene[data-levela="9"] .mhw-worker-a, .mhw-scene[data-levela="10"] .mhw-worker-a,
+.mhw-scene[data-levelb="5"] .mhw-worker-b, .mhw-scene[data-levelb="6"] .mhw-worker-b, .mhw-scene[data-levelb="7"] .mhw-worker-b, .mhw-scene[data-levelb="8"] .mhw-worker-b, .mhw-scene[data-levelb="9"] .mhw-worker-b, .mhw-scene[data-levelb="10"] .mhw-worker-b,
+.mhw-scene[data-levelc="5"] .mhw-worker-c, .mhw-scene[data-levelc="6"] .mhw-worker-c, .mhw-scene[data-levelc="7"] .mhw-worker-c, .mhw-scene[data-levelc="8"] .mhw-worker-c, .mhw-scene[data-levelc="9"] .mhw-worker-c, .mhw-scene[data-levelc="10"] .mhw-worker-c { transform: scale(1.18); }
+/* الآلة المعطلة: تتوقف الحفارة والشرر، ويظهر دخان رمادي من موضع العطل (حالة حقيقية) */
+.mhw-scene[data-fleet-broken="1"] .mhw-drill-rig b, .mhw-scene[data-fleet-broken="2"] .mhw-drill-rig b, .mhw-scene[data-fleet-broken="3"] .mhw-drill-rig b,
+.mhw-scene[data-fleet-broken="4"] .mhw-drill-rig b, .mhw-scene[data-fleet-broken="5"] .mhw-drill-rig b, .mhw-scene[data-fleet-broken="6"] .mhw-drill-rig b { animation: none; filter: grayscale(.6) brightness(.7); }
+.mhw-scene[data-fx-smoke="1"] .mhw-steam { background: radial-gradient(circle, rgba(120,120,130,.65), transparent 70%); }
+.mhw-scene[data-fx-smoke="1"] .mhw-steam-a { animation: mhw-steam 3.2s ease-out infinite; }
+.mhw-scene[data-fx-smoke="1"] .mhw-steam-b { animation: mhw-steam 3.8s ease-out infinite .9s; }
+/* مرحلة السلسلة: المخزن يتوهج حين يمتلئ بالخام، والسبائك تلمع حين تُصهر */
+.mhw-scene[data-chain="store"] .mhw-storage b, .mhw-scene[data-chain="ingots"] .mhw-storage b { box-shadow: inset 0 0 0 1px rgba(255, 222, 141, .18), 0 0 9px rgba(255, 214, 110, .5); }
+.mhw-scene[data-chain="ingots"] .mhw-face-vein { filter: brightness(1.35); }
 .mhw-robot { position: absolute; left: 70%; top: 40%; width: 12px; height: 12px; display: none; }
 .mhw-scene[data-robot="1"] .mhw-robot { display: block; }
 .mhw-robot i { position: absolute; inset: 2px;
@@ -379,3 +425,4 @@
 @keyframes mhw-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes mhw-steam { 0% { opacity: 0; transform: translateY(0) scale(.6); } 22% { opacity: .7; } 100% { opacity: 0; transform: translateY(-46px) scale(1.7); } }
 @keyframes mhw-dust { 0% { opacity: 0; transform: translateY(0); } 18% { opacity: .8; } 82% { opacity: .5; } 100% { opacity: 0; transform: translateY(-64px); } }
+@keyframes mhw-worker-walk { 0% { transform: translateX(0); } 100% { transform: translateX(14px); } }

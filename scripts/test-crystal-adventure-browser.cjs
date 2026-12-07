@@ -4,6 +4,7 @@
 //   ALLOW_GUEST_AUTH=true BOT_MODE=off npm start
 //   CHROMIUM_PATH=/path/to/chromium npm run test:crystal
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { createStore } = require('../db');
@@ -25,7 +26,7 @@ async function main() {
   const browser = await chromium.launch({
     executablePath,
     headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    args: launchArgs,
   });
   const errors = [];
   const store = createStore();

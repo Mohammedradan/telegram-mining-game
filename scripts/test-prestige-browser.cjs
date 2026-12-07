@@ -9,6 +9,7 @@
 // their prices changed, that the card is emoji-free, and that it fits phones (320x568, 390x844) and a landscape phone (844x390) with the
 // font of this machine and again with every glyph spread by 1px, in every state (locked, ready, asking, maxed). Writes docs/media/prestige-card.jpg.
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,7 +24,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find((p) => fs.existsSync(p));
   if (!executablePath) throw new Error('Set CHROMIUM_PATH to an installed Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   const errors = [], report = { locked: null, ready: null, asked: null, done: null, income: null, top: null, phones: [], errors };
   fs.mkdirSync(media, { recursive: true });
   const store = createStore();

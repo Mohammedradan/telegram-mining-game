@@ -107,9 +107,9 @@ test('each cave places caches in distinct reachable locations and checks the dis
 });
 
 test('expanded mining shell is wired, responsive and focusable', () => {
-  assert.match(html, /href="\/mine-expedition\.css\?v=22"/);
-  assert.match(html, /href="\/station\.css\?v=6"/);
-  assert.match(html, /src="\/mine-expedition\.js\?v=4"/);
+  assert.match(html, /href="\/mine-expedition\.css\?v=\d+"/);
+  assert.match(html, /href="\/station\.css\?v=\d+"/);
+  assert.match(html, /src="\/mine-expedition\.js\?v=\d+"/);
   const titleStart = html.indexOf('<div class="ck-screen-title">');
   const titleEnd = html.indexOf('</div>', titleStart);
   assert.ok(titleStart >= 0 && titleEnd > titleStart, 'the decorative mining title exists');
@@ -191,7 +191,7 @@ test('echo station controls stay interactive while the classic mining stage is i
     'the station overlay is above fixed mining controls and opts back into pointer events');
   assert.match(stationCss, /body\.station-open #station-view \*\s*\{\s*pointer-events:\s*auto\s*!important;?\s*\}/,
     'station buttons and canvas controls remain interactive inside the overlay');
-  assert.match(html, /href="\/station\.css\?v=6"/,
+  assert.match(html, /href="\/station\.css\?v=\d+"/,
     'the new station interaction rules are not hidden by a cached stylesheet');
 });
 
@@ -203,7 +203,7 @@ test('upgrade backdrop stays above fixed mining controls and machine console', (
   assert.ok(Number.isFinite(sheetZ), 'the upgrade sheet has a numeric stacking level');
   assert.ok(sheetZ > 120, 'upgrade backdrop must cover the machine console layer');
   assert.ok(sheetZ > 46, 'upgrade backdrop must cover the fixed adventure launcher');
-  assert.match(html, /href="\/clicker\.css\?v=26"/,
+  assert.match(html, /href="\/clicker\.css\?v=\d+"/,
     'the stacking fix must be loaded by the current stylesheet version');
 });
 

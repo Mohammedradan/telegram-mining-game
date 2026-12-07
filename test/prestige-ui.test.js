@@ -140,7 +140,7 @@ test('wiring: the card sits in the shop between the rig and the ore store, the r
   assert.doesNotMatch(card, EMOJI, 'the card is emoji-free'); assert.doesNotMatch(card, /\sonclick=/);
   for (const id of ['prestige-card', 'btn-upgrade-rig', 'ore-storage', 'prestige-btn', 'prestige-needs']) assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `${id} appears once`);
   assert.match(html, /for \(const \[type, one\] of \[\['bot', \{ bot: 1 \}\], \['rig', \{ rig: 1 \}\]\]\) \{\s*\n\s*const gainEl = document\.getElementById\(`gain-\$\{type\}`\), text = fmtRate\(PrestigeRules\.passiveFor\(one, state\.prestige\)\);\s*\n\s*if \(gainEl && gainEl\.textContent !== text\) gainEl\.textContent = text;/, 'updateUI keeps the shop lines at the level\'s rate');
-  assert.ok(html.indexOf('/platform-rules.js') < html.indexOf('/prestige-rules.js?v=1') && html.indexOf('/prestige-rules.js?v=1') < html.indexOf('<script>\n'), 'the shared rules load before the page script');
+  assert.ok(html.indexOf('/platform-rules.js') < html.search(/\/prestige-rules\.js\?v=\d+/) && html.search(/\/prestige-rules\.js\?v=\d+/) < html.indexOf('<script>\n'), 'the shared rules load before the page script');
   assert.match(html, /document\.getElementById\('prestige-btn'\)\?\.addEventListener\('click', prestigeTap\);/);
   assert.match(html, /renderPrestige\(\);\n/, 'updateUI keeps the card current');
   assert.match(shop, /\+<span id="gain-bot">5<\/span> ذهب\/ثانية/); assert.match(shop, /\+<span id="gain-rig">25<\/span> ذهب\/ثانية/);
@@ -148,7 +148,7 @@ test('wiring: the card sits in the shop between the rig and the ore store, the r
   assert.match(html, /prestigeDone\.length\) setSyncStatus\(`🌟 تبجيل مُعتمد: المستوى \$\{prestigeDone\[prestigeDone\.length - 1\]\.level\}/);
   assert.match(html, /prestige: 0,\s+\/\/ مستوى التبجيل/, 'the default state carries the level');
   // الفحص الشامل (scripts/check-build.cjs) يغطي public/prestige-rules.js بدل قائمة أسماء في package.json
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts.build, 'node scripts/check-build.cjs', 'the build runs the full-tree syntax check');
+  assert.match(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts.build, /^node scripts\/check-build\.cjs/, 'the build runs the full-tree syntax check first');
   assert.match(fs.readFileSync(path.join(root, 'scripts', 'check-build.cjs'), 'utf8'), /for \(const dir of \['', 'public', 'lib', 'scripts'\]\)/, 'the build syntax-checks the rules');
   for (const sel of ['.prestige-card{', '.prestige-head{', '.prestige-need{', '.prestige-bar{', '.prestige-btn{', '.prestige-btn[data-state="confirm"]{', '.prestige-btn:disabled{']) assert.ok(css.includes(sel), sel);
   assert.doesNotMatch(css.slice(css.indexOf('/* التبجيل (3ج)')), EMOJI);

@@ -22,7 +22,7 @@ test('page wiring: the world modules load before the dig site and the stylesheet
 });
 
 test('page wiring: the crew badge feeds the living scene from the real owned state (display only)', () => {
-  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers, machines: yardMachines \}\);/);
+  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers, machines: yardMachines, roster: hubRoster, fleetDetail: hubFleetDetail, chain: hubChain \}\);/);
   const syncIdx = html.indexOf('window.ClickerFX?.sync({');
   const crewIdx = html.indexOf('setHubCrew');
   assert.ok(syncIdx > 0 && crewIdx > syncIdx, 'the crew feeds arrive with the regular UI refresh');
@@ -147,15 +147,15 @@ test('phase 4 machine yard: the button, the layer and the panel script ship in p
   assert.match(html, /state\.sync\.machines\.filter\(\(m\) => m && Number\(m\.condition\) > wearBreak\)\.length/, 'only working machines count for the scene');
   assert.match(html, /runningMachines > 0 \? Math\.min\(3, runningMachines\) : null/, 'null when there is no yard, clamped 0..3 otherwise');
   // dig-site: الحقل الجديد وحارسه
-  assert.match(dig, /const hubCrew = \{ bot: 0, rig: 0, robot: 0, workers: null, machines: null \};/);
-  assert.match(dig, /machines === hubCrew\.machines\) return false;/, 'a fleet change is detected like any other crew change');
+  assert.match(dig, /const hubCrew = \{ bot: 0, rig: 0, robot: 0, workers: null, machines: null, roster: null, fleetDetail: null, chain: null \};/);
+  assert.match(dig, /machines === hubCrew\.machines && rosterKey === prevKey/, 'a fleet change is detected like any other crew change');
   assert.match(dig, /hubCrew\.machines = machines;/);
   // نموذج العالم: fleet يُشتق بحارس null ويُصدَّر السقف
   const world = read('public', 'mine-hub-world.js');
   assert.match(world, /const FLEET_MAX = 3;/);
   assert.match(world, /const fleetRaw = src\.crew \? src\.crew\.machines : undefined;/);
   assert.match(world, /fleetRaw !== null && fleetRaw !== undefined && Number\.isFinite\(Number\(fleetRaw\)\)/, 'no Number(null)===0 trap for the fleet');
-  assert.match(world, /CREW_MAX, FLEET_MAX, LEVELS/);
+  assert.match(world, /CREW_MAX, FLEET_MAX, FIGURE_MAX, FIGURE_ROLES, STATIONS, workerRoute, LEVELS/);
   // المشهد: ds.fleet من الخطة
   const scene = read('public', 'mine-hub-scene.js');
   assert.match(scene, /ds\.fleet = String\(Math\.max\(0, Math\.min\(3, num\(plan\.fleet, 0\)\)\)\);/);

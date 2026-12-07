@@ -724,7 +724,7 @@ test('economy isolation: the module has no way to touch gold, energy, storage or
     assert.doesNotMatch(code, banned, `dig-site.js must not reference ${banned}`);
   }
   assert.equal((code.match(/opts\.swing\(/g) || []).length, 1, 'exactly one call site for a swing');
-  assert.match(code, /function economicHit\(\)[\s\S]*?opts\.swing\(pt\.x, pt\.y\)[\s\S]*?stats\.swings\+\+;\s*damageRock\(1\);/, 'the rock is only damaged after the swing was accepted');
+  assert.match(code, /function economicHit\(\)[\s\S]*?opts\.swing\(pt\.x, pt\.y\)[\s\S]*?stats\.swings\+\+;[\s\S]{0,240}?damageRock\(1\);/, 'the rock is only damaged after the swing was accepted, one point per swing');
   assert.ok(!/setInterval/.test(code), 'no timers that keep running: only a requestAnimationFrame loop that sleeps when idle');
   // the loop cap that keeps the swing rate bounded by real time
   assert.match(code, /MAX_DT = 0\.1/);
@@ -811,7 +811,7 @@ test('sprite sheets: the CSS grid and aspect ratios are the shipped pixels (a re
 test('build and CI know the module: syntax check in the build script and the E2E exercises the controls', () => {
   const pkg = JSON.parse(read('package.json'));
   // الفحص شامل لكل الأشجار (انظر scripts/check-build.cjs) لا قائمة أسماء في package.json
-  assert.equal(pkg.scripts.build, 'node scripts/check-build.cjs');
+  assert.match(pkg.scripts.build, /^node scripts\/check-build\.cjs/);
   assert.match(read('scripts', 'check-build.cjs'), /for \(const dir of \['', 'public', 'lib', 'scripts'\]\)/, 'public/dig-site.js داخل الفحص');
   const e2e = read('scripts', 'test-clicker-browser.cjs');
   for (const needle of ['ck-pad', 'ck-dig', 'DigSite']) assert.ok(e2e.includes(needle), `the browser test drives ${needle}`);

@@ -82,17 +82,31 @@ module.exports=async function stationBrowser(page,tag){
   assert.ok(rightBox&&rightBox.width>=44&&rightBox.height>=44,tag+': right touch control is visible ('+JSON.stringify(rightBox)+')');
   await runButton.click();
   assert.equal(await runButton.getAttribute('aria-pressed'),'true',tag+': run is enabled');
-  await page.mouse.move(rightBox.x+rightBox.width/2,rightBox.y+rightBox.height/2);
-  await page.mouse.down();
-  try{
-    await page.waitForFunction(()=>StationUI.inspect().state.player.x>=1300,null,{timeout:30000,polling:50});
-  }catch(e){
-    const probe=await page.evaluate(()=>{const s=StationUI.inspect().state;return {player:s.player,tick:s.tick,lastMask:s.lastMask,lift:s.lift,anchor:s.anchor};});
-    throw new Error(tag+': did not reach the public lift-call range with held right control; '+JSON.stringify(probe)+'; '+e.message, { cause: e });
-  }finally{
-    await page.mouse.up();
-    await runButton.click();
+  // الطريق طويل والرسم على المقاسات العريضة بطيء في CI، فيصل اللاعب 14px قبل الهدف
+  // أحياناً وتنتهي المهلة. نُمسك الزر **حتى يبلغ الهدف فعلاً**: كل محاولة تنتظر نافذة
+  // قصيرة، ثم نعيد الإمساك إن تحرّر (فقد تركيز/حدث مفقود) بدل اعتبارها فشلاً نهائياً.
+  const REACH = 1300;
+  const reachLift = async () => {
+    await page.mouse.move(rightBox.x + rightBox.width / 2, rightBox.y + rightBox.height / 2);
+    await page.mouse.down();
+    try {
+      await page.waitForFunction((n) => StationUI.inspect().state.player.x >= n, REACH, { timeout: 20000, polling: 50 });
+      return true;
+    } catch (e) {
+      const { x } = await page.evaluate(() => ({ x: StationUI.inspect().state.player.x }));
+      return x >= REACH - 120;            // قريب بما يكفي لإعادة المحاولة
+    } finally {
+      await page.mouse.up();
+    }
+  };
+  let reached = false;
+  for (let attempt = 0; attempt < 3 && !reached; attempt++) reached = await reachLift();
+  await runButton.click();                // الجري يُطفأ بعد الوصول (أو بعد المحاولات)
+  if (!reached) {
+    const probe = await page.evaluate(() => { const s = StationUI.inspect().state; return { player: s.player, tick: s.tick, lastMask: s.lastMask, lift: s.lift, anchor: s.anchor }; });
+    throw new Error(tag + ': did not reach the public lift-call range with held right control; ' + JSON.stringify(probe));
   }
+  await page.waitForFunction((n) => StationUI.inspect().state.player.x >= n, REACH, { timeout: 5000, polling: 50 });
   assert.equal(await runButton.getAttribute('aria-pressed'),'false',tag+': run is released');
   const approach=await page.evaluate(()=>StationUI.inspect().state.player);
   assert.ok(approach.x+approach.w>=1310,tag+': reached the public lift-call range ('+JSON.stringify(approach)+')');

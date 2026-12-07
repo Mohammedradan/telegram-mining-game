@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/clicker.css?v=26">
-  <link rel="stylesheet" href="/mine-hub-scene.css?v=1">
+  <link rel="stylesheet" href="/mine-hub-scene.css?v=2">
   <link rel="stylesheet" href="/adventure/adventure.css?v=5">
   <link rel="stylesheet" href="/mining-layout.css?v=1" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/deep-dig.css?v=5">
@@ -37,13 +37,17 @@
   <!-- Interface v2: consistent navigation, touch targets and responsive action buttons -->
   <link rel="stylesheet" href="/minequest-interface-v2.css?v=1">
   <!-- عالم التعدين الموسّع: ملء الشاشة، خرائط وأهداف قابلة للطي وطبقات كهف أعمق -->
-  <link rel="stylesheet" href="/mine-expedition.css?v=22" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/mine-expedition.css?v=23" media="print" onload="this.media='all'">
   <!-- تخطيط منجم المنصّة بلا تمرير: شريط علوي مدمج + HUD داخل الكانفاس + حالات Lobby/Live (عرض فقط) -->
   <link rel="stylesheet" href="/platform-layout.css?v=10">
   <!-- Lobby and arena showcase refresh — visual only -->
   <link rel="stylesheet" href="/game-showcase.css?v=16">
   <link rel="stylesheet" href="/game-showcase-live.css?v=17">
   <link rel="stylesheet" href="/game-showcase-arena.css?v=8">
+  <!-- تنظيف التبويبات الخمسة الثانية: تجاوب + تنفّس بصري + ترويض الكروم التزييني -->
+  <link rel="stylesheet" href="/tabs-redesign.css?v=1">
+  <!-- إعادة تصميم ردهة «العب»: تقليل الزحمة + تخطيط متجاوب (يُحمَّل آخراً ليتجاوز stylesheets العرض) -->
+  <link rel="stylesheet" href="/play-lobby-redesign.css?v=1">
 </head>
 <body class="flex flex-col p-2 sm:p-3 select-none mx-auto gap-2">
 
@@ -1271,10 +1275,10 @@
           <div class="ar-chest-showcase">
             <img src="/assets/arena-chest-transparent.webp" class="ar-chest-img" alt="صندوق الجوائز">
           </div>
+          <!-- جائزة واحدة حقيقية: ذهب مباراة الفوز من قواعد الساحة وخصمك الحالي (arena-client يملأها) -->
           <div class="ar-rewards-tiers">
-            <div class="ar-rw-pill coin"><svg class="ar-coin-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f59e0b" stroke="#fde68a" stroke-width="2"/><polygon points="12,5 14,9.5 19,10 15,14 16.5,19 12,16 7.5,19 9,14 5,10 10,9.5" fill="#fde68a"/></svg> <strong id="ar-showcase-reward">1,000</strong></div>
-            <div class="ar-rw-pill gem"><span>💎</span> <strong>50</strong></div>
-            <div class="ar-rw-pill token"><span>🎖️</span> <strong>100</strong></div>
+            <div class="ar-rw-pill coin"><svg class="ar-coin-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f59e0b" stroke="#fde68a" stroke-width="2"/><polygon points="12,5 14,9.5 19,10 15,14 16.5,19 12,16 7.5,19 9,14 5,10 10,9.5" fill="#fde68a"/></svg> <strong id="ar-showcase-reward">—</strong></div>
+            <div class="ar-rw-pill token"><span>🏅</span> <strong id="ar-showcase-best">—</strong></div>
           </div>
           <div class="ar-showcase-record">
             <span>سجلك</span>
@@ -1286,11 +1290,7 @@
         <aside class="ar-showcase-panel ar-showcase-leaders" aria-label="متصدرو مبارزات الساحة">
           <div class="ar-showcase-heading"><span class="ar-h-ico">🏆</span> <b>لوحة الصدارة</b></div>
           <div id="arena-showcase-leaders" class="ar-showcase-leader-list" aria-live="polite">
-            <div class="ar-showcase-leader rank-1"><span class="ar-ld-medal">🥇</span> <span class="ar-ld-avatar">🧑‍🚀</span> <b class="ar-ld-name">LegendMiner</b> <span class="ar-ld-score">3,250</span> <span class="ar-ld-flag">🇾🇪</span></div>
-            <div class="ar-showcase-leader rank-2"><span class="ar-ld-medal">🥈</span> <span class="ar-ld-avatar">🧔</span> <b class="ar-ld-name">MineKing</b> <span class="ar-ld-score">2,980</span> <span class="ar-ld-flag">🇾🇪</span></div>
-            <div class="ar-showcase-leader rank-3"><span class="ar-ld-medal">🥉</span> <span class="ar-ld-avatar">🧝</span> <b class="ar-ld-name">PowerPlayer</b> <span class="ar-ld-score">2,750</span> <span class="ar-ld-flag">🇪🇬</span></div>
-            <div class="ar-showcase-leader rank-4 active-player"><span class="ar-ld-medal">4</span> <span class="ar-ld-avatar">👷</span> <b class="ar-ld-name">RadanGamer</b> <span class="ar-ld-score">2,520</span> <span class="ar-ld-flag">🇾🇪</span></div>
-            <div class="ar-showcase-leader rank-5"><span class="ar-ld-medal">5</span> <span class="ar-ld-avatar">🕵️</span> <b class="ar-ld-name">GoldMaster</b> <span class="ar-ld-score">2,300</span> <span class="ar-ld-flag">🇪🇬</span></div>
+            <p class="ar-empty-note">جارٍ تحميل سجل الساحة…</p>
           </div>
           <button type="button" class="ar-showcase-link" onclick="switchTab('leaderboard')"><span>📊</span> عرض الكل</button>
         </aside>
@@ -1780,12 +1780,12 @@
   <script src="/prestige-rules.js?v=1"></script>
   <script src="/platform-scenery.js?v=3"></script>
   <script src="/platform-bosses.js?v=6"></script>
-  <script src="/platform-arena-scene.js?v=11"></script>
+  <script src="/platform-arena-scene.js?v=12"></script>
   <!-- B5: علامات الإنذار الأرضية (عرض فقط) — تُحمَّل قبل المُصيِّر الذي يرسمها -->
   <script src="/platform-arena-ready.js?v=1"></script>
   <script src="/platform-telegraphs.js?v=1"></script>
   <script src="/platform-characters.js?v=1"></script>
-  <script src="/platform-renderer.js?v=26"></script>
+  <script src="/platform-renderer.js?v=27"></script>
   <!-- مؤثرات تبويب التعدين التفاعلي: عرض فقط، لا تغيّر الذهب ولا العمليات -->
   <script src="/cave-art.js?v=3"></script>
   <script src="/clicker-fx.js?v=6"></script>
@@ -1807,10 +1807,10 @@
   <script src="/mine-world.js?v=5"></script>
   <script src="/mine-route-store.js?v=2"></script>
   <!-- عالم المنجم الحي (المرحلة 1): بنية المستويات + طبقة العرض الحية خلف موقع الحفر. عرض فقط — لا اقتصاد -->
-  <script src="/mine-hub-world.js?v=1"></script>
-  <script src="/mine-hub-scene.js?v=1"></script>
+  <script src="/mine-hub-world.js?v=2"></script>
+  <script src="/mine-hub-scene.js?v=2"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
-  <script src="/dig-site.js?v=19"></script>
+  <script src="/dig-site.js?v=21"></script>
   <!-- الحفر العميق: بئر عمودي بعصا التحكم. نموذج حتمي + مُرسِم Canvas + صوت مولَّد + واجهة؛ عميل فقط (لا ذهب ولا خادم) -->
   <script src="/deep-dig.js?v=2"></script>
   <script src="/cave-sound.js?v=1"></script>
@@ -1818,7 +1818,7 @@
   <script src="/deep-dig-ui.js?v=3"></script>
   <script src="/guide.js?v=1"></script>
   <script src="/adventure-game.js?v=1"></script>
-  <script src="/arena-client.js?v=1"></script>
+  <script src="/arena-client.js?v=2"></script>
   <script src="/mine-workshop.js?v=1"></script>
   <script src="/app-shell.js?v=1"></script>
   <!-- Game Logic Script -->
@@ -1937,7 +1937,6 @@
     }
 
     function save() {
-      syncDirty = true;
       if (saveQueued) return;
       saveQueued = true;
       requestAnimationFrame(() => {
@@ -1958,7 +1957,6 @@
     // آخر حالة أكدها الخادم + العمليات التي لم يؤكدها بعد. كل عملية لها رقم تسلسلي
     // داخل جلسة محفوظة على الجهاز، فإعادة الإرسال بعد انقطاع لا تكرر الكسب أو الشراء.
     let serverMode = false;
-    let syncDirty = false;
     let profile = null;
     let myId = null;
     let guestId = localStorage.getItem('mining_guest_id');
@@ -2251,9 +2249,6 @@
       }
     }
     // ==== SYNC ENGINE END ====
-
-    // توافق: استدعاءات قديمة للحفظ الكامل تتحول إلى مزامنة عمليات
-    const saveToServer = () => flushOps();
 
     async function bootstrap() {
       try {
@@ -2611,37 +2606,25 @@
         box.appendChild(message);
         return;
       }
-      const medals = ['🥇', '🥈', '🥉', '4', '5'];
-      const avatars = ['🧑‍🚀', '🧔', '🧝', '👷', '🕵️'];
-      const flagSvgs = {
-        ye: '<svg width="18" height="12" viewBox="0 0 18 12" style="border-radius:2px;display:inline-block;vertical-align:middle;"><rect width="18" height="4" y="0" fill="#ce1126"/><rect width="18" height="4" y="4" fill="#ffffff"/><rect width="18" height="4" y="8" fill="#000000"/></svg>',
-        eg: '<svg width="18" height="12" viewBox="0 0 18 12" style="border-radius:2px;display:inline-block;vertical-align:middle;"><rect width="18" height="4" y="0" fill="#ce1126"/><rect width="18" height="4" y="4" fill="#ffffff"/><rect width="18" height="4" y="8" fill="#000000"/><circle cx="9" cy="6" r="1.5" fill="#c09300"/></svg>'
-      };
+      const medals = ['🥇', '🥈', '🥉'];
       for (const row of leaderboard.slice(0, 3)) {
         const item = document.createElement('div');
-        const isActive = row.name.includes('Radan') || row.rank === 4;
-        item.className = 'ar-showcase-leader' + (isActive ? ' active-player' : '');
+        item.className = 'ar-showcase-leader';
         const metaLeft = document.createElement('div');
         metaLeft.className = 'ar-ld-left';
         const medal = document.createElement('span');
         medal.className = 'ar-ld-medal';
         medal.textContent = medals[row.rank - 1] || `#${row.rank}`;
-        const avatar = document.createElement('span');
-        avatar.className = 'ar-ld-avatar';
-        avatar.textContent = avatars[(row.rank - 1) % avatars.length];
         const name = document.createElement('b');
         name.className = 'ar-ld-name';
         name.textContent = `${row.name}`;
-        metaLeft.append(medal, avatar, name);
+        metaLeft.append(medal, name);
         const metaRight = document.createElement('div');
         metaRight.className = 'ar-ld-right';
         const record = document.createElement('span');
         record.className = 'ar-ld-score';
         record.textContent = `${row.wins} فوز · ${row.losses} خسارة · ${row.draws} تعادل`;
-        const flag = document.createElement('span');
-        flag.className = 'ar-ld-flag';
-        flag.innerHTML = (row.rank === 3 || row.rank === 5) ? flagSvgs.eg : flagSvgs.ye;
-        metaRight.append(record, flag);
+        metaRight.append(record);
         item.append(metaLeft, metaRight);
         box.appendChild(item);
       }
@@ -2852,7 +2835,26 @@
         ? state.sync.machines.filter((m) => m && Number(m.condition) > wearBreak).length
         : 0;
       const yardMachines = runningMachines > 0 ? Math.min(3, runningMachines) : null;
-      window.DigSite?.setHubCrew?.({ bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot, workers: crewWorkers, machines: yardMachines });
+      // العالم الحي: هوية العمال وحالة الساحة ومرحلة السلسلة من الحالة المؤكَّدة (عرض فقط)
+      const hubRoster = Array.isArray(state.sync?.workers) ? state.sync.workers.slice(0, 8).map((w) => {
+        if (!w || typeof w !== 'object') return null;
+        let status = 'idle';
+        if (w.role === 'miner') status = (w.zone !== null && w.zone !== undefined) ? 'working' : 'idle';
+        else if (w.role === 'transporter' || w.role === 'processor') status = 'working';
+        else if (w.machine) {
+          const linked = Array.isArray(state.sync?.machines) ? state.sync.machines.find((m) => m && m.id === w.machine) : null;
+          status = linked && Number(linked.condition) > wearBreak ? 'working' : 'idle';
+        }
+        return { role: w.role, level: w.level, status };
+      }).filter(Boolean) : null;
+      const brokenMachines = Array.isArray(state.sync?.machines)
+        ? state.sync.machines.filter((m) => m && Number(m.condition) <= wearBreak).length
+        : 0;
+      const hubFleetDetail = Array.isArray(state.sync?.machines) ? { working: runningMachines, broken: brokenMachines } : null;
+      const prodStock = state.sync?.prod && typeof state.sync.prod === 'object' ? state.sync.prod : null;
+      const stockTotal = (stock) => (stock && typeof stock === 'object' ? Object.values(stock).reduce((a, b) => a + Math.max(0, Math.floor(Number(b) || 0)), 0) : 0);
+      const hubChain = prodStock ? { pit: stockTotal(prodStock.pit), staging: stockTotal(prodStock.staging), store: stockTotal(prodStock.store), ingots: stockTotal(prodStock.ingots) } : null;
+      window.DigSite?.setHubCrew?.({ bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot, workers: crewWorkers, machines: yardMachines, roster: hubRoster, fleetDetail: hubFleetDetail, chain: hubChain });
       window.AdvMine?.scene?.refreshHud?.();
       window.Guide?.refresh?.();
     }

@@ -1642,6 +1642,9 @@ body.ck-cave #ck-stage .ck-exit-gate {
 
   /* الميداليات تحت شريط الطاقة مباشرة (y ≈ 74..122)، وساحة التعدين تملأ الباقي بوضوح */
   body.ck-cave #ck-stage .ck-nodes {
+    width: calc(100% - 16px) !important;
+    max-width: calc(100% - 16px) !important;
+    overflow: visible !important;
     margin-top: calc(74px + env(safe-area-inset-top, 0px)) !important;
     margin-bottom: 4px !important;
     padding: 2px 18px !important;
@@ -1952,6 +1955,7 @@ body.ck-cave #ck-stage .ck-exit-gate {
     inset: auto !important;
     width: 100% !important;
     max-width: none !important;
+    overflow: visible !important;
     height: auto !important;
     align-self: center !important;
     padding: 6px 4px !important;

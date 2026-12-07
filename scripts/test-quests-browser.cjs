@@ -10,6 +10,7 @@
 // with every glyph spread by 1px, that the claim button is tappable, that nothing the server sends becomes markup, and that the box is
 // emoji-free. Writes docs/media/quests-list.jpg.
 const { chromium } = require('playwright-core');
+const launchArgs = require('./chromium-launch.cjs').args;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,7 +25,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 async function main() {
   const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find((p) => fs.existsSync(p));
   if (!executablePath) throw new Error('Set CHROMIUM_PATH to an installed Chromium executable');
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   const errors = [], report = { fresh: null, progress: null, claim: null, phones: [], errors };
   fs.mkdirSync(media, { recursive: true });
   const store = createStore();

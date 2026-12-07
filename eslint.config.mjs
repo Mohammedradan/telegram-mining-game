@@ -40,6 +40,17 @@ export default [
     },
   },
   {
+    // السكربت المضمّن في public/index.html (يفحصه scripts/lint-inline.cjs كملف افتراضي).
+    // سببه: ESLint لا يرى HTML، فدوال تُستدعى من سمات on*= أو من سكربتات المتصفح في
+    // scripts/ تبدو «ميتة». الاستثناء **اسمياً** بأسماء محددة، لا بتعطيل القاعدة:
+    // دالة ميتة جديدة تبقى تُحذَّر (يحرسه test/lint-hygiene.test.js).
+    files: ['public/__inline_index__.js'],
+    rules: {
+      'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true,
+        varsIgnorePattern: '^(?:_|activateBoost|claimDaily|raceCreate|raceJoin|raceQuick|raceReady|raceRematch|raceSendFinish|classicRoom|resetGame|sellAllOre|sellOre|shareReferral|switchPlayPanel)$' }],
+    },
+  },
+  {
     // سكربتات المتصفح الكلاسيكية — نمط UMD يذكّر module/require في فرع typeof فقط
     files: ['public/**/*.js'],
     languageOptions: {

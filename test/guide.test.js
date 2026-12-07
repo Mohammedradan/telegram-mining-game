@@ -530,10 +530,10 @@ test('ui: a broken state source or a broken storage cannot break the game around
 
 // ============================== الربط بالصفحة ==============================
 test('wiring: markup, styles, script order and the hooks in the page', () => {
-  assert.match(html, /<link rel="stylesheet" href="\/guide\.css\?v=2"[^>]*>/);
+  assert.match(html, /<link rel="stylesheet" href="\/guide\.css\?v=\d+"[^>]*>/);
   assert.match(html, /game-showcase\.css\?v=\d+/, 'the showcase stylesheet uses an explicit cache-busting version');
   assert.match(read('public', 'game-showcase.css'), /@media \(max-width: 600px\) \{[\s\S]*?#platform-scene\.scene-lobby \.overlay-row \{[\s\S]*?display: flex !important;[\s\S]*?left: 12px !important;[\s\S]*?right: 12px !important;[\s\S]*?width: auto !important;[\s\S]*?max-width: 360px !important;[\s\S]*?\}[\s\S]*?#platform-scene\.scene-lobby \.overlay-row button \{[^}]*min-height: 42px !important;/, 'mobile lobby keeps both side-by-side actions in a bounded, finger-sized responsive row');
-  const rules = html.indexOf('/platform-rules.js'), guide = html.indexOf('/guide.js?v=1'), main = html.indexOf('<script>\n    //') >= 0 ? html.indexOf('<script>\n    //') : html.search(/<script>\s*\n/);
+  const rules = html.indexOf('/platform-rules.js'), guide = html.search(/\/guide\.js\?v=\d+/), main = html.indexOf('<script>\n    //') >= 0 ? html.indexOf('<script>\n    //') : html.search(/<script>\s*\n/);
   assert.ok(rules > 0 && guide > rules, 'guide.js loads after the shared rules it reads');
   assert.ok(main > guide || html.indexOf('window.Guide?.init') > guide, 'and before the page script that initialises it');
   for (const id of ['guide-overlay', 'guide-body', 'guide-close', 'open-guide']) assert.match(html, new RegExp(`id="${id}"`), id);
@@ -554,7 +554,7 @@ test('wiring: markup, styles, script order and the hooks in the page', () => {
   assert.ok(overlayHtml.indexOf('id="open-guide"') > 0 && overlayHtml.indexOf('id="open-guide"') < overlayHtml.indexOf('overlay-kicker'), 'the first child of the round overlay');
   assert.ok(!/<div class="overlay-row">[\s\S]*?<\/div>/.exec(html)[0].includes('open-guide'), 'and not a member of the button row');
   // الفحص الشامل في scripts/check-build.cjs يغطي public/guide.js (لم تعد package.json تُعدّد الملفات بالاسم)
-  assert.equal(JSON.parse(read('package.json')).scripts.build, 'node scripts/check-build.cjs', 'the build runs the full-tree syntax check');
+  assert.match(JSON.parse(read('package.json')).scripts.build, /^node scripts\/check-build\.cjs/, 'the build runs the full-tree syntax check first');
   assert.match(read('scripts', 'check-build.cjs'), /for \(const dir of \['', 'public', 'lib', 'scripts'\]\)/, 'the build syntax-checks it');
   const css = read('public', 'guide.css');
   for (const sel of ['.guide-overlay', '.gd-tab.active', '.gd-bubble', '.gd-chapter-row.fresh', '.guide-dot', '.guide-entry[data-news="1"]']) assert.ok(css.includes(sel), sel);
