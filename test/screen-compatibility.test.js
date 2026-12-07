@@ -10,11 +10,12 @@ const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
 test('viewport meta enables viewport-fit=cover so env(safe-area-inset-*) works on notched devices', () => {
   const html = read('public', 'index.html');
   assert.match(html, /<meta\s+name="viewport"\s+content="[^"]*\bviewport-fit=cover\b/);
-  assert.match(html, /href="\/adventure\/adventure\.css\?v=5"/);
-  assert.match(html, /href="\/deep-dig\.css\?v=5"/);
-  assert.match(html, /href="\/guide\.css\?v=2"/);
-  assert.match(html, /href="\/platform\.css\?v=27"/);
-  assert.match(html, /href="\/game-showcase-arena\.css\?v=8"/);
+  // وجود البصمة هو ما يعنيه الاختبار؛ وأنها رُفعت عند تغيّر المحتوى يضمنه
+  // scripts/check-asset-versions.cjs (وهو في npm run build و test/asset-versions.test.js).
+  for (const file of ['adventure/adventure.css', 'deep-dig.css', 'guide.css', 'platform.css', 'game-showcase-arena.css']) {
+    const esc = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(html, new RegExp(`href="/${esc}\\?v=\\d+`), `${file} is linked with a cache-busting version`);
+  }
 });
 
 test('all modified stylesheets have balanced braces', () => {

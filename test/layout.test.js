@@ -75,8 +75,9 @@ test('arena shows illustrated sword fighters and action animations, not clipped 
   const page = html + arenaClient;
   assert.match(page, /id="arena-player-fighter"[^>]*arena-fighter player/);
   assert.match(page, /id="arena-enemy-fighter"[^>]*arena-fighter enemy/);
-  assert.match(page, /src="\/assets\/arena-player\.png\?v=3"[^>]*alt="محارب المنجم يحمل سيفاً"/);
-  assert.match(page, /src="\/assets\/arena-enemy\.png\?v=3"[^>]*alt="مبارز يحمل سيفاً"/);
+  // الصورة نفسها هي الشرط (وجود البصمة مضمون بـasset-versions) — لا نثبّت رقمها هنا
+  assert.match(page, /src="\/assets\/arena-player\.png\?v=\d+"[^>]*alt="محارب المنجم يحمل سيفاً"/);
+  assert.match(page, /src="\/assets\/arena-enemy\.png\?v=\d+"[^>]*alt="مبارز يحمل سيفاً"/);
   assert.match(page, /class="arena-battle-stage"/);
   assert.match(style, /\.arena-battle-stage\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(style, /\.arena-fighter-body\s*\{[^}]*object-fit:\s*contain;/s);
@@ -284,12 +285,12 @@ test('phase 3 UI: the workshop is server-backed, the mines map is wired in and t
   assert.doesNotMatch(renderer, /R\.LEVEL\./, 'the renderer reads the level of the run, never the global first level');
   assert.match(characters, /function drawDrone\(c, p, tick, reduced\)/);
   // أصول معدّلة تحمل رقم نسخة جديد حتى لا يخلط متصفح مخزَّن بين محرك V3 وخادم V4
-  assert.match(html, /platform-rules\.js\?v=22/);
+  assert.match(html, /platform-rules\.js\?v=\d+/);
   assert.match(html, /platform-game\.js\?v=\d+/, 'the game bundle stays cache-versioned when its controller changes');
-  assert.match(html, /platform-renderer\.js\?v=(?:2[6-9]|[3-9]\d)/, 'the renderer is cache-busted after the arena framing change');
-  assert.match(html, /platform-scenery\.js\?v=3/);
-  assert.match(html, /platform-bosses\.js\?v=6/);
-  assert.match(html, /platform\.css\?v=27/);
+  assert.match(html, /platform-renderer\.js\?v=\d+/, 'the renderer is cache-busted after the arena framing change');
+  assert.match(html, /platform-scenery\.js\?v=\d+/);
+  assert.match(html, /platform-bosses\.js\?v=\d+/);
+  assert.match(html, /platform\.css\?v=\d+/);
 });
 
 

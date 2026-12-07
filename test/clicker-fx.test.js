@@ -560,7 +560,7 @@ test('wiring: build script syntax-checks the module, a dedicated browser test ex
   const pkg = JSON.parse(read('package.json'));
   // لم تعد package.json تُعدّد الملفات بالاسم (كانت تنسى lib/ وscripts/ كلما أُضيف ملف).
   // check-build يفحص كل .js/.cjs في الجذور الأربعة، فالموديول مغطّى بالبناء لا بقائمة يدوية.
-  assert.equal(pkg.scripts.build, 'node scripts/check-build.cjs', 'البناء يشغّل الفحص الشامل');
+  assert.match(pkg.scripts.build, /^node scripts\/check-build\.cjs/, 'البناء يشغّل الفحص الشامل (والخطوات الإضافية في build:extras)');
   assert.match(read('scripts', 'check-build.cjs'), /for \(const dir of \['', 'public', 'lib', 'scripts'\]\)/,
     'كل الجذور تُفحص — ومنها public/clicker-fx.js وpublic/cave-art.js');
   // the build also verifies that every image a stylesheet paints exists (a typo there fails silently in the browser)
@@ -639,10 +639,19 @@ test('cave art is cached for a week, which is only safe because every reference 
     }
   }
   assert.ok(refs >= 10, `found the art references (${refs})`);
-  // the same number everywhere, so a bump is one search-and-replace
-  const versions = new Set();
-  for (const text of Object.values(sources)) for (const m of text.matchAll(/\/assets\/cave\/[A-Za-z0-9_./-]+\?v=(\d+)/g)) versions.add(m[1]);
-  assert.ok(versions.size <= 1, `art version numbers disagree: ${[...versions]}`);
+  // رقم واحد لكل **ملف** أصلي: مقارنة الأرقام عالمياً كانت خاطئة، لأن لكل أصل تاريخه
+  // (hero.webp قد تُرفع وحدها). الشرط الحقيقي: المرجع نفسه يحمل الرقم نفسه في كل الملفات،
+  // حتى لا يُخدَم أصل بنسختين مختلفتين حسب الشاشة التي رسمته.
+  const byFile = new Map();
+  for (const text of Object.values(sources)) {
+    for (const m of text.matchAll(/\/assets\/cave\/([A-Za-z0-9_./-]+)\?v=(\d+)/g)) {
+      const [, file, v] = m;
+      if (!byFile.has(file)) byFile.set(file, new Set());
+      byFile.get(file).add(v);
+    }
+  }
+  const disagree = [...byFile].filter(([, vs]) => vs.size > 1).map(([f, vs]) => `${f}: ${[...vs]}`);
+  assert.deepEqual(disagree, [], `the same art file is referenced with different versions: ${disagree.join(' | ')}`);
 });
 
 test('the HUD wrapper around the gold counter adds no box outside the cave (other screens keep their exact layout)', () => {

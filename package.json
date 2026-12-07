@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "build": "node scripts/check-build.cjs",
+    "build": "node scripts/check-build.cjs && node scripts/check-asset-versions.cjs",
+    "assets:check": "node scripts/check-asset-versions.cjs",
+    "assets:update": "node scripts/check-asset-versions.cjs --update",
     "lint": "eslint . && node scripts/lint-inline.cjs",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:visual": "node scripts/visual-arena.cjs",

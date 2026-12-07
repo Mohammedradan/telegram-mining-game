@@ -107,5 +107,5 @@ test('what stays untouched: the classic game keeps its own code and its original
   assert.match(panel, /<canvas id="game-canvas"/);
   assert.match(panel, EMOJI, 'the classic game still draws its own emoji UI; converting it to SVG is a separate, optional job');
   assert.match(adventure, /function startAdventure\(mode = 'solo', seed = null, duration = null\)/, 'the entry point races use is unchanged');
-  assert.ok(html.indexOf('/adventure-game.js?v=1') < html.indexOf('const race = { ws: null'), 'the adventure game loads before the race controller that calls it');
+  assert.ok(html.search(/\/adventure-game\.js\?v=\d+/) < html.indexOf('const race = { ws: null'), 'the adventure game loads before the race controller that calls it');
 });
