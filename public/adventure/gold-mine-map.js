@@ -17,6 +17,11 @@
  *    player staggers the line — energy budgeting is real, not decorative;
  *  - the crew shelf is smaller and the manifest carries a single spare part, so worker
  *    scheduling and part scarcity bite earlier than in the iron layer.
+ *
+ * Phase 7 (world-progression): the layer used to end at a crystal gate 120px past the
+ * crusher. It now continues east into «ممر العروق» — a long ore arm with its own line and
+ * its own vault below it, reached the same way the iron arm is: on foot, through gates that
+ * only the server can open. Nothing that shipped before it moved: the width only grew.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -24,8 +29,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 1;
-  const WIDTH = 3800;
+  const VERSION = 2;
+  const WIDTH = 9600;
   const HEIGHT = 1180;
   const SURFACE = 340;
   const SERVICE = 640;
@@ -52,10 +57,9 @@
 
   const PLATFORMS = [
     // ---- gallery (surface): ONE continuous deck, end to end ----
-    { x: 0, y: SURFACE, w: WIDTH, h: 90, kind: 'floor' },
-    // East end wall: starts above standing height so it can never be used as a step.
-    { x: 3720, y: 180, w: 80, h: 120, kind: 'wall' },
-    { x: 3720, y: 300, w: 80, h: 40, kind: 'wall' },
+    // The deck STOPS at the old east edge (3800) and the arm takes over from there, so the
+    // whole v1 gallery keeps its exact collision and the new stretch is one more floor.
+    { x: 0, y: SURFACE, w: 3800, h: 90, kind: 'floor' },
 
     // ---- shafts: drawing markers only, never solids ----
     { x: 1300, y: 200, w: 130, h: 140, kind: 'lift-shaft' },
@@ -81,7 +85,34 @@
     { x: 2710, y: SERVICE, w: 1090, h: 90, kind: 'floor' },
 
     // ---- vault level ----
-    { x: 0, y: VAULT, w: WIDTH, h: 120, kind: 'floor' },
+    { x: 0, y: VAULT, w: 3800, h: 120, kind: 'floor' },
+
+    // ==== Phase 7: «ممر العروق» — the eastern ore arm ====
+    // Upper timber route across the arm. The v1 walkway stopped at 3260; these spans carry it
+    // over the crystal gate so a miner on the high route is never boxed in by the arm's door.
+    { x: 3260, y: 150, w: 340, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 3600, y: 150, w: 260, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 3860, y: 150, w: 900, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 4760, y: 150, w: 840, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 5600, y: 150, w: 900, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 6500, y: 150, w: 1000, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 7500, y: 150, w: 1180, h: 16, kind: 'ledge', route: 'upper' },
+    // the drive itself: one long floor from the v1 edge to the east face
+    { x: 3800, y: SURFACE, w: 5720, h: 90, kind: 'floor' },
+    // east face wall: starts above standing height so it can never be used as a step
+    { x: 9520, y: 180, w: 80, h: 120, kind: 'wall' },
+    { x: 9520, y: 300, w: 80, h: 40, kind: 'wall' },
+    // ledges off the drive (same grammar as the v1 gallery)
+    { x: 4040, y: 244, w: 160, h: 18, kind: 'ledge' },
+    { x: 4720, y: 232, w: 140, h: 18, kind: 'ledge' },
+    { x: 5400, y: 246, w: 150, h: 18, kind: 'ledge' },
+    { x: 6180, y: 238, w: 140, h: 18, kind: 'ledge' },
+    { x: 7060, y: 230, w: 160, h: 18, kind: 'ledge' },
+    { x: 8140, y: 242, w: 150, h: 18, kind: 'ledge' },
+    // a vertical landing: a narrow service deck hanging over the arm vault, both ends drop
+    { x: 6300, y: SERVICE, w: 820, h: 90, kind: 'floor' },
+    // the arm vault floor, under the landing
+    { x: 3800, y: VAULT, w: 5800, h: 120, kind: 'floor' },
   ];
 
   const LIFT = {
@@ -97,9 +128,9 @@
   const RAIL = {
     id: 'gallery-rail',
     x: 160,
-    w: 3400,
+    w: 9200,
     y: SURFACE,
-    stops: [180, 1620, 3620],
+    stops: [180, 1620, 3620, 5240, 8920],
     start: 180,
     speed: 260,
   };
@@ -110,6 +141,15 @@
     { id: 'ladder-vault-w', x: 320, y: SERVICE, bottom: VAULT },
     { id: 'ladder-vault-e', x: 2510, y: SERVICE, bottom: VAULT },
     { id: 'ladder-surface-e', x: 3120, y: 150, bottom: SURFACE },
+    // the arm's own ways up to the timber route
+    { id: 'ladder-arm-a', x: 3960, y: 150, bottom: SURFACE },
+    { id: 'ladder-arm-b', x: 5180, y: 150, bottom: SURFACE },
+    { id: 'ladder-arm-c', x: 6060, y: 150, bottom: SURFACE },
+    { id: 'ladder-arm-d', x: 7320, y: 150, bottom: SURFACE },
+    { id: 'ladder-arm-e', x: 8460, y: 150, bottom: SURFACE },
+    // down to the arm vault from the landing (both ends of it)
+    { id: 'ladder-arm-down-w', x: 6360, y: SERVICE, bottom: VAULT },
+    { id: 'ladder-arm-down-e', x: 7020, y: SERVICE, bottom: VAULT },
   ];
 
   const ROOMS = [
@@ -119,6 +159,9 @@
     { id: 'workshop', name: 'ساحة الكسارات', x: 0, y: 340, w: 2650, h: 600 },
     { id: 'vault', name: 'القبو الذهبي', x: 0, y: 940, w: WIDTH, h: 240 },
     { id: 'cache', name: 'المخبأ الخلفي', x: 3080, y: 236, w: 240, h: 104 },
+    { id: 'arm', name: 'ممر العروق', x: 3800, y: 0, w: 3800, h: HEIGHT },
+    { id: 'arm-face', name: 'واجهة العروق', x: 7600, y: 0, w: 2000, h: HEIGHT },
+    { id: 'arm-vault', name: 'قبو العروق', x: 3800, y: 940, w: 5800, h: 240 },
   ];
 
   // Ore veins: gold is the spine of the layer; iron is the secondary line and the
@@ -131,6 +174,16 @@
     { id: 'vein-iron-1', ore: 'iron', x: 1190, y: SERVICE, hardness: 5, amount: 12, tool: 'pickaxe', route: 'service' },
     { id: 'vein-gold-3', ore: 'gold', x: 2010, y: SERVICE, hardness: 7, amount: 8,  tool: 'drill',   route: 'service' },
     { id: 'vein-crystal-1',ore: 'crystal',x: 3520, y: SURFACE, hardness: 8, amount: 6,  tool: 'drill',   route: 'east',  requires: 'gate-gold' },
+    // ---- the arm: gold is still the spine, iron the secondary line, crystal the reward ----
+    { id: 'arm-shelf-crew', ore: 'gold', x: 5240, y: SURFACE, hardness: 6, amount: 70, tool: 'pickaxe', route: 'arm', crewOnly: true },
+    { id: 'arm-gold-1', ore: 'gold', x: 4180, y: SURFACE, hardness: 6, amount: 12, tool: 'pickaxe', route: 'arm' },
+    { id: 'arm-gold-2', ore: 'gold', x: 5620, y: SURFACE, hardness: 7, amount: 10, tool: 'pickaxe', route: 'arm', requires: 'gate-arm' },
+    { id: 'arm-iron-1', ore: 'iron', x: 6420, y: SURFACE, hardness: 5, amount: 14, tool: 'pickaxe', route: 'arm', requires: 'gate-arm' },
+    { id: 'arm-crystal-1', ore: 'crystal', x: 8840, y: SURFACE, hardness: 8, amount: 8, tool: 'drill', route: 'arm-face', requires: 'gate-arm-face' },
+    // below the landing: the arm vault pays the layer's best gold, but only after delivery
+    { id: 'arm-shelf-deep', ore: 'gold', x: 6480, y: VAULT, hardness: 7, amount: 80, tool: 'pickaxe', route: 'arm-vault', crewOnly: true },
+    { id: 'arm-gold-deep', ore: 'gold', x: 7560, y: VAULT, hardness: 8, amount: 14, tool: 'drill', route: 'arm-vault', requires: 'gate-arm-vault' },
+    { id: 'arm-crystal-deep', ore: 'crystal', x: 8420, y: VAULT, hardness: 8, amount: 6, tool: 'drill', route: 'arm-vault', requires: 'gate-arm-vault' },
   ];
 
   // Machines on the service deck: crusher -> conveyor -> cart -> warehouse.
@@ -142,6 +195,13 @@
     { id: 'conveyor-1', kind: 'conveyor', label: 'السير الذهبي', x: 1410, y: SERVICE - 34, w: 620, h: 34, energy: 2, rateTicks: 72, capacity: 8 },
     { id: 'cart-1', kind: 'cart', label: 'عربة الخامات', x: 2040, y: SERVICE - 46, w: 88, h: 46, capacity: 8 },
     { id: 'warehouse-1', kind: 'warehouse', label: 'مخزن الذهب', x: 2290, y: SERVICE, w: 150, h: 110, capacity: 200 },
+    // ---- the arm's own line: a second crusher -> conveyor -> cart -> silo chain ----
+    // Same drill kind as the v1 crusher (that is the kind the incident story targets), placed
+    // far east so `LINES` pairs each press with the belt and cart to its own right.
+    { id: 'crusher-arm', kind: 'drill', label: 'كسارة الممر', x: 6460, y: SERVICE, w: 104, h: 96, energy: 9, rateTicks: 330, buffer: 4 },
+    { id: 'conveyor-arm', kind: 'conveyor', label: 'سير الممر', x: 6580, y: SERVICE - 34, w: 600, h: 34, energy: 2, rateTicks: 76, capacity: 8 },
+    { id: 'cart-arm', kind: 'cart', label: 'عربة الممر', x: 7220, y: SERVICE - 46, w: 88, h: 46, capacity: 8 },
+    { id: 'warehouse-arm', kind: 'warehouse', label: 'مخزن الممر', x: 7360, y: SERVICE, w: 150, h: 110, capacity: 260 },
   ];
 
   // Where a worker can stand and what they may be sent to do.
@@ -150,6 +210,11 @@
     { id: 'site-haul-a', x: 1980, y: SERVICE, task: 'haul', deposit: 'vein-iron-1', label: 'نقل الخام إلى العربة' },
     { id: 'site-operator', x: 1336, y: SERVICE, task: 'operate', machine: 'crusher-1', label: 'تشغيل الكسارة' },
     { id: 'site-repair-crusher', x: 1362, y: SERVICE, task: 'repair', machine: 'crusher-1', label: 'ورشة صيانة الكسارة' },
+    { id: 'site-arm-mine', x: 5240, y: SURFACE, task: 'mine', deposit: 'arm-shelf-crew', label: 'رفّ عروق الممر' },
+    { id: 'site-arm-haul', x: 6940, y: SERVICE, task: 'haul', deposit: 'arm-iron-1', label: 'نقل خام الممر' },
+    { id: 'site-arm-operator', x: 6506, y: SERVICE, task: 'operate', machine: 'crusher-arm', label: 'تشغيل كسارة الممر' },
+    { id: 'site-arm-repair', x: 6532, y: SERVICE, task: 'repair', machine: 'crusher-arm', label: 'ورشة صيانة الممر' },
+    { id: 'site-arm-deep', x: 6480, y: VAULT, task: 'mine', deposit: 'arm-shelf-deep', label: 'رفّ القبو العميق', requires: 'gate-arm-vault' },
   ];
 
   const ROBOT_DOCK = { id: 'robot-dock', x: 2098, y: SERVICE, w: 96, h: 78, label: 'رصيف الروبوتات' };
@@ -163,7 +228,17 @@
   // Sealed passages: the gold quota opens the eastern spur; the delivery quota opens the vault.
   const GATES = [
     { id: 'gate-gold', name: 'بوابة ممر الكسارة', x: 3580, y: 180, w: 24, h: 160, requires: { counter: 'gold', min: 6 } },
-    { id: 'gate-deep', name: 'بوابة القبو الذهبي', x: 2580, y: SERVICE - 300, w: 24, h: 300, requires: { objective: 'deliver-ore' } },
+    // The `deliver-ore` objective is a fixed 8 deliveries inside the shared rules, while this
+    // layer's mission completes at 6 — so as an objective this door stayed shut forever after
+    // a finished mission. It is the same requirement, said in the counter it actually reads.
+    { id: 'gate-deep', name: 'بوابة القبو الذهبي', x: 2580, y: SERVICE - 300, w: 24, h: 300, requires: { counter: 'delivered', min: 6 } },
+    // The arm's doors. `gate-arm` also carries the crystal gate's promise: the old
+    // `gate-gold` keeps its id and its coordinate, this one is the new stretch's own door.
+    { id: 'gate-arm', name: 'بوابة ممر العروق', x: 5480, y: 180, w: 24, h: 160, requires: { counter: 'delivered', min: 12 } },
+    // A gate hangs from above: its BOTTOM edge is the floor it seals, so the vault door is
+    // anchored to the vault line, not to the landing 300px above it.
+    { id: 'gate-arm-vault', name: 'بوابة قبو العروق', x: 7180, y: VAULT - 300, w: 24, h: 300, requires: { counter: 'gold', min: 24 } },
+    { id: 'gate-arm-face', name: 'بوابة واجهة العروق', x: 8420, y: 180, w: 24, h: 160, requires: { counters: [{ counter: 'gold', min: 30 }, { counter: 'delivered', min: 20 }] } },
   ];
 
   const CHECKPOINTS = [
@@ -174,6 +249,11 @@
     { id: 'vault-w', name: 'القبو الغربي', x: 320, y: VAULT, room: 'vault', radius: 70 },
     // Eastern spur, past the gate: the reward stretch with the crystal vein.
     { id: 'east-depot', name: 'مستودع المخزن', x: 2930, y: SURFACE, room: 'east', radius: 70 },
+    { id: 'arm-entry', name: 'مدخل الممر', x: 3860, y: SURFACE, room: 'arm', radius: 70 },
+    { id: 'arm-mid', name: 'منتصف الممر', x: 5060, y: SURFACE, room: 'arm', radius: 70 },
+    { id: 'arm-landing', name: 'مهبط الممر', x: 6680, y: SERVICE, room: 'arm', radius: 70 },
+    { id: 'arm-vault-w', name: 'قبو الممر الغربي', x: 6360, y: VAULT, room: 'arm-vault', radius: 70 },
+    { id: 'arm-face', name: 'واجهة العروق', x: 8900, y: SURFACE, room: 'arm-face', radius: 70 },
   ];
 
   const INTERACTABLES = [
@@ -181,12 +261,19 @@
     { id: 'cart-call', kind: 'cart', x: RAIL.stops[1], y: SURFACE, label: 'نداء العربة' },
     { id: 'warehouse-panel', kind: 'warehouse', x: 2365, y: SERVICE, label: 'لوحة المخزن' },
     { id: 'crusher-panel', kind: 'machine', x: 1338, y: SERVICE, label: 'لوحة الكسارة' },
+    { id: 'arm-warehouse-panel', kind: 'warehouse', x: 7435, y: SERVICE, label: 'لوحة مخزن الممر' },
+    { id: 'arm-crusher-panel', kind: 'machine', x: 6508, y: SERVICE, label: 'لوحة كسارة الممر' },
+    { id: 'arm-deep-panel', kind: 'machine', x: 6480, y: VAULT, label: 'لوحة القبو العميق' },
   ];
 
   const SECRETS = [
     { id: 'cache-crusher', name: 'المخبأ الخلفي', x: 3120, y: 236, label: 'شقّ خلف دعامات الكسارة', radius: 90 },
     { id: 'cache-west', name: 'صندوق الصاروخات', x: 500, y: 150, label: 'نسيه عمّال الطبقة الثانية', radius: 80 },
     { id: 'map-vault', name: 'خريطة القبو', x: 660, y: VAULT, label: 'لوحة الطبقة الذهبية', radius: 90 },
+    { id: 'arm-cache-plaque', name: 'لوحة العروق', x: 4180, y: 244, label: 'لوحة منقوشة على جسر الممر', radius: 90 },
+    { id: 'arm-cache-lamp', name: 'قنديل الممر', x: 6180, y: 238, label: 'قنديل قديم على حافة الدعامة', radius: 80 },
+    { id: 'arm-cache-rail', name: 'وصلة السكة', x: 8920, y: SURFACE, label: 'وصلة سكة تحت الرمل', radius: 90 },
+    { id: 'arm-cache-vault', name: 'خريطة القبو العميق', x: 6900, y: VAULT, label: 'خريطة على الحجر', radius: 90 },
   ];
 
   const MISSION = {
@@ -204,6 +291,34 @@
 
   const all = (list, id) => list.find((item) => item.id === id) || null;
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+  /**
+   * Carry a save forward when this world grows (Phase 7: 3800 -> 9600, the ore arm).
+   *
+   * The server refuses a snapshot whose `mapVersion` it does not recognise unless the map can
+   * place it. Returning null means "this save cannot be placed honestly" — never "start over
+   * quietly" — and a snapshot that is already current is handed straight back to hydrate.
+   */
+  function upgrade(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    if (snapshot.mapId !== undefined && snapshot.mapId !== MAP.id) return null;
+    const version = Number(snapshot.mapVersion);
+    if (!Number.isFinite(version) || version < 1) return null;
+    if (version === VERSION) return snapshot;
+    if (version > VERSION) return null;          // written by a newer world than this one
+    const player = snapshot.player && typeof snapshot.player === 'object' ? snapshot.player : null;
+    if (player) {
+      const x = Number(player.x);
+      // A body 24px wide: anything that does not fit on this map cannot be placed at all.
+      if (!Number.isFinite(x) || x < 0 || x > WIDTH - 24) return null;
+      const feet = Number(player.y) + 40;
+      if (!Number.isFinite(feet)) return null;
+      // Keep the save only if its feet stand on a floor this map still declares.
+      const levels = Object.values(MAP.levels);
+      if (!levels.some((floor) => Math.abs(feet - floor) < 60)) return null;
+    }
+    return { ...snapshot, mapVersion: VERSION };
+  }
 
   /** Solid boxes that block walking, plus one-way ledges the mover lands on. */
   function collisionFor(map, openGates) {
@@ -313,7 +428,7 @@
 
   return Object.freeze({
     VERSION, WIDTH, HEIGHT, SURFACE, SERVICE, VAULT,
-    MAP, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
+    MAP, upgrade, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
     roomAt, gateById, depositById, machineById, siteById, clamp,
   });
 });
