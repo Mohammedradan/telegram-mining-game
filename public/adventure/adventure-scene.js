@@ -327,8 +327,9 @@
       for (const spec of map.MAP.machines) {
         if (near(spec.x + spec.w / 2, spec.y - spec.h / 2, 90)) { machine = spec; break; }
       }
-      const warehouseSpec = map.MAP.machines.find((m) => m.kind === 'warehouse');
-      const atWarehouse = warehouseSpec ? near(warehouseSpec.x + warehouseSpec.w / 2, warehouseSpec.y, 96) : false;
+      // Any silo door works: the rules store every warehouse into ONE ledger, so a world
+      // with a second silo must not light the unload button only at the first one.
+      const atWarehouse = map.MAP.machines.some((m) => m.kind === 'warehouse' && near(m.x + m.w / 2, m.y, 96));
       const liftSpec = map.MAP.lift;
       const atLift = near(liftSpec.x + liftSpec.w / 2, state.lift.y, 110);
       const rail = map.MAP.rail;

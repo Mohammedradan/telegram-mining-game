@@ -43,6 +43,31 @@
   const ORE_TYPES = Object.freeze(['copper', 'iron', 'gold', 'crystal', 'lava']);
   const DELIVERY_ORE = ORE_TYPES.includes(TUNING.deliveryOre) ? TUNING.deliveryOre : 'copper';
   const crusherSpec = byKind('drill') || { id: CRUSHER_ID, kind: 'drill', buffer: 6, energy: 4, rateTicks: 240 };
+  /**
+   * Production LINES, in map order. A world with one of each kind has exactly one line and
+   * behaves exactly as before. A world that declares a second drill/conveyor/cart is not
+   * declaring decoration: those machines run the same chain, feed the same silo, and wear
+   * out the same way. (Before this, a second line could be switched on, drew its sprite,
+   * and moved nothing — the "second production line" was a lie the renderer told.)
+   */
+  const LINES = (() => {
+    // One line = drill + conveyor + cart. Extra machines of a kind join the line to their
+    // LEFT on the same deck (x order), which is how a second chain is drawn on a map:
+    // press -> belt -> cart, repeated further east. A kind with no partner is skipped
+    // rather than invented.
+    const byX = (a, b) => a.x - b.x;
+    const drills = MAP.machines.filter((m) => m.kind === 'drill').sort(byX);
+    const conveyors = MAP.machines.filter((m) => m.kind === 'conveyor').sort(byX);
+    const carts = MAP.machines.filter((m) => m.kind === 'cart').sort(byX);
+    return drills.map((drill, index) => ({
+      drillId: drill.id,
+      drillSpec: drill,
+      conveyorId: conveyors[index] ? conveyors[index].id : null,
+      conveyorSpec: conveyors[index] || null,
+      cartId: carts[index] ? carts[index].id : null,
+      cartSpec: carts[index] || null,
+    })).filter((line) => line.conveyorId && line.cartId);
+  })();
 
   // Input bits mirror the platform kernel so one key map serves both.
   const INPUT = Object.freeze({ LEFT: 1, RIGHT: 2, JUMP: 4, MINE: 8, INTERACT: 32, UP: 1024, DOWN: 2048, RUN: 4096, CALL_LIFT: 8192 });
@@ -141,6 +166,25 @@
 
   // ---------------------------------------------------------------- state
 
+  /**
+   * The one drainable silo. Maps may declare more than one warehouse (`kind: 'warehouse'`);
+   * the first is the ledger the player unloads into and collects from, and every other silo
+   * adds only its capacity. Two totals would mean two collect paths and a way to be paid
+   * twice for the same ore, so there is exactly one `total`.
+   */
+  function siloOf(machinesById) {
+    const primary = MAP.machines.find((m) => m.kind === 'warehouse');
+    const store = primary ? machinesById[primary.id] : null;
+    if (!store) return undefined;
+    // Both numbers come from the MAP spec, never from the live machine: calling this twice
+    // (freshState then hydrate) must produce the same capacity, not double it.
+    const extra = MAP.machines
+      .filter((m) => m.kind === 'warehouse' && m.id !== primary.id)
+      .reduce((sum, m) => sum + Math.max(0, Math.trunc(Number(m.capacity) || 0)), 0);
+    store.capacity = Math.max(0, Math.trunc(Number(primary.capacity) || 0)) + extra;
+    return store;
+  }
+
   function freshState() {
     const machines = {};
     for (const machine of MAP.machines) {
@@ -222,7 +266,8 @@
       player: spawnPlayer(),
       bag: {},                    // ore carried by the miner
       parts: SPARE_PARTS_START,   // authoritative spare-parts inventory for repairs
-      warehouse: machines[MAP.machines.find((m) => m.kind === 'warehouse').id],
+      // Same combined capacity hydrate() computes: one drainable silo, never two totals.
+      warehouse: siloOf(machines),
       deposits,
       machines,
       crew,
@@ -376,10 +421,10 @@
     for (const ore of ORE_TYPES) out.bag[ore] = clamp(int(snapshot.bag && snapshot.bag[ore]), 0, BAG_CAPACITY);
     out.player.carrying = Object.values(out.bag).reduce((a, b) => a + b, 0);
     out.parts = snapshot.parts === undefined ? SPARE_PARTS_START : clamp(int(snapshot.parts, SPARE_PARTS_START), 0, SPARE_PARTS_CAP);
-    const store = out.machines[MAP.machines.find((m) => m.kind === 'warehouse').id];
+    // Capacity comes from the map, never from the snapshot: a client cannot widen it.
+    const store = siloOf(out.machines);
     out.warehouse = store;
     store.stored = {};
-    // Capacity comes from the map, never from the snapshot: a client cannot widen it.
     for (const ore of ORE_TYPES) store.stored[ore] = clamp(int(snapshot.warehouse && snapshot.warehouse.stored && snapshot.warehouse.stored[ore]), 0, store.capacity);
     store.total = Object.values(store.stored).reduce((a, b) => a + b, 0);
     out.lift.y = MAP.lift.stops.includes(num(snapshot.lift && snapshot.lift.y, MAP.lift.start)) ? num(snapshot.lift && snapshot.lift.y) : MAP.lift.start;
@@ -391,8 +436,18 @@
     out.cart.target = out.cart.x;
     out.cart.direction = snapshot.cart && snapshot.cart.direction === -1 ? -1 : 1;
     out.cart.riders = 0;
-    out.openGates = Array.isArray(snapshot.openGates) ? snapshot.openGates.filter((id) => MAP.gates.some((g) => g.id === id)).slice(0, 8) : [];
-    out.secrets = Array.isArray(snapshot.secrets) ? snapshot.secrets.filter((id) => MAP.secrets.some((s) => s.id === id)).slice(0, 8) : [];
+    // Bounds come from the MAP, never from a magic number: a world may add gates, finds and
+    // way points, and a save must carry all of them. (A hard `slice(0, 8)` here silently
+    // dropped the 9th checkpoint and the 9th discovery once the map grew past eight.)
+    out.openGates = Array.isArray(snapshot.openGates)
+      ? snapshot.openGates.filter((id) => MAP.gates.some((g) => g.id === id)).slice(0, MAP.gates.length)
+      : [];
+    const seenSecret = new Set();
+    out.secrets = Array.isArray(snapshot.secrets) ? snapshot.secrets.filter((id) => {
+      if (seenSecret.has(id) || !MAP.secrets.some((s) => s.id === id)) return false;
+      seenSecret.add(id);
+      return true;
+    }).slice(0, MAP.secrets.length) : [];
     // Checkpoints ride the same path: unknown ids are dropped, 'entry' is always present
     // so a legacy save resumes at the mine mouth exactly as before.
     const seenCp = new Set();
@@ -400,7 +455,7 @@
       if (seenCp.has(id) || !MAP.checkpoints.some((c) => c.id === id)) return false;
       seenCp.add(id);
       return true;
-    }).slice(0, 8) : [];
+    }).slice(0, MAP.checkpoints.length) : [];
     if (!seenCp.has('entry')) out.checkpoints.unshift('entry');
     if (snapshot.mission && typeof snapshot.mission === 'object') {
       for (const key of Object.keys(out.mission.counters)) out.mission.counters[key] = clamp(int(snapshot.mission.counters && snapshot.mission.counters[key]), 0, 1_000_000);
@@ -1554,21 +1609,11 @@
   }
 
   function stepMachines(s) {
-    const drill = s.machines[CRUSHER_ID];
-    const conveyor = s.machines[CONVEYOR_ID];
-    const cart = s.machines[CART_ID];
     const warehouse = s.machines[WAREHOUSE_ID];
-    const drillSpec = crusherSpec;
-    const conveyorSpec = byKind('conveyor') || { id: CONVEYOR_ID, kind: 'conveyor', capacity: 8, energy: 1, rateTicks: 60 };
 
     for (const machine of Object.values(s.machines)) {
       if (machine.status !== 'working') machine.energy = Math.min(MACHINE_ENERGY_CAP, machine.energy + MACHINE_ENERGY_REGEN);
     }
-
-    // Drill: consumes buffer input? No — the drill *produces* into its buffer, then
-    // feeds the conveyor. It needs energy and free buffer space.
-    const drillCost = drillSpec.energy * DT;
-    const conveyorCost = conveyorSpec.energy * DT;
 
     // --- wear: one point per working tick, breaks at the limit. Deterministic, so the
     // server replays the identical break tick from the op log alone.
@@ -1585,13 +1630,34 @@
       }
     }
 
+    for (const line of LINES) stepLine(s, line, warehouse);
+  }
+
+  /**
+   * One production chain: drill -> conveyor -> cart -> the shared silo. Called once per line,
+   * so a world with two chains runs both and a world with one behaves exactly as before.
+   */
+  function stepLine(s, line, warehouse) {
+    const drill = s.machines[line.drillId];
+    const conveyor = s.machines[line.conveyorId];
+    const cart = s.machines[line.cartId];
+    if (!drill || !conveyor || !cart) return;
+    const drillSpec = line.drillSpec;
+    const conveyorSpec = line.conveyorSpec || { capacity: 8, energy: 1, rateTicks: 60 };
+    // Costs and event ids are the LINE's, never the first line's: a second chain must not
+    // charge the first chain's power or report its own blockage under its neighbour's name.
+    const drillId = line.drillId;
+    const conveyorId = line.conveyorId;
+    const drillCost = drillSpec.energy * DT;
+    const conveyorCost = conveyorSpec.energy * DT;
+
     if (drill.status === 'working') {
-      if (drill.energy < drillCost) { drill.status = 'blocked'; drill.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: CRUSHER_ID, reason: 'no-energy' }); }
-      else if (drill.buffer >= drillSpec.buffer) { drill.status = 'blocked'; drill.reason = 'buffer-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: CRUSHER_ID, reason: 'buffer-full' }); }
+      if (drill.energy < drillCost) { drill.status = 'blocked'; drill.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: drillId, reason: 'no-energy' }); }
+      else if (drill.buffer >= drillSpec.buffer) { drill.status = 'blocked'; drill.reason = 'buffer-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: drillId, reason: 'buffer-full' }); }
       else {
         drill.energy = Math.max(0, drill.energy - drillCost);
         drill.progress += 1;
-        if (drill.progress >= drillSpec.rateTicks) { drill.progress = 0; drill.buffer += 1; s.lastEvents.push({ type: 'drill_ore', buffer: drill.buffer }); }
+        if (drill.progress >= drillSpec.rateTicks) { drill.progress = 0; drill.buffer += 1; s.lastEvents.push({ type: 'drill_ore', machineId: drillId, buffer: drill.buffer }); }
       }
     }
     if (drill.status === 'blocked' && drill.reason === 'buffer-full' && drill.buffer < drillSpec.buffer) { drill.status = 'working'; drill.reason = null; }
@@ -1600,9 +1666,9 @@
     // Conveyor: only moves cargo that really exists upstream. Backpressure stops it
     // when the cart is full.
     if (conveyor.status === 'working') {
-      if (conveyor.energy < conveyorCost) { conveyor.status = 'blocked'; conveyor.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: CONVEYOR_ID, reason: 'no-energy' }); }
-      else if (conveyor.cargo >= conveyorSpec.capacity) { conveyor.status = 'blocked'; conveyor.reason = 'conveyor-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: CONVEYOR_ID, reason: 'conveyor-full' }); }
-      else if (cart.cargo >= CARRY_CAPACITY) { conveyor.status = 'blocked'; conveyor.reason = 'cart-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: CONVEYOR_ID, reason: 'cart-full' }); }
+      if (conveyor.energy < conveyorCost) { conveyor.status = 'blocked'; conveyor.reason = 'no-energy'; s.lastEvents.push({ type: 'machine_blocked', machineId: conveyorId, reason: 'no-energy' }); }
+      else if (conveyor.cargo >= conveyorSpec.capacity) { conveyor.status = 'blocked'; conveyor.reason = 'conveyor-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: conveyorId, reason: 'conveyor-full' }); }
+      else if (cart.cargo >= CARRY_CAPACITY) { conveyor.status = 'blocked'; conveyor.reason = 'cart-full'; s.lastEvents.push({ type: 'machine_blocked', machineId: conveyorId, reason: 'cart-full' }); }
       else {
         conveyor.energy = Math.max(0, conveyor.energy - conveyorCost);
         conveyor.progress += 1;
@@ -1611,7 +1677,7 @@
           // Take one piece from the drill buffer if present, otherwise from its own cargo.
           if (drill.buffer > 0) drill.buffer -= 1;
           conveyor.cargo = Math.min(conveyorSpec.capacity, conveyor.cargo + 1);
-          s.lastEvents.push({ type: 'conveyor_move', cargo: conveyor.cargo });
+          s.lastEvents.push({ type: 'conveyor_move', machineId: conveyorId, cargo: conveyor.cargo });
         }
       }
     }
@@ -1623,13 +1689,14 @@
     if (cart.cargo < CARRY_CAPACITY && conveyor.status === 'working' && conveyor.cargo > 0) {
       cart.cargo += 1;
       conveyor.cargo -= 1;
-      s.lastEvents.push({ type: 'cart_loaded', cargo: cart.cargo });
+      s.lastEvents.push({ type: 'cart_loaded', machineId: line.cartId, cargo: cart.cargo });
     }
     if (cart.cargo > 0 && warehouse.status === 'working') {
       cart.progress += 1;
       if (cart.progress >= 60) {
         cart.progress = 0;
-        const capacity = Number(warehouse.capacity) || 0;
+        // The primary silo is the one ledger: its map capacity plus every other silo's.
+        const capacity = Number(s.warehouse && s.warehouse.capacity) || Number(warehouse.capacity) || 0;
         const stored = Number(warehouse.total) || 0;
         const room = Math.max(0, capacity - stored);
         // Every piece is either stored or still on the cart. A blocked warehouse keeps its
@@ -1652,7 +1719,7 @@
         }
       }
     }
-    if (warehouse.status === 'blocked' && warehouse.reason === 'warehouse-full' && (Number(warehouse.total) || 0) < (Number(warehouse.capacity) || 0)) {
+    if (warehouse.status === 'blocked' && warehouse.reason === 'warehouse-full' && (Number(warehouse.total) || 0) < (Number(s.warehouse && s.warehouse.capacity) || Number(warehouse.capacity) || 0)) {
       warehouse.status = 'working';
       warehouse.reason = null;
     }

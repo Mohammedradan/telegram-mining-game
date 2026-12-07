@@ -30,12 +30,14 @@ test('the world is a walk, not a backdrop: twelve thousand pixels and four floor
   assert.equal(MAP.width, 12000);
   assert.equal(MAP.height, 1500);
   assert.deepEqual(Object.values(MAP.levels), [SURFACE, SERVICE, M.VAULT, DEEP]);
-  // Every layer that shipped before this one is still much smaller: the stone mine is now
-  // the largest walkable world in the game by a wide margin.
-  for (const id of ['iron', 'gold', 'crystal', 'lava', 'legendary']) {
+  // Every layer that has NOT been expanded is still much smaller than the stone walk. Layers
+  // that got their own deep slice (the iron arm, Phase 7) are checked against their own v1
+  // size in their own suite — this test is about the stone world, not a ranking of layers.
+  for (const id of ['gold', 'crystal', 'lava', 'legendary']) {
     const other = require(`../public/adventure/${id}-mine-map`).MAP;
     assert.ok(MAP.width > other.width * 2, `${id} (${other.width}) stays a fraction of the stone walk`);
   }
+  assert.ok(MAP.width >= 9200, 'the stone world stays the longest walk in the game');
 });
 
 test('every original platform, ladder, vein, gate and checkpoint is still exactly where it was', () => {
@@ -137,6 +139,22 @@ test('every deep work site stands on the floor it names and points at real machi
   assert.equal(toService, false, 'the surface deck has no ladder down (the lift and the shafts are the way)');
   const serviceToBottom = MAP.ladders.filter((l) => l.bottom === DEEP && l.y === SERVICE);
   assert.ok(serviceToBottom.length >= 2, 'the bottom has more than one way up');
+});
+
+test('a save carries every way point and discovery the map declares (no magic cap)', () => {
+  // Real bug shipped with the first wide world: hydrate() bounded checkpoints, secrets and
+  // gates with a literal `slice(0, 8)`, so the ninth of each was silently dropped on reload.
+  const s = RULES.freshState();
+  s.checkpoints = MAP.checkpoints.map((c) => c.id);
+  s.secrets = MAP.secrets.map((c) => c.id);
+  s.openGates = MAP.gates.map((g) => g.id);
+  assert.ok(s.checkpoints.length >= 9, 'the map declares more than eight way points');
+  assert.ok(s.secrets.length >= 9, 'the map declares more than eight finds');
+  const restored = RULES.hydrate(RULES.snapshotOf(s));
+  assert.deepEqual(restored.checkpoints, s.checkpoints, 'every way point survives the round trip');
+  assert.deepEqual(restored.secrets, s.secrets, 'every discovery survives the round trip');
+  assert.deepEqual(restored.openGates, s.openGates, 'every open gate survives the round trip');
+  assert.equal(new Set(restored.secrets).size, restored.secrets.length, 'no duplicates are invented');
 });
 
 test('the save contract is untouched: same map id, same mission, same snapshot shape', () => {

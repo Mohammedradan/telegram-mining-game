@@ -96,14 +96,16 @@ module.exports=async function stationBrowser(page,tag){
       await page.waitForFunction((n) => StationUI.inspect().state.player.x >= n, REACH, { timeout: 20000, polling: 50 });
       return true;
     } catch (e) {
+      // «قريب بما يكفي» ليس وصولاً: إعادة المحاولة تُمسك الزر من جديد ويستمر الجري، أما
+      // اعتبار المسافة القريبة نجاحاً فكان يُطفئ الجري قبل الهدف ثم يفشل التأكيد الصارم بعده.
       const { x } = await page.evaluate(() => ({ x: StationUI.inspect().state.player.x }));
-      return x >= REACH - 120;            // قريب بما يكفي لإعادة المحاولة
+      return x >= REACH;
     } finally {
       await page.mouse.up();
     }
   };
   let reached = false;
-  for (let attempt = 0; attempt < 3 && !reached; attempt++) reached = await reachLift();
+  for (let attempt = 0; attempt < 5 && !reached; attempt++) reached = await reachLift();
   await runButton.click();                // الجري يُطفأ بعد الوصول (أو بعد المحاولات)
   if (!reached) {
     const probe = await page.evaluate(() => { const s = StationUI.inspect().state; return { player: s.player, tick: s.tick, lastMask: s.lastMask, lift: s.lift, anchor: s.anchor }; });

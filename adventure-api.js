@@ -133,11 +133,32 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
   }
 
   /** Whatever is in the database is untrusted after a schema change, so clamp it. */
+  /**
+   * The server's only way in from stored JSON.
+   *
+   * A saved snapshot is written by the world as it was when it was saved. When a world grows
+   * (the deep spur moved the iron map from 3600px to 9200px, the stone expansion did the same
+   * earlier), refusing every older `mapVersion` would silently wipe real progress for every
+   * player — the safe answer is to ask the MAP how to carry the save forward.
+   *
+   * `MapModule.upgrade(snapshot)` returns a snapshot this geometry can hydrate, or null when
+   * the save genuinely cannot be placed (moved map id, unknown future version, a position
+   * that no longer exists). Null means "no usable save", never "pretend it was empty".
+   */
   function safeSnapshot(raw) {
     if (!raw || typeof raw !== 'object' || raw.mapId !== MapModule.MAP.id) return null;
-    if (int(raw.mapVersion, 0) !== MapModule.VERSION) return null;
+    let candidate = raw;
+    if (int(raw.mapVersion, 0) !== MapModule.VERSION) {
+      if (typeof MapModule.upgrade !== 'function') return null;
+      try {
+        candidate = MapModule.upgrade(raw);
+      } catch (_) {
+        candidate = null;
+      }
+      if (!candidate || int(candidate.mapVersion, 0) !== MapModule.VERSION) return null;
+    }
     try {
-      const state = Rules.hydrate(raw);
+      const state = Rules.hydrate(candidate);
       return Rules.snapshotOf(state);
     } catch (_) {
       return null;
@@ -212,10 +233,16 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
         const fresh = Rules.freshState();
         saved.snapshot = Rules.snapshotOf(fresh);
       }
+      // A saved world that cannot be placed on this geometry is reported as *nothing to
+      // resume*, not as a live session with a null snapshot: the client would otherwise keep
+      // sending ops against a session whose world does not exist.
+      const resumedSnapshot = safeSnapshot(saved.snapshot);
       return {
         ...access,
-        session: { id: saved.sessionId, seq: saved.seq, collectSeq: int(saved.lastCollectSeq, 0), startedAt: saved.startedAt },
-        snapshot: safeSnapshot(saved.snapshot),
+        session: resumedSnapshot
+          ? { id: saved.sessionId, seq: saved.seq, collectSeq: int(saved.lastCollectSeq, 0), startedAt: saved.startedAt }
+          : null,
+        snapshot: resumedSnapshot,
         budget: oreBudget(saved, at),
       };
     });
@@ -228,10 +255,15 @@ function createAdventureMine({ Rules, MapModule, STATE_KEY, routePrefix, limitPr
         return { status: 403, error: unlock.message || 'لم تنفتح هذه المنطقة بعد' };
       }
       const existing = sessionOf(user, at);
-      if (existing) {
+      // "Resume" means: there is a live session AND its saved world can be placed on today's
+      // geometry. A session whose snapshot cannot be upgraded is not resumed — the caller gets
+      // a real new session (new id, seq 0) instead of an old id over a fresh world, which is
+      // what used to happen and left the client sending ops for a world it never saw.
+      const existingSnapshot = existing ? safeSnapshot(existing.snapshot) : null;
+      if (existing && existingSnapshot) {
         return {
           session: { id: existing.sessionId, seq: existing.seq, collectSeq: int(existing.lastCollectSeq, 0), startedAt: existing.startedAt },
-          snapshot: safeSnapshot(existing.snapshot) || Rules.snapshotOf(Rules.freshState()),
+          snapshot: existingSnapshot,
           resumed: true,
           budget: oreBudget(existing, at),
         };
