@@ -202,8 +202,8 @@
     drawRail(ctx, P, state, cam, w, h, t, reduced);
 
     // ---- the robot dock pad ----
-    if (P.MAP.robotDock) {
-      const dock = P.MAP.robotDock;
+    for (const dock of [P.MAP.robotDock, P.MAP.robotDockDeep]) {
+      if (!dock) continue;
       if (visible({ x: dock.x, y: dock.y - 10, w: dock.w, h: dock.h }, cam, w, h)) {
         drawRobotDock(ctx, dock, t, reduced);
       }
@@ -411,9 +411,16 @@
     }
   }
 
+  // A map may declare a second cabin (`liftDeep`) and it is drawn by the same code — the
+  // mine ships one, so this stays ready rather than special-cased for a second art style.
   function drawLift(ctx, P, state, cam, w, h, t, reduced) {
-    const lift = P.MAP.lift;
-    const cabinY = state && state.lift ? state.lift.y : lift.start;
+    drawOneLift(ctx, P, P.MAP.lift, state && state.lift, cam, w, h, t, reduced);
+    if (P.MAP.liftDeep) drawOneLift(ctx, P, P.MAP.liftDeep, state && state.liftDeep, cam, w, h, t, reduced);
+  }
+
+  function drawOneLift(ctx, P, lift, live, cam, w, h, t, reduced) {
+    if (!lift) return;
+    const cabinY = live && Number.isFinite(live.y) ? live.y : lift.start;
     if (!visible({ x: lift.x - 10, y: 0, w: lift.w + 20, h: P.HEIGHT }, cam, w, h)) return;
     // Cables up to the header.
     ctx.strokeStyle = 'rgba(150, 190, 220, .45)';
@@ -455,7 +462,8 @@
     if (spec.hazardType === 'steam') { drawSteamRescue(ctx, P, spec, rf, cam, w, h, t, reduced); return; }
     if (spec.hazardType === 'guardian') { drawGuardianEncounter(ctx, P, spec, rf, cam, w, h, t, reduced); return; }
     const rub = spec.rubble;
-    const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
+    // Bounded band, never "everything east of x": the world is far longer than the collapse.
+    const zone = { x: spec.dust.x, y: 0, w: (Number(spec.dust.w) || (P.MAP.width - spec.dust.x)), h: P.MAP.levels.surface };
     // Dust haze beyond the line: ochre gloom, barely breathing (static under reduced motion).
     if (visible({ x: zone.x, y: zone.y, w: zone.w, h: zone.h }, cam, w, h)) {
       const alpha = reduced ? 0.16 : 0.13 + 0.05 * (0.5 + 0.5 * Math.sin(t / 900));
@@ -469,42 +477,49 @@
         ctx.fill();
       }
     }
-    // The rubble plug: stacked boulders, cracks widen as hp falls.
-    if (visible({ x: rub.x - 8, y: rub.y - rub.h - 8, w: rub.w + 16, h: rub.h + 8 }, cam, w, h)) {
-      const crack = 1 - Math.max(0, Math.min(1, rf.hp / rub.hp));   // 0 = fresh, 1 = about to give
+    // The rock FACE: the map declares its blocks (`spec.segments`), the save declares which
+    // are still standing (`rf.segments`). Each block is drawn where it is, with its own
+    // cracks, so the wall visibly opens as it is worked through instead of vanishing at once.
+    const blocks = (Array.isArray(spec.segments) && spec.segments.length)
+      ? spec.segments
+      : [{ id: 'plug', ...rub }];
+    for (const block of blocks) {
+      const left = rf.segments && Number.isFinite(rf.segments[block.id]) ? rf.segments[block.id] : block.hp;
+      if (left <= 0) continue;
+      if (!visible({ x: block.x - 8, y: block.y - block.h - 8, w: block.w + 16, h: block.h + 8 }, cam, w, h)) continue;
+      const cracked = 1 - Math.max(0, Math.min(1, left / Math.max(1, block.hp)));   // 0 fresh, 1 about to give
+      const wobble = reduced ? 0 : Math.sin((t / 700) + block.x) * 1.2;
       ctx.fillStyle = PALETTE.rockEdge;
       ctx.beginPath();
-      ctx.moveTo(rub.x - 4, rub.y);
-      ctx.lineTo(rub.x + 2, rub.y - rub.h * 0.82);
-      ctx.lineTo(rub.x + 12, rub.y - rub.h);
-      ctx.lineTo(rub.x + 26, rub.y - rub.h * 0.66);
-      ctx.lineTo(rub.x + 34, rub.y - rub.h * 0.92);
-      ctx.lineTo(rub.x + rub.w - 6, rub.y - rub.h * 0.78);
-      ctx.lineTo(rub.x + rub.w + 4, rub.y);
+      ctx.moveTo(block.x - 3, block.y);
+      ctx.lineTo(block.x + 1, block.y - block.h * 0.82);
+      ctx.lineTo(block.x + block.w * 0.3, block.y - block.h + wobble);
+      ctx.lineTo(block.x + block.w * 0.62, block.y - block.h * 0.86);
+      ctx.lineTo(block.x + block.w - 2, block.y - block.h * 0.64);
+      ctx.lineTo(block.x + block.w + 3, block.y);
       ctx.closePath();
       ctx.fill();
+      // A boulder in the block, lit from the west like every other rock in the mine.
       ctx.fillStyle = PALETTE.rockFace;
       ctx.beginPath();
-      ctx.arc(rub.x + rub.w * 0.32, rub.y - 22, 17, 0, Math.PI * 2);
-      ctx.arc(rub.x + rub.w * 0.66, rub.y - 30, 14, 0, Math.PI * 2);
-      ctx.arc(rub.x + rub.w * 0.48, rub.y - 58, 15, 0, Math.PI * 2);
+      ctx.arc(block.x + block.w * 0.42, block.y - block.h * 0.42, Math.min(14, block.w * 0.5), 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = PALETTE.rockLight;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(rub.x + rub.w * 0.32, rub.y - 22, 17, Math.PI * 1.15, Math.PI * 1.75);
-      ctx.arc(rub.x + rub.w * 0.48, rub.y - 58, 15, Math.PI * 1.1, Math.PI * 1.8);
+      ctx.arc(block.x + block.w * 0.42, block.y - block.h * 0.42, Math.min(14, block.w * 0.5), Math.PI * 1.15, Math.PI * 1.7);
       ctx.stroke();
-      // Cracks: one per lost hit point.
-      if (crack > 0) {
+      // Cracks: one per hit already taken off this block.
+      const lost = Math.max(0, block.hp - left);
+      if (lost > 0) {
         ctx.strokeStyle = 'rgba(14, 10, 38, .8)';
-        ctx.lineWidth = 1.6 + crack * 1.4;
-        for (let i = 0; i < 4 - rf.hp; i++) {
-          const ox = rub.x + 14 + i * 15;
+        ctx.lineWidth = 1.6 + cracked * 1.4;
+        for (let i = 0; i < lost; i++) {
+          const ox = block.x + block.w * 0.2 + i * (block.w * 0.3);
           ctx.beginPath();
-          ctx.moveTo(ox, rub.y - rub.h + 8 + i * 6);
-          ctx.lineTo(ox + 8, rub.y - rub.h * 0.5 + i * 4);
-          ctx.lineTo(ox - 4, rub.y - 10);
+          ctx.moveTo(ox, block.y - block.h + 8 + i * 6);
+          ctx.lineTo(ox + 6, block.y - block.h * 0.5 + i * 4);
+          ctx.lineTo(ox - 3, block.y - 10);
           ctx.stroke();
         }
       }
@@ -541,7 +556,8 @@
     const guardian = spec.guardian;
     const centerX = guardian.x;
     const floorY = guardian.y;
-    const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
+    // Bounded band, never "everything east of x": the world is far longer than the collapse.
+    const zone = { x: spec.dust.x, y: 0, w: (Number(spec.dust.w) || (P.MAP.width - spec.dust.x)), h: P.MAP.levels.surface };
     if (visible(zone, cam, w, h)) {
       const pulse = reduced ? 0.12 : 0.09 + 0.08 * (0.5 + 0.5 * Math.sin(t / 210));
       ctx.fillStyle = `rgba(128, 84, 255, ${pulse})`;
@@ -613,7 +629,8 @@
 
   function drawSteamRescue(ctx, P, spec, rf, cam, w, h, t, reduced) {
     const rub = spec.rubble;
-    const zone = { x: spec.dust.x, y: 0, w: P.MAP.width - spec.dust.x, h: P.MAP.levels.surface };
+    // Bounded band, never "everything east of x": the world is far longer than the collapse.
+    const zone = { x: spec.dust.x, y: 0, w: (Number(spec.dust.w) || (P.MAP.width - spec.dust.x)), h: P.MAP.levels.surface };
     if (visible(zone, cam, w, h)) {
       ctx.fillStyle = rf.shutdown ? 'rgba(255, 95, 35, .06)' : 'rgba(244, 72, 28, .16)';
       ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
@@ -671,9 +688,13 @@
   // The cart is the same vehicle contract as the cabin — rails are static, the flatbed
   // moves. Stop pads pulse gently so the rail reads as rideable instead of decorative.
   function drawRail(ctx, P, state, cam, w, h, t, reduced) {
-    const rail = P.MAP.rail;
+    drawOneRail(ctx, P.MAP.rail, state && state.cart, cam, w, h, t, reduced);
+    if (P.MAP.railDeep) drawOneRail(ctx, P.MAP.railDeep, state && state.cartDeep, cam, w, h, t, reduced);
+  }
+
+  function drawOneRail(ctx, rail, live, cam, w, h, t, reduced) {
     if (!rail) return;
-    const cartX = state && state.cart ? state.cart.x : rail.start;
+    const cartX = live && Number.isFinite(live.x) ? live.x : rail.start;
     if (!visible({ x: rail.x, y: rail.y - 26, w: rail.w, h: 40 }, cam, w, h)) return;
     // Rail beam and sleepers.
     ctx.strokeStyle = PALETTE.steelLight;

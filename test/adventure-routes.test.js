@@ -22,14 +22,20 @@ const walkways = M.MAP.platforms
   .sort((a, b) => a.x - b.x);
 
 test('the upper walkway is now one continuous timber route', () => {
-  assert.equal(walkways.length, 5, 'three old spans plus two Slice C bridges');
+  // Phase 7: the deep half adds its own spans; the ROUTE is still one continuous plank
+  // line from the entrance to the far east of the new rock.
+  assert.ok(walkways.length >= 5, 'the original five spans are still there');
   let span = walkways[0].x;
   for (const box of walkways) {
     assert.ok(box.x <= span + 1, `a gap in the high route before x=${box.x}`);
     span = Math.max(span, box.x + box.w);
   }
-  assert.ok(span >= 3180, `the route reaches the eastern walkway end (${span.toFixed(0)})`);
+  assert.ok(span >= M.MAP.width - 200, `the route reaches the eastern walkway end (${span.toFixed(0)})`);
   assert.equal(walkways[0].x, 180, 'the route starts above the entrance');
+  // The original five spans still exist, unchanged.
+  for (const x of [180, 880, 1500, 2060, 2760]) {
+    assert.ok(walkways.some((box) => box.x === x), `the v1 span at ${x} is untouched`);
+  }
 });
 
 test('a miner can walk the whole high route without touching the floors', () => {
@@ -50,7 +56,10 @@ test('a miner can walk the whole high route without touching the floors', () => 
 });
 
 test('every secret in the map is findable, inspectable and persists', () => {
-  assert.equal(M.MAP.secrets.length, 4, 'cache-side plus the three Slice C finds');
+  assert.ok(M.MAP.secrets.length >= 4, 'cache-side plus the three Slice C finds');
+  for (const id of ['cache-side', 'cache-west', 'cache-east', 'map-vault']) {
+    assert.ok(M.MAP.secrets.some((sec) => sec.id === id), `the v1 find ${id} is still there`);
+  }
   for (const secret of M.MAP.secrets) {
     const s = Sim.freshState();
     standAt(s, secret.x, secret.y);

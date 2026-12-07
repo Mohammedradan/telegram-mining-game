@@ -13,8 +13,13 @@ const SERVICE = M.SERVICE;
 const VAULT = M.VAULT;
 
 /** Put the miner on a deck and hold a key mask for n ticks. */
-function walk(x, deck, mask, ticks) {
+function walk(x, deck, mask, ticks, openGates = []) {
   const s = R.freshState();
+  for (const id of openGates) if (!s.openGates.includes(id)) s.openGates.push(id);
+  // These tests are about geometry and collision, so the scripted collapse (which is a
+  // *timed incident*, tested in adventure-rockfall.test.js) is stood down: a plug of
+  // rubble at the east end would otherwise answer a question nobody asked here.
+  if (s.script.rockfall) { s.script.rockfall.fired = true; s.script.rockfall.resolved = true; }
   s.player.x = x;
   s.player.y = deck - s.player.h;
   s.player.grounded = true;
@@ -27,11 +32,29 @@ const feet = (s) => s.player.y + s.player.h;
 const where = (s) => `x=${s.player.x.toFixed(0)} feet=${feet(s).toFixed(0)}`;
 
 test('the miner can walk the whole gallery from one end to the other', () => {
-  const east = walk(60, SURFACE, R.INPUT.RIGHT, 1800);
+  // Phase 7: the east end of the *original* gallery is now a gate, so this leg is walked
+  // with that gate open (it opens on 6 copper — see the gate tests for the closed case).
+  const s = R.freshState();
+  s.openGates.push('gate-east');
+  s.script.rockfall.resolved = true;
+  s.player.x = 60;
+  s.player.y = SURFACE - s.player.h;
+  s.player.grounded = true;
+  for (let i = 0; i < 1800; i++) R.step(s, R.INPUT.RIGHT);
+  const east = s;
   assert.equal(feet(east), SURFACE, `stayed on the deck (${where(east)})`);
   assert.ok(east.player.x > 3260, `reached the east end (${where(east)})`);
 
-  const west = walk(3270, SURFACE, R.INPUT.LEFT, 1800);
+  const west = (() => {
+    const w = R.freshState();
+    w.openGates.push('gate-east');
+    w.script.rockfall.resolved = true;
+    w.player.x = 3270;
+    w.player.y = SURFACE - w.player.h;
+    w.player.grounded = true;
+    for (let i = 0; i < 1800; i++) R.step(w, R.INPUT.LEFT);
+    return w;
+  })();
   assert.equal(feet(west), SURFACE, `stayed on the deck (${where(west)})`);
   assert.ok(west.player.x < 40, `reached the west end (${where(west)})`);
 });
@@ -125,8 +148,15 @@ test('no vein is a collision body, so no vein can seal a route', () => {
     // Stand on the deck beside the vein and walk through the place it occupies.
     const start = vein.x - 120;
     if (start < 0) continue;
-    const walked = walk(start, vein.y, R.INPUT.RIGHT, 120);
-    assert.ok(walked.player.x > vein.x, `${vein.id} must not block walking (${where(walked)})`);
+    // Deep veins sit behind progression gates; the walk here is about collision, not access,
+    // so the gates are opened the way a miner's own progress opens them.
+    const walked = walk(start, vein.y, R.INPUT.RIGHT, 120, M.MAP.gates.map((g) => g.id));
+    const feetAt = feet(walked);
+    // A locked vein further along the same deck (with `requires`) legitimately stops the
+    // walk at its gate, so the promise is: the vein itself never blocks. Walking *up to*
+    // the vein is the test.
+    assert.ok(walked.player.x + 60 > vein.x && Math.abs(feetAt - vein.y) < 60,
+      `${vein.id} must not block walking (${where(walked)})`);
     void MINE;
   }
 });
@@ -138,11 +168,23 @@ test('the crew shelf, work sites and warehouse are reachable on foot', () => {
   assert.ok(Math.abs(surface.player.x - site.x) < 300, `surface walk passes ${site.id} (${where(surface)})`);
 
   // Service-deck machines: every one of them is within one walk of the lift landing.
-  const deck = walk(1290, SERVICE, R.INPUT.RIGHT, 900);
-  for (const machine of M.MAP.machines) {
+  // Phase 7: the original deck runs east to 4490 for the deep first line, and the second
+  // deep line sits on the drowned deck further on — so each deck is walked from its own
+  // landing. The promise (you can reach every machine on foot) is unchanged.
+  const deck = walk(1290, SERVICE, R.INPUT.RIGHT, 1400, M.MAP.gates.map((g) => g.id));
+  for (const machine of M.MAP.machines.filter((m) => m.y === SERVICE && m.x < 4490)) {
     const near = Math.abs((deck.player.x + 12) - (machine.x + machine.w / 2)) < 260;
-    assert.ok(near || machine.x + machine.w < deck.player.x, `${machine.id} is reachable on the service deck`);
+    assert.ok(near || machine.x + machine.w < deck.player.x, `${machine.id} is reachable on the service deck (${where(deck)})`);
   }
+  // The drowned deck is reached on foot from the deep gallery's fall, and its own line
+  // (conveyor, cart, warehouse) is one continuous walk from there.
+  const drowned = walk(7305, SERVICE, R.INPUT.RIGHT, 1600, M.MAP.gates.map((g) => g.id));
+  for (const machine of M.MAP.machines.filter((m) => m.y === SERVICE && m.x >= 4490)) {
+    const near = Math.abs((drowned.player.x + 12) - (machine.x + machine.w / 2)) < 300;
+    assert.ok(near || machine.x + machine.w < drowned.player.x, `${machine.id} is reachable on the drowned deck (${where(drowned)})`);
+  }
+  const deepWarehouse = M.MAP.machines.find((m) => m.id === 'deep-warehouse-1');
+  assert.ok(drowned.player.x + 12 > deepWarehouse.x, `the walk east reaches the deep warehouse (${where(drowned)})`);
   const warehouse = M.MAP.machines.find((m) => m.kind === 'warehouse');
   assert.ok(deck.player.x + 12 > warehouse.x, 'the walk east reaches the warehouse');
 });

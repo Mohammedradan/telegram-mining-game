@@ -139,6 +139,8 @@
       robot_blocked: (e) => [(e && e.reason === 'depleted') ? 'توقّف الروبوت — نفاد العرق' : 'تعذّر وصول الروبوت إلى موقعه', 'warn'],
       robot_repaired: () => ['أُصلح الروبوت ✓', 'ok'],
       rubble_chip: () => map.MAP.rockfall?.hazardType === 'guardian' ? ['تصدّع درع الحارس — واصل الضربات', 'warn'] : null,   // ambient feedback
+      // A block of the wall came down: the doorway is wider by exactly that block.
+      rubble_segment_down: (e) => [`انهارت كتلة من الركام — بقي ${(e && e.hp) || 0} ضربات`, 'ok'],
       rescue_done: (e) => map.MAP.rockfall?.hazardType === 'steam'
         ? [`أُنقذ ${(e && e.name) || 'العامل'} ✓ — أُعيد فتح الممر`, 'ok']
         : [`أُنقذ ${(e && e.name) || 'العامل'} ✓ — شكرك وفتح الممر`, 'ok'],
@@ -1057,10 +1059,19 @@
           if (mining.rockfall && map.MAP.rockfall) {
             const rub = map.MAP.rockfall.rubble;
             const hp = (state.script && state.script.rockfall && state.script.rockfall.hp) || rub.hp;
-            const pctMine = Math.max(0, Math.min(100, Math.round(((mining.ticks || 0) / rub.ticksPerHit) * 100)));
+            // The wall is a face of blocks: progress belongs to the block under the pickaxe.
+            const block = (map.MAP.rockfall.segments || []).find((seg) => seg.id === mining.segmentId) || rub;
+            const pctMine = Math.max(0, Math.min(100, Math.round(((mining.ticks || 0) / (block.ticksPerHit || rub.ticksPerHit)) * 100)));
             bar.hidden = false;
             fillEl.style.width = `${pctMine}%`;
-            setText('adv-minebar-label', `إزاحة الركام — ${hp} ضربات متبقية`);
+            const blocksLeft = (map.MAP.rockfall.segments || []).filter((seg) => {
+              const left = state.script && state.script.rockfall && state.script.rockfall.segments
+                ? state.script.rockfall.segments[seg.id] : seg.hp;
+              return Number.isFinite(left) ? left > 0 : true;
+            }).length;
+            setText('adv-minebar-label', blocksLeft > 1
+              ? `إزاحة الركام — ${blocksLeft} كتل متبقية (${hp} ضربات)`
+              : `إزاحة الركام — ${hp} ضربات متبقية`);
           } else {
             const spec = map.MAP.deposits.find((v) => v.id === mining.depositId);
             const ticks = rules.MINE_TICKS[mining.ore] || rules.MINE_TICKS.copper;
