@@ -52,5 +52,9 @@ test('Crystal mission labels and room discoveries are sourced from the active ma
   assert.match(scene, /const mission = map\.MAP\.mission/);
   assert.match(scene, /mission\.steps \|\| \[\]/);
   assert.match(scene, /issue\('inspect'\)/);
-  assert.equal(MapModule.MAP.secrets.length, 3);
+  // Three v1 chambers plus the four the Phase 7 echo arm added; the point of this check is
+  // that the count comes from the active map, not that the map stops growing.
+  const v1 = MapModule.MAP.secrets.filter((x) => !x.id.startsWith('arm-'));
+  assert.equal(v1.length, 3, 'the three v1 chambers are still declared');
+  assert.ok(MapModule.MAP.secrets.length > v1.length, 'the arm adds its own, and the scene reads them all');
 });
