@@ -598,6 +598,11 @@ async function main() {
       if (type === 'touchEnd') touchStarted = false;
     };
     const pc = [padB.l + padB.w / 2, padB.t + padB.h / 2];
+    // Put him in the middle of the field for this probe: from 0.26 the left wall is only a
+    // few hundredths away, so "he walked left" and "he is standing against the wall" become
+    // the same reading on a slow frame (the last red run reported face -1 at the wall, which
+    // is a pass, not a failure). From the middle, leftward travel is unambiguous.
+    await page.evaluate(() => { DigSite.debug.setStick(0, 0); DigSite.debug.place({ x: 0.5, y: 0.8 }); });
     const m0 = await page.evaluate(() => DigSite.inspect());
     // The cave wall is only a few hundredths past the distance this step asks for, and a slow runner covers that in one or
     // two frames. A sampler inside the page therefore keeps the first frame in which he is past the mark, so the pose is
