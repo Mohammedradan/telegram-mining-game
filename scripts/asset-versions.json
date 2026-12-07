@@ -184,8 +184,8 @@
     "hash": "f666cb1f42e71a30"
   },
   "/adventure/stone-mine-map.js": {
-    "v": 2,
-    "hash": "90f2e8823aa95007"
+    "v": 4,
+    "hash": "bbd69bed0d0fc244"
   },
   "/adventure/iron-mine-map.js": {
     "v": 1,
@@ -212,8 +212,8 @@
     "hash": "72ee38fd3f7966d1"
   },
   "/adventure/stone-mine-rules.js": {
-    "v": 2,
-    "hash": "465d5b67127c6a53"
+    "v": 4,
+    "hash": "cd6e1c356ca41c6e"
   },
   "/adventure/iron-mine-rules.js": {
     "v": 1,
@@ -236,12 +236,12 @@
     "hash": "bc7b0186bca99a0a"
   },
   "/adventure/adventure-renderer.js": {
-    "v": 2,
-    "hash": "ae9c90e04e914619"
+    "v": 4,
+    "hash": "8e8feb4bb34f000b"
   },
   "/adventure/adventure-scene.js": {
-    "v": 3,
-    "hash": "694af7b3855993ff"
+    "v": 4,
+    "hash": "83638388439651be"
   },
   "/mine-world.js": {
     "v": 5,

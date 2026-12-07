@@ -415,7 +415,15 @@ test('P3-A operational sheets: Control Room, Repair Sheet (craft + dispatch), an
   h.fire(h.nodeFor('adv-btn-control'), 'click');
   assert.equal(h.nodeFor('adv-control-sheet').hidden, false);
   assert.equal(scene.paused, true);
-  assert.match(h.nodeFor('adv-ctrl-machines').textContent, /2\/3/);
+  // Phase 7: the world now carries both production lines, so the Control Room counts
+  // every machine and reports the same ratio one broken drill produces.
+  assert.match(h.nodeFor('adv-ctrl-machines').textContent, /^\d+\/\d+/);
+  {
+    const [fine, total] = h.nodeFor('adv-ctrl-machines').textContent.match(/^\d+\/\d+/)[0].split('/').map(Number);
+    assert.equal(total, M.MAP.machines.filter((m) => m.kind !== 'warehouse').length,
+      'every production machine in the world is counted (the warehouse has its own sheet)');
+    assert.equal(total - fine, 1, 'exactly one machine is down');
+  }
   assert.equal(h.nodeFor('adv-ctrl-alert').hidden, false);
 
   // Switch from Control Room to Repair Sheet, craft a spare part, and dispatch the mechanic.

@@ -19,11 +19,13 @@ test('the world is larger than every supported viewport on both axes', () => {
   assert.ok(MAP.height >= 568 * 1.5, 'three floors must not fit in one phone screen');
 });
 
-test('the map declares three distinct floors with their own geometry', () => {
+test('the map declares four distinct floors with their own geometry', () => {
   assert.equal(MAP.levels.surface, MapModule.SURFACE);
   assert.equal(MAP.levels.service, MapModule.SERVICE);
   assert.equal(MAP.levels.vault, MapModule.VAULT);
-  assert.equal(new Set(Object.values(MAP.levels)).size, 3);
+  // Phase 7: the walk added a bottom level under the deep half.
+  assert.equal(MAP.levels.deep, MapModule.DEEP);
+  assert.equal(new Set(Object.values(MAP.levels)).size, 4);
   for (const floor of Object.values(MAP.levels)) {
     const support = MAP.platforms.filter((box) => box.y === floor && (box.kind === 'floor' || box.kind === 'ledge'));
     assert.ok(support.length >= 1, `floor at y=${floor} needs walkable geometry`);
@@ -40,7 +42,9 @@ test('collision exposes solids and one-way ledges separately', () => {
   // east gallery was sealed). Shafts are drawing markers now, and nothing that is not a
   // floor/ledge may sit at deck height across the shaft opening.
   const shafts = MAP.platforms.filter((box) => box.kind === 'lift-shaft' || box.kind === 'drop-shaft');
-  assert.equal(shafts.length, 2, 'both shafts are declared');
+  // The two original shaft markers, plus the deep hall's opening and the drowned fall.
+  assert.equal(shafts.length, 4, 'every shaft is declared');
+  assert.equal(shafts.filter((b) => b.kind === 'lift-shaft').length, 1, 'the one lift has an open shaft');
   for (const shaft of shafts) {
     assert.ok(!solids.some((box) => box.x === shaft.x && box.y === shaft.y), `${shaft.kind} must not be a solid`);
     assert.ok(!ledges.some((box) => box.x === shaft.x && box.y === shaft.y), `${shaft.kind} must not be a ledge`);
@@ -70,6 +74,9 @@ test('closed gates are solid; opening a gate removes its collider', () => {
 
 test('every ladder connects a lower floor to a walkable ledge above it', () => {
   for (const ladder of MAP.ladders) {
+    // The deck may be walked on by an overlapping run of boxes (the deep gallery is split
+    // at the old east wall), so a rail is anchored if any platform of the right height
+    // covers it.
     const top = MAP.platforms.find((box) => box.y === ladder.y && ladder.x + 14 >= box.x && ladder.x + 14 <= box.x + box.w);
     const bottom = Object.values(MAP.levels).some((floor) => floor === ladder.bottom);
     assert.ok(top, `${ladder.id} must end at a platform at y=${ladder.y}`);
@@ -158,13 +165,18 @@ function standable(level, x, y) {
 }
 
 test('every vein, work site and the warehouse are reachable on foot from spawn', (t) => {
-  const level = MapModule.levelFor(MAP, []);
+  // Phase 7 reachability: the deep gates are progression gates, not geography, so the walk
+  // is solved with them open — exactly how a player who has dug the quota walks it. Closed
+  // gates get their own blocking tests (here and in adventure-deep-map.test.js).
+  const level = MapModule.levelFor(MAP, MAP.gates.map((g) => g.id));
   const start = { x: MAP.spawn.x, y: MapModule.SURFACE };
   const key = (x, y) => `${Math.round(x / STEP)}:${Math.round(y / STEP)}`;
   const seen = new Set([key(start.x, start.y)]);
   const queue = [start];
   const reached = [];
-  while (queue.length && reached.length < 5000) {
+  // A 12000px world walks a lot more standing positions than the old gallery; the cap is
+  // a loop guard only, and the required targets are asserted below either way.
+  while (queue.length && reached.length < 20000) {
     const node = queue.shift();
     reached.push(node);
     // Walk sideways along the surface, drop onto anything below, climb ladders.

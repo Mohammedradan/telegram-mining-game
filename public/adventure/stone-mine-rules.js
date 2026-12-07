@@ -241,7 +241,14 @@
       script: {
         seize: { fired: false, resolved: false, at: 0 },
         // Zones without a collapse beat (iron) carry null here; every reader guards on it.
-        rockfall: MAP.rockfall ? { fired: false, resolved: false, at: 0, hp: MAP.rockfall.rubble.hp, dust: 0, warned: false, ...(MAP.rockfall.hazardType === 'steam' ? { shutdown: false } : {}) } : null,
+        rockfall: MAP.rockfall ? {
+          fired: false, resolved: false, at: 0,
+          hp: faceTotalHp(),
+          // Per-segment remaining hits: the wall is data, so a map can add blocks freely.
+          segments: Object.fromEntries(FACE.map((seg) => [seg.id, seg.hp])),
+          dust: 0, warned: false,
+          ...(MAP.rockfall.hazardType === 'steam' ? { shutdown: false } : {}),
+        } : null,
       },
       lastEvents: [],
     };
@@ -415,7 +422,17 @@
       out.script.rockfall.fired = seenRockfall.fired === true;
       out.script.rockfall.resolved = seenRockfall.resolved === true;
       out.script.rockfall.at = clamp(int(seenRockfall.at), 0, 10_000_000);
-      out.script.rockfall.hp = clamp(int(seenRockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp);
+      // Per-segment restore first, then the pool is rebuilt from the segments: a forged or
+      // stale `hp` can never disagree with the wall the solver actually hits.
+      const savedSegments = seenRockfall.segments && typeof seenRockfall.segments === 'object' ? seenRockfall.segments : null;
+      for (const seg of FACE) {
+        const raw = savedSegments ? savedSegments[seg.id] : clamp(int(seenRockfall.hp, faceTotalHp()), 0, seg.hp);
+        out.script.rockfall.segments[seg.id] = clamp(int(raw, seg.hp), 0, seg.hp);
+      }
+      out.script.rockfall.hp = clamp(
+        savedSegments ? Object.values(out.script.rockfall.segments).reduce((a, b) => a + b, 0) : int(seenRockfall.hp, faceTotalHp()),
+        0, faceTotalHp(),
+      );
       out.script.rockfall.dust = clamp(int(seenRockfall.dust), 0, MAP.rockfall.dust.grace);
       out.script.rockfall.warned = seenRockfall.warned === true;
       if (MAP.rockfall.hazardType === 'steam') out.script.rockfall.shutdown = seenRockfall.shutdown === true;
@@ -447,7 +464,15 @@
       mission: { id: s.mission.id, counters: { ...s.mission.counters }, completed: s.mission.completed, claimed: s.mission.claimed },
       script: {
         seize: { fired: !!s.script?.seize?.fired, resolved: !!s.script?.seize?.resolved, at: s.script?.seize?.at || 0 },
-        rockfall: MAP.rockfall && s.script && s.script.rockfall ? { fired: !!s.script.rockfall.fired, resolved: !!s.script.rockfall.resolved, at: s.script.rockfall.at || 0, hp: clamp(int(s.script.rockfall.hp, MAP.rockfall.rubble.hp), 0, MAP.rockfall.rubble.hp), dust: clamp(int(s.script.rockfall.dust), 0, MAP.rockfall.dust.grace), warned: !!s.script.rockfall.warned, ...(MAP.rockfall.hazardType === 'steam' ? { shutdown: s.script.rockfall.shutdown === true } : {}) } : null,
+        rockfall: MAP.rockfall && s.script && s.script.rockfall ? {
+          fired: !!s.script.rockfall.fired, resolved: !!s.script.rockfall.resolved,
+          at: s.script.rockfall.at || 0,
+          hp: clamp(int(s.script.rockfall.hp, faceTotalHp()), 0, faceTotalHp()),
+          segments: Object.fromEntries(FACE.map((seg) => [seg.id, clamp(int(s.script.rockfall.segments && s.script.rockfall.segments[seg.id], seg.hp), 0, seg.hp)])),
+          dust: clamp(int(s.script.rockfall.dust), 0, MAP.rockfall.dust.grace),
+          warned: !!s.script.rockfall.warned,
+          ...(MAP.rockfall.hazardType === 'steam' ? { shutdown: s.script.rockfall.shutdown === true } : {}),
+        } : null,
       },
       stats: { ...s.stats },
     };
@@ -484,8 +509,12 @@
     // It clears only when it is mined through — never by walking, never by reloading.
     const rf = s.script && s.script.rockfall;
     if (MAP.rockfall && rf && rf.fired && !rf.resolved) {
-      const rub = MAP.rockfall.rubble;
-      platforms.push({ x: rub.x, y: rub.y - rub.h, w: rub.w, h: rub.h, kind: 'rubble', rockfall: true });
+      // One body per standing segment: the wall is mined open block by block instead of
+      // vanishing all at once, so the doorway widens exactly as fast as the work.
+      for (const seg of faceSegmentsOf(s)) {
+        if (seg.hp <= 0) continue;
+        platforms.push({ x: seg.x, y: seg.y - seg.h, w: seg.w, h: seg.h, kind: 'rubble', rockfall: true, segment: seg.id });
+      }
     }
     // `downMask` is what teaches the shared kernel how to climb *down* a ladder. It was
     // never set here, so every ladder in the mine was one-way. Task requirement: ladders
@@ -707,6 +736,56 @@
   // unresolved the collapse waits its turn ("one incident at a time"). Everything here is
   // a pure function of state, so a replayed op log lands the rescue on the same tick.
 
+  // ------------------------------------------------ the dig face (variable rock)
+  //
+  // The collapse used to be ONE box with one hp pool. It is now a face made of segments
+  // (`MAP.rockfall.segments`); each segment takes its own hits and disappears when it is
+  // done, so the wall visibly opens block by block. The rules stay byte-for-byte
+  // replayable: the live hp of each segment lives in `s.script.rockfall.segments`, and the
+  // pooled `hp` is always the sum — so every older reader (renderer, dust, tests) keeps a
+  // number that means exactly what it used to.
+  const FACE = (MAP.rockfall && Array.isArray(MAP.rockfall.segments) && MAP.rockfall.segments.length)
+    ? MAP.rockfall.segments
+    : (MAP.rockfall ? [{ id: 'plug', ...MAP.rockfall.rubble }] : []);
+
+  function faceTotalHp() {
+    return FACE.reduce((sum, seg) => sum + Math.max(0, Number(seg.hp) || 0), 0);
+  }
+
+  /** Live segments, left to right, with their remaining hp (0 = fallen away). */
+  function faceSegmentsOf(s) {
+    const live = s.script && s.script.rockfall && s.script.rockfall.segments;
+    return FACE.map((seg) => {
+      const hp = live && Number.isFinite(live[seg.id]) ? live[seg.id] : seg.hp;
+      return { ...seg, hp: Math.max(0, Math.min(seg.hp, hp)) };
+    });
+  }
+
+  /**
+   * The segment the miner's swing lands on.
+   *
+   * Reach is measured against the FACE, not against each block: the miner stands in front
+   * of the wall, and which block his pickaxe lands on is decided by distance. Measuring per
+   * block would have made him walk into the hole after every hit — the opposite of what a
+   * wall of rock does — and it would have changed the reach of the old single-plug beat.
+   */
+  function faceInReach(s) {
+    if (!FACE.length) return null;
+    const p = s.player;
+    const feet = p.y + p.h;
+    const center = p.x + p.w / 2;
+    const rub = MAP.rockfall.rubble;
+    if (Math.abs(feet - rub.y) > 8) return null;
+    if (Math.abs(center - (rub.x + rub.w / 2)) > REACH + rub.w / 2 + 8) return null;
+    let best = null;
+    for (const seg of faceSegmentsOf(s)) {
+      if (seg.hp <= 0) continue;
+      const distance = Math.abs(center - (seg.x + seg.w / 2));
+      if (!best || distance < best.distance) best = { seg, distance };
+    }
+    return best ? best.seg : null;
+  }
+
   function rockfallPending(s) {
     if (!MAP.rockfall) return false;
     const r = s.script && s.script.rockfall;
@@ -719,9 +798,16 @@
     return Object.values(s.machines).filter((machine) => machine.status === 'working').length >= required;
   }
 
-  /** The event target, when the miner stands close enough on the deck line to interact. */
+  /**
+   * The event target, when the miner stands close enough on the deck line to interact.
+   * With a face it returns the concrete segment being struck (which is what the renderer
+   * chips); its x/w still lie inside the envelope every older caller expects.
+   */
   function rockfallInReach(s) {
     if (!rockfallPending(s) || !guardianMachinesReady(s)) return null;
+    const seg = faceInReach(s);
+    if (seg) return seg;
+    // A face mined flat reports the envelope, never null: the beat must still resolve.
     const rub = MAP.rockfall.rubble;
     const p = s.player;
     const feet = p.y + p.h;
@@ -733,16 +819,25 @@
   function doRockfallMining(s) {
     if (!MAP.rockfall) { s.player.mining = null; return; }
     const p = s.player;
-    const rub = MAP.rockfall.rubble;
     if (!rockfallPending(s) || !guardianMachinesReady(s)) { p.mining = null; return; }
-    const feet = p.y + p.h;
-    const center = p.x + p.w / 2;
-    if (Math.abs(feet - rub.y) > 8 || Math.abs(center - (rub.x + rub.w / 2)) > REACH + rub.w + 24) { p.mining = null; return; }
+    // Each swing is bound to one segment (p.mining.segmentId). If that block is already
+    // down, the miner switches to the next standing one without leaving the wall.
+    const target = faceInReach(s);
+    if (!target && p.mining.segmentId) { p.mining.segmentId = null; p.mining.ticks = 0; }
+    if (!target) { p.mining = null; return; }
+    if (p.mining.segmentId !== target.id) { p.mining.segmentId = target.id; p.mining.ticks = 0; }
     p.mining.ticks += 1;
-    if (p.mining.ticks < rub.ticksPerHit) return;
+    if (p.mining.ticks < target.ticksPerHit) return;
     p.mining.ticks = 0;
-    s.script.rockfall.hp -= 1;
-    if (s.script.rockfall.hp > 0) { s.lastEvents.push({ type: 'rubble_chip', hp: s.script.rockfall.hp }); return; }
+    const before = s.script.rockfall.hp;
+    s.script.rockfall.segments[target.id] = Math.max(0, (target.hp || 0) - 1);
+    // The pooled hp is the face's total — recomputed, never decremented blindly, so it can
+    // not drift from the segments across a reload or a replayed op log.
+    s.script.rockfall.hp = Math.max(0, Math.min(before - 1, Object.values(s.script.rockfall.segments).reduce((a, b) => a + b, 0)));
+    if (s.script.rockfall.segments[target.id] === 0) {
+      s.lastEvents.push({ type: 'rubble_segment_down', id: target.id, x: target.x + target.w / 2, y: target.y, hp: s.script.rockfall.hp });
+    }
+    if (s.script.rockfall.hp > 0) { s.lastEvents.push({ type: 'rubble_chip', hp: s.script.rockfall.hp, segment: target.id }); return; }
     // The event target is resolved deterministically: clear the rescue obstruction or defeat the guardian.
     s.script.rockfall.resolved = true;
     s.script.rockfall.dust = 0;
@@ -772,8 +867,11 @@
     }
     const p = s.player;
     const feet = p.y + p.h;
+    // Bounded band: the haze hangs over the collapse and a little west of it, not over the
+    // eleven thousand pixels of newly walkable gallery east of it.
+    const bandEnd = MAP.rockfall.dust.x + (Number(MAP.rockfall.dust.w) || (MAP.width - MAP.rockfall.dust.x));
     const inside = p.grounded && Math.abs(feet - MAP.levels.surface) < 8 &&
-      (p.x + p.w / 2) >= MAP.rockfall.dust.x;
+      (p.x + p.w / 2) >= MAP.rockfall.dust.x && (p.x + p.w / 2) <= bandEnd;
     if (inside) {
       rockfall.dust += 1;
       if (!rockfall.warned && rockfall.dust >= MAP.rockfall.dust.grace / 2) {
@@ -1810,7 +1908,7 @@
     ROBOT_LEVEL_MAX, ROBOT_LEVEL_TICKS, ROBOT_RADIUS_PER_LEVEL,
     freshState, spawnPlayer, hydrate, snapshotOf, step, applyCommand, replay, levelOf,
     onLift, callLift, onCart, callCart, syncCartRider, bagTotal, unloadBag, respawn, machineCommand, assignWorker, recallWorker,
-    rockfallPending, rockfallInReach,
+    rockfallPending, rockfallInReach, faceSegmentsOf, faceTotalHp,
     craftSparePart, wearLimitOf, durabilityPct, powerStats,
     create: factory,
     assignRobot, recallRobot, repairRobot, robotWaypoint, robotLevel, robotRadius,

@@ -1,5 +1,13 @@
 /* Stone Mine world geometry, authored as data.
  *
+ * DEEP EXPANSION (v2): the old east wall used to end the world at 3320 and the whole
+ * mine was one 3400px gallery you stood in front of. The world now continues east of it:
+ * the east gate is the door into a long walk (the flooded gallery), a second lift plaza,
+ * a drowned half with a crystal cave, and a bottom level under all of it. Nothing that
+ * shipped before this expansion moved: every platform, ladder, vein, machine, gate,
+ * checkpoint and secret keeps its exact coordinates, and only new geometry was appended.
+ * The one replacement is the barrier itself — the gate now *is* the east wall.
+ *
  * Coordinates are WORLD PIXELS with y growing downward; the origin is the top-left
  * of the mine, not of the screen. Nothing here depends on a viewport: the renderer
  * and the camera both read this object and know nothing about CSS.
@@ -18,12 +26,15 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 1;
-  const WIDTH = 3400;
-  const HEIGHT = 1180;
+  const VERSION = 2;
+  // Deep expansion: a walkable mine, not a backdrop. The first 3400px are the original
+  // gallery; everything east of it is new rock.
+  const WIDTH = 12000;
+  const HEIGHT = 1500;
   const SURFACE = 340;   // gallery floor: feet stand here
   const SERVICE = 640;   // lower deck floor: machinery and conveyor
-  const VAULT = 940;     // deepest floor: the sealed vault
+  const VAULT = 940;     // deepest floor of the old gallery: the sealed vault
+  const DEEP = 1240;     // bottom level under the new half (reachable by lift or ladder)
 
   // Solid collision boxes. "floor" boxes are full solids; "ledge" boxes are one-way
   // (land on top, jump through from below); "shaft" boxes are drawing markers only.
@@ -38,10 +49,10 @@
     // ---- gallery (surface): ONE continuous deck, end to end ----
     // (Splitting the deck into boxes around the lift dock left 8px seams where a walker
     // had no support; the dock is handled by levelOf() instead, see below.)
-    { x: 0, y: SURFACE, w: WIDTH, h: 90, kind: 'floor' },
-    // East end wall: starts above standing height so it can never be used as a step.
-    { x: 3320, y: 180, w: 80, h: 120, kind: 'wall' },
-    { x: 3320, y: 300, w: 80, h: 40, kind: 'wall' },
+    { x: 0, y: SURFACE, w: 3400, h: 90, kind: 'floor' },
+    // The east end wall of v1 used to stand here (3320..3400) and it is gone: that rock is
+    // the doorway now. `gate-east` at 3300 is the only thing that ever seals this gallery,
+    // and past it the deck keeps going east (see the deep expansion below).
 
     // ---- shafts: drawing markers only, never solids ----
     // Both shafts used to carry a solid "header" box flush with the floor. Because it sat
@@ -72,7 +83,57 @@
     { x: 2590, y: SERVICE, w: 810, h: 90, kind: 'floor' },
 
     // ---- vault level ----
-    { x: 0, y: VAULT, w: WIDTH, h: 120, kind: 'floor' },
+    { x: 0, y: VAULT, w: 3400, h: 120, kind: 'floor' },
+
+    // ================= DEEP EXPANSION — everything below is new rock =================
+    // The old east wall (3320..3400) is gone: the east gate at 3300 is the only thing that
+    // seals the gallery, and past it the deck keeps going. Walking it is the point.
+    // ---- the long gallery: the old deck continues past the gate, straight into the
+    //      new rock (no seam, no step: a miner walks through the open gate and keeps going).
+    { x: 3400, y: SURFACE, w: 3600, h: 90, kind: 'floor' },
+    { x: 7000, y: SURFACE, w: 300, h: 90, kind: 'floor' },
+    // upper timber route across the new gallery, reached only by the new ladders
+    { x: 3180, y: 150, w: 420, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 3600, y: 150, w: 880, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 4480, y: 150, w: 700, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 5180, y: 150, w: 740, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 5920, y: 150, w: 1000, h: 16, kind: 'ledge', route: 'upper' },
+    // gallery ledges (optional exploration, same grammar as the original six)
+    { x: 3980, y: 238, w: 150, h: 18, kind: 'ledge' },
+    { x: 4540, y: 226, w: 140, h: 18, kind: 'ledge' },
+    { x: 5220, y: 244, w: 160, h: 18, kind: 'ledge' },
+    { x: 5980, y: 232, w: 150, h: 18, kind: 'ledge' },
+    { x: 6620, y: 246, w: 150, h: 18, kind: 'ledge' },
+    // service deck continues under the new gallery (machinery, conveyor, second plaza)
+    { x: 3400, y: SERVICE, w: 4490, h: 90, kind: 'floor' },
+    // the deep hall's ceiling opening: open air, a drawing marker, never a solid
+    { x: 6320, y: 200, w: 130, h: 140, kind: 'drop-shaft' },
+
+    // ---- drowned gallery: 7300 -> 12000, the east half of the walk ----
+    { x: 7300, y: SURFACE, w: 4700, h: 90, kind: 'floor' },
+    { x: 6920, y: 150, w: 1280, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 8200, y: 150, w: 960, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 9160, y: 150, w: 900, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 10060, y: 150, w: 900, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 10960, y: 150, w: 940, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 7660, y: 238, w: 150, h: 18, kind: 'ledge' },
+    { x: 8360, y: 228, w: 140, h: 18, kind: 'ledge' },
+    { x: 9080, y: 248, w: 160, h: 18, kind: 'ledge' },
+    { x: 9860, y: 232, w: 150, h: 18, kind: 'ledge' },
+    { x: 10640, y: 246, w: 160, h: 18, kind: 'ledge' },
+    { x: 11400, y: 236, w: 180, h: 18, kind: 'ledge' },
+    // drowned service deck (broken twice by real falls, like the original one)
+    { x: 7300, y: SERVICE, w: 1900, h: 90, kind: 'floor' },
+    { x: 9260, y: SERVICE, w: 2740, h: 90, kind: 'floor' },
+    { x: 8280, y: 200, w: 60, h: 140, kind: 'drop-shaft' },
+    // the bottom level: under both halves of the new mine
+    { x: 3400, y: DEEP, w: 8600, h: 140, kind: 'floor' },
+    // vault level of the new half (a gallery above the bottom, under the flooded deck)
+    { x: 7300, y: VAULT, w: 4700, h: 120, kind: 'floor' },
+
+    // ---- east end: the rock face that ends the world ----
+    { x: 11900, y: 180, w: 100, h: 120, kind: 'wall' },
+    { x: 11900, y: 300, w: 100, h: 40, kind: 'wall' },
   ];
 
   // The lift column occupies x 1240..1370 on every level. Its stops are the three
@@ -97,11 +158,29 @@
   // a real world body (blocks the gallery until mined through) and the dust beyond it is a
   // real hazard (lingering exposure overcomes the miner). One incident at a time: while the
   // seize is unresolved, the collapse waits.
+  //
+  // The plug is a FACE, not a single box: `segments` describes each block of rock
+  // (position, size and how many hits it takes). `rubble` stays as the face's envelope so
+  // every existing reader — the renderer's dust zone, the worker's position, the tests —
+  // keeps a stable identity. A segment at 0 hp is gone; the passage opens when the last
+  // one falls. Adding a segment is a data edit, not a rule edit.
   const ROCKFALL = {
     id: 'rockfall-1',
     title: 'انهيار صخري',
-    rubble: { x: 3010, y: SURFACE, w: 70, h: 96, hp: 4, ticksPerHit: 20 },
-    dust: { x: 2880, grace: 240, decay: 3 },   // exposure ticks (4s at 60Hz) tolerated while pending
+    // Envelope = the whole face (segment spans are inside it, never past it).
+    rubble: { x: 3010, y: SURFACE, w: 94, h: 96, hp: 4, ticksPerHit: 20 },
+    // Four blocks, four swings: the pooled hp stays 4 (the face's total is what the old
+    // plug's was), so every existing rule, save and test reads the same number as before.
+    segments: [
+      { id: 'plug-west', x: 3010, y: SURFACE, w: 24, h: 96, hp: 1, ticksPerHit: 20 },
+      { id: 'plug-mid-w', x: 3034, y: SURFACE, w: 24, h: 96, hp: 1, ticksPerHit: 20 },
+      { id: 'plug-mid-e', x: 3058, y: SURFACE, w: 24, h: 96, hp: 1, ticksPerHit: 20 },
+      { id: 'plug-east', x: 3082, y: SURFACE, w: 22, h: 96, hp: 1, ticksPerHit: 20 },
+    ],
+    // The dust line is a BAND, not "everything east of x": with a 12000px world, a one-sided
+    // zone would have poisoned the whole new usable half. `w` is bounded and the rules clamp
+    // exposure to it (the original 2880..3400 stretch plus the collapse itself).
+    dust: { x: 2880, w: 520, grace: 240, decay: 3 },   // exposure ticks (4s at 60Hz) tolerated while pending
     worker: { id: 'stranded-scout', name: 'فواز', x: 3120, y: SURFACE },
   };
 
@@ -123,6 +202,22 @@
     { id: 'ladder-vault-w', x: 240, y: SERVICE, bottom: VAULT },
     { id: 'ladder-vault-e', x: 2400, y: SERVICE, bottom: VAULT },
     { id: 'ladder-surface-e', x: 2990, y: 150, bottom: SURFACE },
+    // ---- deep expansion ----
+    { id: 'ladder-deep-a', x: 3900, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-b', x: 4700, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-c', x: 5500, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-d', x: 6600, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-e', x: 7550, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-f', x: 8800, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-g', x: 10300, y: 150, bottom: SURFACE },
+    { id: 'ladder-deep-h', x: 11400, y: 150, bottom: SURFACE },
+    // vertical connections between the new floors (service <-> vault <-> bottom)
+    { id: 'ladder-deep-service-w', x: 4100, y: SERVICE, bottom: DEEP },
+    { id: 'ladder-deep-service-e', x: 7600, y: SERVICE, bottom: DEEP },
+    { id: 'ladder-deep-service-f', x: 9500, y: SERVICE, bottom: DEEP },
+
+    { id: 'ladder-deep-vault-w', x: 7400, y: VAULT, bottom: DEEP },
+    { id: 'ladder-deep-vault-e', x: 11500, y: VAULT, bottom: DEEP },
   ];
 
   const ROOMS = [
@@ -133,6 +228,12 @@
     { id: 'vault', name: 'القبو المسدود', x: 0, y: 940, w: 2560, h: 240 },
     { id: 'sanctuary', name: 'منجم العزلة', x: 2560, y: 740, w: 840, h: 440 },
     { id: 'cache', name: 'المخبأ الجانبي', x: 3080, y: 236, w: 240, h: 104 },
+    // ---- deep expansion ----
+    { id: 'deep-gallery', name: 'المعرض الطويل', x: 3700, y: 0, w: 3600, h: DEEP },
+    { id: 'deep-plaza', name: 'ساحة المصعد العميق', x: 6300, y: 0, w: 700, h: DEEP },
+    { id: 'flooded', name: 'المعرض المغمور', x: 7300, y: 0, w: 2100, h: DEEP },
+    { id: 'crystal-cave', name: 'كهف البلور', x: 9400, y: 0, w: 2600, h: DEEP },
+    { id: 'bottom', name: 'قاع المنجم', x: 3700, y: DEEP, w: 8300, h: 260 },
   ];
 
   // Ore veins: fixed identities, world positions and server-side amounts.
@@ -151,6 +252,21 @@
     // Deep secluded chamber at the eastern end of the vault: accessible to the miner, crew, and drill robot.
     { id: 'shelf-isolated-1', ore: 'gold', x: 2740, y: VAULT, hardness: 6, amount: 140, tool: 'pickaxe', route: 'sanctuary', crewOnly: true, sanctuary: true },
     { id: 'vein-isolated-1',  ore: 'gold', x: 2940, y: VAULT, hardness: 6, amount: 18,  tool: 'pickaxe', route: 'sanctuary', sanctuary: true },
+    // ---- deep expansion: the walk is what makes these veins worth the trip ----
+    // Crew shelves (machines, not the bag) and player veins with real spacing between them.
+    { id: 'deep-shelf-w', ore: 'copper', x: 4380, y: SURFACE, hardness: 2, amount: 90, tool: 'pickaxe', route: 'deep-gallery', crewOnly: true },
+    { id: 'deep-shelf-e', ore: 'iron', x: 10380, y: SURFACE, hardness: 3, amount: 90, tool: 'pickaxe', route: 'crystal-cave', crewOnly: true },
+    { id: 'deep-copper-1', ore: 'copper', x: 3900, y: SURFACE, hardness: 3, amount: 14, tool: 'pickaxe', route: 'deep-gallery' },
+    { id: 'deep-copper-2', ore: 'copper', x: 4980, y: SURFACE, hardness: 3, amount: 14, tool: 'pickaxe', route: 'deep-gallery' },
+    { id: 'deep-iron-1', ore: 'iron', x: 5620, y: SURFACE, hardness: 5, amount: 12, tool: 'pickaxe', route: 'deep-gallery' },
+    { id: 'deep-iron-2', ore: 'iron', x: 6900, y: SURFACE, hardness: 5, amount: 12, tool: 'pickaxe', route: 'deep-plaza' },
+    { id: 'deep-gold-1', ore: 'gold', x: 6200, y: SERVICE, hardness: 6, amount: 10, tool: 'drill', route: 'deep-plaza' },
+    { id: 'deep-gold-2', ore: 'gold', x: 7900, y: SURFACE, hardness: 7, amount: 8, tool: 'drill', route: 'flooded', requires: 'deep-gate-flooded' },
+    { id: 'deep-crystal-1', ore: 'crystal', x: 9500, y: SURFACE, hardness: 8, amount: 6, tool: 'drill', route: 'crystal-cave', requires: 'deep-gate-flooded' },
+    { id: 'deep-crystal-2', ore: 'crystal', x: 11280, y: SURFACE, hardness: 8, amount: 7, tool: 'drill', route: 'crystal-cave', requires: 'deep-gate-crystal' },
+    // The bottom: the deepest, cheapest-to-stand-at ore in the world, behind the last gate.
+    { id: 'deep-gold-3', ore: 'gold', x: 8600, y: DEEP, hardness: 9, amount: 16, tool: 'drill', route: 'bottom', requires: 'deep-gate-bottom' },
+    { id: 'deep-crystal-3', ore: 'crystal', x: 11480, y: DEEP, hardness: 9, amount: 16, tool: 'drill', route: 'bottom', requires: 'deep-gate-bottom' },
   ];
 
   // Machines on the service deck: the approved production chain
@@ -160,6 +276,11 @@
     { id: 'conveyor-1', kind: 'conveyor', x: 1290, y: SERVICE - 34, w: 620, h: 34, energy: 1, rateTicks: 60, capacity: 8 },
     { id: 'cart-1', kind: 'cart', x: 1930, y: SERVICE - 46, w: 88, h: 46, capacity: 8 },
     { id: 'warehouse-1', kind: 'warehouse', x: 2180, y: SERVICE, w: 150, h: 110, capacity: 240 },
+    // ---- deep expansion: a second line, fed by the deep shelves ----
+    { id: 'deep-drill-1', kind: 'drill', x: 6040, y: SERVICE, w: 96, h: 84, energy: 5, rateTicks: 260, buffer: 6 },
+    { id: 'deep-conveyor-1', kind: 'conveyor', x: 6160, y: SERVICE - 34, w: 2600, h: 34, energy: 1, rateTicks: 60, capacity: 10 },
+    { id: 'deep-cart-1', kind: 'cart', x: 8900, y: SERVICE - 46, w: 88, h: 46, capacity: 10 },
+    { id: 'deep-warehouse-1', kind: 'warehouse', x: 10100, y: SERVICE, w: 170, h: 110, capacity: 480 },
   ];
 
   // Where a worker can stand and what they may be sent to do.
@@ -171,6 +292,13 @@
     { id: 'site-operator', x: 1226, y: SERVICE, task: 'operate', machine: 'drill-1', label: 'تشغيل الحفارة' },
     { id: 'site-repair-drill', x: 1252, y: SERVICE, task: 'repair', machine: 'drill-1', label: 'ورشة صيانة الحفارة' },
     { id: 'site-isolated-mine', x: 2740, y: VAULT, task: 'mine', deposit: 'shelf-isolated-1', spawnHome: Object.freeze({ x: 1180, y: SURFACE }), label: 'التنقيب في منجم العزلة' },
+    // ---- deep expansion ----
+    { id: 'site-deep-mine-w', x: 4380, y: SURFACE, task: 'mine', deposit: 'deep-shelf-w', label: 'رفّ الخام الغربي' },
+    { id: 'site-deep-mine-e', x: 10380, y: SURFACE, task: 'mine', deposit: 'deep-shelf-e', label: 'رفّ الخام الشرقي' },
+    { id: 'site-deep-haul-a', x: 6180, y: SERVICE, task: 'haul', deposit: 'deep-gold-1', label: 'نقل خام المسار العميق' },
+    { id: 'site-deep-operator', x: 6086, y: SERVICE, task: 'operate', machine: 'deep-drill-1', label: 'تشغيل حفارة الأعماق' },
+    { id: 'site-deep-repair', x: 6112, y: SERVICE, task: 'repair', machine: 'deep-drill-1', label: 'صيانة حفارة الأعماق' },
+    { id: 'site-deep-bottom', x: 8600, y: DEEP, task: 'mine', deposit: 'deep-gold-3', spawnHome: Object.freeze({ x: 6400, y: SURFACE }), label: 'التنقيب في القاع', requires: 'deep-gate-bottom' },
   ];
 
   // Robot dock: the charging and maintenance bay on the service deck, in the free slot
@@ -178,6 +306,8 @@
   // serviced here; the pad plate doubles as a charging pole in the renderer.
   // Placed within reach of every service site by design (assignment enforces radius).
   const ROBOT_DOCK = { id: 'robot-dock', x: 2028, y: SERVICE, w: 96, h: 78, label: 'رصيف الروبوتات' };
+  // A second pad out east, so the deep robots have a home that is not the old deck.
+  const ROBOT_DOCK_DEEP = { id: 'robot-dock-deep', x: 9410, y: SERVICE, w: 96, h: 78, label: 'رصيف روبوتات الأعماق' };
 
   // Robot roster. Each robot is bound to one allowed job; assignment enforces it.
   // `home` is where it charges; `radius` is the maximum distance from home to a site
@@ -187,12 +317,22 @@
     { id: 'robot-1', kind: 'drill-assist', label: 'روبوت الحفر', allowed: Object.freeze(['mine']), home: Object.freeze({ x: 2038, y: SERVICE }), radius: 900 },
     { id: 'robot-2', kind: 'hauler', label: 'روبوت النقل', allowed: Object.freeze(['haul']), home: Object.freeze({ x: 2068, y: SERVICE }), radius: 900 },
     { id: 'robot-3', kind: 'mechanic-bot', label: 'روبوت الصيانة', allowed: Object.freeze(['repair']), home: Object.freeze({ x: 2098, y: SERVICE }), radius: 900 },
+    // Phase 7 note: the deep half deliberately ships NO extra robots. A wider mine must
+    // not become free extra labour — the same three units serve it, and their radius keeps
+    // them (and their cost) exactly where they were.
   ];
 
   // Sealed passages: world objects that block movement until the gate opens.
   const GATES = [
     { id: 'gate-east', name: 'بوابة الممر الشرقي', x: 3300, y: 180, w: 24, h: 160, requires: { objective: 'mine-copper' } },
     { id: 'gate-deep', name: 'بوابة القبو', x: 2460, y: SERVICE - 300, w: 24, h: 300, requires: { objective: 'deliver-ore' } },
+    // ---- deep expansion: the walk is gated by what the miner has already dug ----
+    // The old east gate is now the door to the whole new world (mine-copper, unchanged).
+    // These three sit further along it, each on a counter the server already keeps, so no
+    // new server field and no client flag can open them.
+    { id: 'deep-gate-flooded', name: 'بوابة المعرض المغمور', x: 7260, y: SURFACE - 180, w: 24, h: 180, requires: { counter: 'iron', min: 6 } },
+    { id: 'deep-gate-crystal', name: 'بوابة كهف البلور', x: 9380, y: SURFACE - 180, w: 24, h: 180, requires: { counter: 'crystal', min: 5 } },
+    { id: 'deep-gate-bottom', name: 'بوابة القاع', x: 6200, y: DEEP - 260, w: 24, h: 260, requires: { counter: 'delivered', min: 12 } },
   ];
 
   // Checkpoint markers. `entry` is the old single save; the rest are way points a returning
@@ -206,6 +346,12 @@
     { id: 'vault-w', name: 'القبو الغربي', x: 240, y: VAULT, room: 'vault', radius: 70 },
     // East gallery, before the dust line: a safe return point for the rescue chain.
     { id: 'east-depot', name: 'مستودع الممر الشرقي', x: 2660, y: SURFACE, room: 'east', radius: 70 },
+    // ---- deep expansion: one way point per leg of the new walk ----
+    { id: 'deep-gallery', name: 'منتصف المعرض الطويل', x: 5200, y: SURFACE, room: 'deep-gallery', radius: 90 },
+    { id: 'deep-plaza', name: 'ساحة المصعد العميق', x: 6385, y: SURFACE, room: 'deep-plaza', radius: 90 },
+    { id: 'flooded-line', name: 'خط الغرق', x: 7390, y: SURFACE, room: 'flooded', radius: 90 },
+    { id: 'crystal-cave', name: 'مدخل كهف البلور', x: 9460, y: SURFACE, room: 'crystal-cave', radius: 90 },
+    { id: 'bottom-w', name: 'قاع المنجم الغربي', x: 6300, y: DEEP, room: 'bottom', radius: 90 },
   ];
 
   const INTERACTABLES = [
@@ -213,6 +359,9 @@
     { id: 'cart-call', kind: 'cart', x: RAIL.stops[1], y: SURFACE, label: 'نداء العربة' },
     { id: 'warehouse-panel', kind: 'warehouse', x: 2255, y: SERVICE, label: 'لوحة المخزن' },
     { id: 'drill-panel', kind: 'machine', x: 1228, y: SERVICE, label: 'لوحة الحفارة' },
+    // ---- deep expansion ----
+    { id: 'deep-drill-panel', kind: 'machine', x: 6088, y: SERVICE, label: 'لوحة حفارة الأعماق' },
+    { id: 'deep-warehouse-panel', kind: 'warehouse', x: 10185, y: SERVICE, label: 'لوحة مخزن الأعماق' },
   ];
 
   // Optional discoveries: found by walking up to them and pressing interact. They grant
@@ -223,6 +372,12 @@
     { id: 'cache-west', name: 'صندوق العوارض', x: 500, y: 150, label: 'بين العوارض القديمة', radius: 80 },
     { id: 'cache-east', name: 'كيس الحبال', x: 2970, y: 150, label: 'نسيه عمّال السقف', radius: 80 },
     { id: 'map-vault', name: 'خريطة المنجم', x: 620, y: VAULT, label: 'لوحة القبو المفقودة', radius: 90 },
+    // ---- deep expansion: rewards are discovery only, never ore ----
+    { id: 'deep-cache-bridge', name: 'صندوق الجسر', x: 3980, y: 238, label: 'بين عوارض الجسر الخشبي', radius: 80 },
+    { id: 'deep-cache-plaque', name: 'لوحة الفريق الأول', x: 5920, y: 150, label: 'على عارضة الممر العلوي', radius: 80 },
+    { id: 'deep-cache-well', name: 'بئر المسّاحين', x: 7550, y: 150, label: 'بئر قديم خلف السلم', radius: 90 },
+    { id: 'deep-cache-water', name: 'صندوق الغوّاص', x: 10640, y: 246, label: 'غارق في المعرض المغمور', radius: 90 },
+    { id: 'deep-cache-vein', name: 'خريطة العرق الأعمق', x: 11480, y: DEEP - 60, label: 'منقوشة على صخر القاع', radius: 90 },
   ];
 
   const MISSION = {
@@ -337,12 +492,15 @@
     subtitle: 'الطبقة الأولى',
     width: WIDTH,
     height: HEIGHT,
-    levels: Object.freeze({ surface: SURFACE, service: SERVICE, vault: VAULT }),
+    levels: Object.freeze({ surface: SURFACE, service: SERVICE, vault: VAULT, deep: DEEP }),
     spawn: Object.freeze(SPAWN),
     platforms: Object.freeze(PLATFORMS.map(Object.freeze)),
     ladders: Object.freeze(LADDERS.map(Object.freeze)),
     lift: Object.freeze(LIFT),
     rail: Object.freeze(RAIL),
+    // Phase 7 deliberately ships ONE lift and ONE rail: the rules drive exactly one of
+    // each, and a second decorative cabin that could not be boarded would be a lie. The
+    // deep half is crossed on foot and by the tested ladders below.
     rockfall: Object.freeze(ROCKFALL),
     rooms: Object.freeze(ROOMS.map(Object.freeze)),
     deposits: Object.freeze(DEPOSITS.map(Object.freeze)),
@@ -350,6 +508,7 @@
     crewSites: Object.freeze(CREW_SITES.map(Object.freeze)),
     robots: Object.freeze(ROBOTS),
     robotDock: Object.freeze(ROBOT_DOCK),
+    robotDockDeep: Object.freeze(ROBOT_DOCK_DEEP),
     gates: Object.freeze(GATES.map(Object.freeze)),
     checkpoints: Object.freeze(CHECKPOINTS.map(Object.freeze)),
     interactables: Object.freeze(INTERACTABLES.map(Object.freeze)),
@@ -358,7 +517,7 @@
   });
 
   return Object.freeze({
-    VERSION, WIDTH, HEIGHT, SURFACE, SERVICE, VAULT,
+    VERSION, WIDTH, HEIGHT, SURFACE, SERVICE, VAULT, DEEP,
     MAP, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
     roomAt, gateById, depositById, machineById, siteById, clamp,
   });

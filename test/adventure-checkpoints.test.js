@@ -17,9 +17,20 @@ const placeAt = (s, cp) => {
 };
 const settle = (s, ticks = 6) => { for (let i = 0; i < ticks; i++) Sim.step(s, 0); };
 
-test('the mine ships four checkpoints: the entry plus three way points', () => {
-  assert.deepEqual(M.MAP.checkpoints.map((c) => c.id), ['entry', 'lift-base', 'vault-w', 'east-depot']);
+test('the mine ships the original four checkpoints plus one way point per deep leg', () => {
+  // Phase 7 keeps the original four first (ids and order unchanged: an old save restores
+  // exactly where it did) and appends the deep walk's way points after them.
+  assert.deepEqual(M.MAP.checkpoints.slice(0, 4).map((c) => c.id), ['entry', 'lift-base', 'vault-w', 'east-depot']);
+  assert.deepEqual(M.MAP.checkpoints.map((c) => c.id), [
+    'entry', 'lift-base', 'vault-w', 'east-depot',
+    'deep-gallery', 'deep-plaza', 'flooded-line', 'crystal-cave', 'bottom-w',
+  ]);
   assert.equal(M.MAP.checkpoints[0].id, 'entry', 'entry stays first');
+  // Every way point sits on a real floor and inside the world.
+  for (const cp of M.MAP.checkpoints) {
+    assert.ok(Object.values(M.MAP.levels).includes(cp.y), `${cp.id} stands on a declared floor`);
+    assert.ok(cp.x > 0 && cp.x < M.MAP.width, `${cp.id} is inside the world`);
+  }
   // The east way point must sit before the dust line or a dust death would respawn inside it.
   assert.ok(CP('east-depot').x < M.MAP.rockfall.dust.x, 'east-depot is upstream of the dust line');
 });
