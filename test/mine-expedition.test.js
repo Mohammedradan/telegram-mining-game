@@ -206,3 +206,17 @@ test('upgrade backdrop stays above fixed mining controls and machine console', (
   assert.match(html, /href="\/clicker\.css\?v=\d+"/,
     'the stacking fix must be loaded by the current stylesheet version');
 });
+
+test('v22 mobile portrait and short-landscape rules declutter the cave field and anchor controls inside #click-area', () => {
+  const v22 = css.slice(css.indexOf('/* ===== V22:'));
+  assert.ok(v22.length > 0, 'v22 responsive declutter section exists');
+  assert.match(v22, /body\.ck-cave #ck-world:has\(> \.mhw-scene\) \.ck-mine-set > \.ck-expedition-route[\s\S]*?opacity:\s*0\s*!important;/,
+    'redundant decorative overlays step aside when the live hub scene is mounted');
+  assert.match(v22, /@media \(orientation: landscape\) and \(max-height: 560px\)[\s\S]*?body\.ck-cave \.ck-hud \.ck-fullscreen-toggle span \{\s*display: none !important;\s*\}/,
+    'short-landscape phones hide the fullscreen text label so it cannot overflow onto the sound button');
+  assert.match(v22, /@media \(orientation: landscape\) and \(max-height: 560px\)[\s\S]*?body\.ck-cave #ck-stage \.ck-dig \{[^}]*right: 8px !important;[^}]*bottom: 8px !important;/s,
+    'short-landscape phones reset #ck-dig to the field corner instead of inheriting the 286px desktop offset');
+  assert.match(v22, /@media \(max-width: 520px\) and \(orientation: portrait\)[\s\S]*?body\.ck-cave #ck-stage \.ck-machine-console \{[^}]*top: 4px !important;[^}]*left: 6px !important;/s,
+    'portrait phones keep the machine console anchored in the top-left corner of #ck-world rather than over the miner');
+});
+
