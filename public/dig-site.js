@@ -218,6 +218,8 @@
     // المخرج صار حائطاً: نُلغي عدّ العبور كي لا يتضخّم سجلّ الرحلة بلمسات متكرّرة على البوابة
     mineWorld.transitions = Math.max(0, Math.floor(num(mineWorld.transitions, 0)) - 1);
     mineWorld.mode = 'mine';
+    // نُبقي المعدّن على الممر العلوي نفسه؛ MineWorld.step كان قد أنزله إلى الطابق السفلي
+    // حين فتح المخرج، فكان يبدأ المشي داخله في تلك اللقطة ويستدير بعكس اتجاه اللاعب.
     mineWorld.floor = 'upper';
     mineWorld.climbing = false;
     mineWorld.routeProgress = 0;

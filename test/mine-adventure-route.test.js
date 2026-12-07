@@ -45,7 +45,7 @@ test('mine exits never start an overland walk in the simplified screen', () => {
   assert.match(world, /state\.lastExit='arrive-forward'; miner\.x=band\.x0/);
   // … ودج-سايت يلغي أي وضع overland فوراً ويعيد المعدّن إلى كهفه بالطابق العلوي
   assert.match(digSite, /function stepCave\(steer, dt\) \{/);
-  assert.match(digSite, /mineWorld\.mode = 'mine';\s*\n\s*mineWorld\.floor = 'upper';/);
+  assert.match(digSite, /mineWorld\.mode = 'mine';[\s\S]{0,400}?mineWorld\.floor = 'upper';/);
   assert.match(digSite, /worldState\.mode = 'mine';/);
   assert.match(digSite, /worldState\.routeProgress = 0;/);
   assert.match(digSite, /if \(traversal\.transition === 'arrive'\)/);

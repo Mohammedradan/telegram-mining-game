@@ -110,7 +110,7 @@ test('the cave exit keeps the miner in his cave: the overland rules stay pure an
   assert.match(world, /function moveOverland\(/, 'the connected-route rules still exist');
   // لكن الشاشة تلغي وضع overland فوراً وتعيد المعدّن إلى الطابق العلوي من الكهف نفسه
   assert.match(dig, /function stepCave\(steer, dt\)/);
-  assert.match(dig, /mineWorld\.mode = 'mine';\s*\n\s*mineWorld\.floor = 'upper';/);
+  assert.match(dig, /mineWorld\.mode = 'mine';[\s\S]{0,400}?mineWorld\.floor = 'upper';/);
   assert.match(dig, /worldState\.mode = 'mine';/, 'a saved session never restores an overland mode');
   assert.equal(/routeObstacles|routeSegment/.test(dig), false, 'the screen no longer draws obstacles or segments');
 });

@@ -909,6 +909,9 @@ test('the cave exit stays a cave: the mini overland walk is gone, the miner keep
     assert.equal(after.mine.routeProgress,0,'no route progress is recorded');
     assert.equal(after.keys.r,false); assert.equal(after.digHeld,true,'the dig input is the player’s own, not a stuck travel key');
     assert.equal(after.mine.transitions,0,'a repeated exit push is not counted as a cave crossing');
+    // The cancelled crossing must not turn the miner around in the frame it was rejected: the
+    // pushed-into exit leaves him facing the wall he walked into (never the opposite direction).
+    assert.equal(after.miner.face,-1,'the cancelled walk keeps him facing the exit he pushed into');
     // Pushing into the exit again and again never switches mines or starts a walk.
     for (let i=0;i<6;i++) { ds.debug.place({x:ds.inspect().band.x1,y:.4}); ds.debug.setStick(1,0); ds.debug.step(.05,4); }
     ds.debug.setStick(0,0);
