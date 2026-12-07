@@ -890,7 +890,7 @@ test('key releases clear held movement and dig after focus or modifier changes',
   });
 });
 
-test('cave exit opens a walkable landscape; arrival requires traversing it and grants no mining swings', () => {
+test('the cave exit stays a cave: the mini overland walk is gone, the miner keeps his ore and no travel swings land', () => {
   withSite({}, ({ ds, swings }) => {
     for (let n=0;n<3;n++) { ds.debug.setRock({x:.5,y:.8},1); ds.onTap({}); }
     ds.onTab('mining');
@@ -898,24 +898,28 @@ test('cave exit opens a walkable landscape; arrival requires traversing it and g
     ds.debug.setStick(0,-1); ds.debug.step(.05); ds.debug.setStick(0,0);
     assert.equal(ds.inspect().mine.floor,'upper');
     const mineIndex=ds.inspect().mine.index;
+    // Upper tunnel: walking right into the (now cleared) exit no longer starts a walk between mines.
     ds.debug.place({x:ds.inspect().band.x1,y:.4});
     ds.debug.setKey('r',true); ds.debug.setDig(true); ds.debug.step(.05);
-    assert.equal(ds.inspect().mine.mode,'overland');
-    assert.equal(ds.inspect().mine.index,mineIndex,'leaving the cave does not change the destination immediately');
-    assert.equal(ds.inspect().keys.r,false); assert.equal(ds.inspect().digHeld,false);
-    assert.equal(ds.inspect().swing,'idle');
-    const outdoorPosition={...ds.inspect().miner};
-    ds.debug.setDig(true); ds.debug.step(.1,5); ds.debug.setDig(false);
-    assert.equal(ds.inspect().miner.x,outdoorPosition.x,'dig-to-rock auto-approach is disabled on the route');
-    assert.equal(ds.inspect().miner.y,outdoorPosition.y);
-    assert.equal(swings.length,0,'even a held dig input cannot call the economy hook outdoors');
-    ds.debug.setStick(0,-1); ds.debug.step(.1,5);
-    ds.debug.setStick(0,1); ds.debug.step(.1,2); // thread between the steam vent and boulder lines
-    ds.debug.setStick(-1,0); ds.debug.step(.1,25);
-    ds.debug.setStick(0,-1); ds.debug.step(.1,10); // walk above the boulder cluster
-    ds.debug.setStick(-1,0); ds.debug.step(.1,25);
-    assert.equal(ds.inspect().mine.index,mineIndex+1,'the next cave is reached only after walking the route: '+JSON.stringify({mine:ds.inspect().mine,miner:ds.inspect().miner,band:ds.inspect().band}));
+    ds.debug.setKey('r',false);
+    const after=ds.inspect();
+    assert.equal(after.mine.mode,'mine','the simplified screen never enters an overland mode');
+    assert.equal(after.mine.index,mineIndex,'leaving the cave does not change the destination');
+    assert.equal(after.mine.floor,'upper','the miner stays on the upper landing of the same cave');
+    assert.equal(after.mine.routeProgress,0,'no route progress is recorded');
+    assert.equal(after.keys.r,false); assert.equal(after.digHeld,true,'the dig input is the player’s own, not a stuck travel key');
+    assert.equal(after.mine.transitions,0,'a repeated exit push is not counted as a cave crossing');
+    // Pushing into the exit again and again never switches mines or starts a walk.
+    for (let i=0;i<6;i++) { ds.debug.place({x:ds.inspect().band.x1,y:.4}); ds.debug.setStick(1,0); ds.debug.step(.05,4); }
+    ds.debug.setStick(0,0);
+    assert.equal(ds.inspect().mine.mode,'mine','repeated exit pushes stay in the cave');
+    assert.equal(ds.inspect().mine.index,mineIndex,'and never change the destination');
+    assert.equal(ds.inspect().mine.routeProgress,0);
+    // Going back down to the lower landing keeps the same cave and the same rules.
+    ds.debug.place({x:0.84,y:0.4});
+    ds.debug.setStick(0,1); ds.debug.step(.1,10);
+    assert.equal(ds.inspect().mine.floor,'lower');
     assert.equal(ds.inspect().mine.mode,'mine');
-    assert.equal(swings.length,0,'travel cannot produce economic mining hits');
   });
 });
+

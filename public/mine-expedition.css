@@ -164,11 +164,8 @@ body.ck-cave .ck-actions {
   padding: 1px 4px 3px !important;
   pointer-events: auto;
 }
-body.ck-cave .ck-go { flex: 1 1 0; min-width: 0; min-height: 44px !important; padding: 4px 9px !important; border-radius: 13px !important; }
-body.ck-cave .ck-go-text b { font-size: 13px !important; }
-body.ck-cave .ck-go-text small { display: none !important; }
-body.ck-cave .ck-go-icon { width: 20px !important; height: 20px !important; }
-body.ck-cave .ck-boost { flex: 0 0 clamp(68px, 24vw, 96px); min-height: 44px !important; padding: 4px 7px !important; border-radius: 13px !important; }
+
+body.ck-cave .ck-boost { flex: 1 1 auto; min-width: 0; min-height: 44px !important; padding: 4px 9px !important; border-radius: 13px !important; }
 body.ck-cave .ck-boost-label { font-size: 11px !important; }
 body.ck-cave .ck-boost-time { font-size: 9px !important; }
 
@@ -231,87 +228,7 @@ body.ck-cave .ck-fullscreen-toggle { display: inline-flex; }
 .ck-fullscreen-toggle:focus-visible { outline: 3px solid rgba(255, 232, 154, .9); outline-offset: 2px; }
 body.ck-fullscreen-toggle-wide .ck-fullscreen-toggle span { display: inline; }
 
-/* ---------- لوحات الاستكشاف: خريطة وأهداف قابلة للطي ---------- */
-.ck-expedition-rail {
-  position: absolute;
-  z-index: 23;
-  left: calc(8px + env(safe-area-inset-left, 0px));
-  top: calc(52px + env(safe-area-inset-top, 0px));
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: min(228px, 56vw);
-  pointer-events: none;
-}
-.ck-expedition-sheet {
-  width: 100%;
-  overflow: hidden;
-  border: 1px solid rgba(242, 194, 91, .42);
-  border-radius: 13px;
-  color: #f7e7ba;
-  background: linear-gradient(160deg, rgba(16, 25, 43, .78), rgba(5, 8, 18, .84));
-  box-shadow: 0 7px 18px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .08);
-  backdrop-filter: blur(9px);
-  pointer-events: auto;
-}
-.ck-expedition-sheet summary {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 4px 7px;
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
-}
-.ck-expedition-sheet summary::-webkit-details-marker { display: none; }
-.ck-expedition-sheet summary > .ui-icon { width: 18px; height: 18px; color: #ffd36b; }
 .ck-sheet-title { overflow: hidden; font-size: 10px; font-weight: 900; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.ck-expedition-sheet summary small,
-.ck-goals-count { max-width: 74px; overflow: hidden; color: #9fc9dc; font-size: 8px; font-weight: 800; line-height: 1.15; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
-.ck-goals-count { color: #ffd36b; font-variant-numeric: tabular-nums; }
-.ck-expedition-sheet summary::after { content: ""; grid-column: 1 / -1; height: 1px; margin-top: 3px; background: linear-gradient(90deg, transparent, rgba(255, 215, 128, .34), transparent); }
-.ck-map-body,
-.ck-goals-list { max-height: clamp(120px, 31vh, 250px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 211, 107, .35) transparent; border-top: 1px solid rgba(255, 255, 255, .06); }
-.ck-map-list,
-#ck-map-list,
-#ck-goals-list { margin: 0; padding: 5px; list-style: none; }
-.ck-map-node {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 5px;
-  min-height: 31px;
-  padding: 4px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  color: #cdd9e5;
-}
-.ck-map-node + .ck-map-node { margin-top: 3px; }
-.ck-map-node.is-current { border-color: rgba(255, 215, 113, .62); color: #fff4c7; background: rgba(118, 78, 18, .25); box-shadow: 0 0 12px rgba(255, 198, 80, .13); }
-.ck-map-node.is-open { color: #b9f0cf; background: rgba(20, 79, 49, .14); }
-.ck-map-node.is-locked { opacity: .43; filter: grayscale(.7); }
-.ck-map-index { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 8px; font-weight: 900; opacity: .9; }
-.ck-map-copy { min-width: 0; }
-.ck-map-copy b,
-.ck-map-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ck-map-copy b { font-size: 8.5px; line-height: 1.25; }
-.ck-map-copy small { color: #8da8b8; font-size: 7px; line-height: 1.25; }
-.ck-map-state { color: inherit; font-size: 7px; font-weight: 900; }
-
-.ck-goal { display: grid; grid-template-columns: 19px minmax(0, 1fr); gap: 6px; align-items: start; padding: 5px 3px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
-.ck-goal:last-child { border-bottom: 0; }
-.ck-goal-check { display: grid; place-items: center; width: 17px; height: 17px; margin-top: 1px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 50%; color: transparent; }
-.ck-goal-check .ui-icon { width: 11px; height: 11px; }
-.ck-goal.is-done .ck-goal-check { border-color: #63e99a; color: #092b18; background: linear-gradient(#9dffbd, #39d875); box-shadow: 0 0 10px rgba(74, 222, 128, .35); }
-.ck-goal-copy { min-width: 0; }
-.ck-goal-copy b { display: block; color: #eadcae; font-size: 8.5px; line-height: 1.25; }
-.ck-goal.is-done .ck-goal-copy b { color: #b8ffd2; }
-.ck-goal-detail { display: block; margin-top: 1px; color: #8da9b7; font-size: 7px; line-height: 1.25; }
-.ck-goal-meter { display: block; height: 3px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .09); }
-.ck-goal-meter i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8e5b18, #ffd76e); transition: width .25s ease; }
-.ck-goal.is-done .ck-goal-meter i { background: linear-gradient(90deg, #14844b, #68ef9c); }
 
 .ck-world-toast {
   position: absolute;
@@ -336,56 +253,6 @@ body.ck-fullscreen-toggle-wide .ck-fullscreen-toggle span { display: inline; }
 }
 .ck-world-toast.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 
-/* ---------- مخابئ قابلة للمس: مغلقة حتى تُستوفى شروط الاستكشاف ---------- */
-.ck-cache {
-  position: absolute;
-  z-index: 8;
-  left: calc(var(--cache-x) * 100%);
-  top: calc(var(--cache-y) * 100%);
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 1px solid rgba(192, 149, 76, .58);
-  border-radius: 13px;
-  color: #e8bd6c;
-  background: linear-gradient(145deg, rgba(82, 52, 25, .95), rgba(18, 14, 9, .96));
-  box-shadow: 0 6px 14px rgba(0, 0, 0, .6), inset 0 2px 1px rgba(255, 230, 157, .18);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .12s ease, filter .2s ease, box-shadow .25s ease;
-}
-.ck-cache:active { transform: translate(-50%, -50%) scale(.9) !important; }
-.ck-cache { transform: translate(-50%, -50%); }
-.ck-cache-art { display: grid; place-items: center; width: 100%; height: 100%; pointer-events: none; }
-.ck-cache-art .ui-icon { width: 22px; height: 22px; filter: drop-shadow(0 2px 1px #000); }
-.ck-cache-label {
-  position: absolute;
-  top: calc(100% + 2px);
-  left: 50%;
-  padding: 1px 6px;
-  border: 1px solid rgba(255, 224, 142, .32);
-  border-radius: 999px;
-  color: #f4d994;
-  background: rgba(4, 7, 14, .82);
-  font-size: 7.5px;
-  font-weight: 900;
-  line-height: 13px;
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-.ck-cache-glint { position: absolute; top: -4px; right: -4px; width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle, #fff8c5 0 12%, #ffd257 28%, rgba(255, 190, 54, 0) 70%); pointer-events: none; }
-.ck-cache[data-state="locked"],
-.ck-cache[data-state="needs-power"] { filter: grayscale(.78) brightness(.68); }
-.ck-cache[data-state="locked"] .ck-cache-glint,
-.ck-cache[data-state="needs-power"] .ck-cache-glint { display: none; }
-.ck-cache[data-state="far"] { border-color: rgba(125, 211, 252, .6); color: #a8ddff; box-shadow: 0 6px 14px rgba(0, 0, 0, .6), 0 0 14px rgba(86, 199, 255, .22); }
-.ck-cache[data-state="ready"] { border-color: #ffe28a; color: #ffef9c; box-shadow: 0 6px 16px rgba(0, 0, 0, .62), 0 0 18px rgba(255, 208, 74, .46); animation: ck-cache-ready 1.4s ease-in-out infinite; }
-.ck-cache[data-state="found"] { border-color: #64ef99; color: #a9ffc5; background: linear-gradient(145deg, rgba(32, 94, 55, .96), rgba(7, 32, 20, .96)); box-shadow: 0 6px 16px rgba(0, 0, 0, .55), 0 0 16px rgba(75, 240, 137, .34); }
-.ck-cache[data-state="found"] .ck-cache-glint { display: none; }
-.ck-cache:focus-visible { outline: 3px solid rgba(255, 232, 154, .95); outline-offset: 2px; }
-@keyframes ck-cache-ready { 50% { transform: translate(-50%, -50%) scale(1.09); } }
 
 /* ---------- طبقات عمق إضافية وكيانات صناعية ---------- */
 .ck-cave-layer { position: absolute; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; }
@@ -503,13 +370,7 @@ body.ck-mining-focus .ck-hud {
 }
 body.ck-mining-focus .ck-hud .balance-strip,
 body.ck-mining-focus .ck-hud .ck-sound { display: none !important; }
-body.ck-mining-focus .app-header,
-body.ck-mining-focus .bottom-nav,
-body.ck-mining-focus #energy-container,
-body.ck-mining-focus .ck-nodes,
-body.ck-mining-focus .ck-actions,
-body.ck-mining-focus .ck-hint,
-body.ck-mining-focus .ck-expedition-rail { display: none !important; }
+body.ck-mining-focus .app-header,body.ck-mining-focus .bottom-nav,body.ck-mining-focus #energy-container,body.ck-mining-focus .ck-nodes,body.ck-mining-focus .ck-actions,body.ck-mining-focus .ck-hint{ display: none !important; }
 body.ck-mining-focus #tab-mining,
 body.ck-mining-focus #ck-stage,
 body.ck-mining-focus #ck-stage .ck-area { border-radius: 0 !important; }
@@ -519,11 +380,7 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
 @media (min-width: 760px) {
   .ck-fullscreen-toggle { width: auto; padding: 0 12px; }
   .ck-fullscreen-toggle span { display: inline; }
-  .ck-expedition-rail { left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(60px + env(safe-area-inset-top, 0px)); width: 264px; }
-  .ck-expedition-sheet summary { min-height: 39px; padding: 5px 9px; }
   .ck-sheet-title { font-size: 11px; }
-  .ck-expedition-sheet summary small,
-  .ck-goals-count { font-size: 8.5px; max-width: 90px; }
   body.ck-cave .ck-machine-console { top: calc(66px + env(safe-area-inset-top, 0px)) !important; right: calc(14px + env(safe-area-inset-right, 0px)) !important; width: 256px !important; }
   body.ck-cave .ck-nodes { padding-inline: max(72px, 15vw) !important; }
   body.ck-cave #energy-container { width: min(520px, 48vw); }
@@ -534,7 +391,6 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
 }
 @media (min-width: 1280px) {
   body.ck-cave .ck-dig { right: 320px !important; }
-  .ck-expedition-rail { width: 300px; }
 }
 
 /* ---------- الهواتف الصغيرة ---------- */
@@ -547,7 +403,6 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
   body.ck-cave .ck-nodes { padding-inline: 2px !important; gap: 0; }
   body.ck-cave .ck-node { --ck-node: clamp(44px, 8vh, 48px) !important; }
   body.ck-cave .ck-actions { width: min(320px, calc(100% - 4px)); padding-inline: 2px !important; }
-  body.ck-cave .ck-go { min-height: 44px !important; }
   body.ck-cave .ck-boost { min-height: 44px !important; }
   body.ck-cave .ck-node-tag { display: none; }
   body.ck-cave .ck-machine-console { top: calc(82px + env(safe-area-inset-top, 0px)) !important; width: min(186px, 51vw) !important; }
@@ -555,28 +410,7 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
   body.ck-cave .ck-machine-machine-status,
   body.ck-cave .ck-machine-status { font-size: 6.5px !important; }
   body.ck-cave .ck-machine-console button { min-height: 27px !important; font-size: 6.8px !important; }
-  .ck-expedition-rail { top: calc(44px + env(safe-area-inset-top, 0px)); width: min(176px, 50vw); gap: 4px; }
-  .ck-expedition-sheet { border-radius: 11px; }
-  .ck-expedition-sheet summary { min-height: 29px; padding: 2px 5px; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px; }
-  .ck-expedition-sheet summary > .ui-icon { width: 15px; height: 15px; }
   .ck-sheet-title { font-size: 8px; }
-  .ck-expedition-sheet summary small,
-  .ck-goals-count { max-width: 54px; font-size: 7px; }
-  .ck-map-body,
-  .ck-goals-list { max-height: 24vh; }
-  .ck-map-node { min-height: 26px; grid-template-columns: 18px minmax(0, 1fr) auto; padding: 2px; gap: 3px; }
-  .ck-map-index { width: 16px; height: 16px; font-size: 6px; }
-  .ck-map-copy b { font-size: 7px; }
-  .ck-map-copy small { display: none; }
-  .ck-map-state { font-size: 6px; }
-  .ck-goal { grid-template-columns: 16px minmax(0, 1fr); gap: 4px; padding: 4px 2px; }
-  .ck-goal-check { width: 15px; height: 15px; }
-  .ck-goal-copy b { font-size: 7px; }
-  .ck-goal-detail { font-size: 6px; }
-  .ck-cache { width: 40px; height: 40px; border-radius: 11px; }
-  .ck-cache-art .ui-icon { width: 18px; height: 18px; }
-  .ck-cache-label { font-size: 6.2px; line-height: 11px; }
-  body.ck-cave .ck-go-icon { display: none !important; }
   body.ck-cave .ck-boost-label { font-size: 9px !important; }
   body.ck-cave .ck-pad,
   body.ck-cave .ck-dig { bottom: 8px !important; }
@@ -598,26 +432,15 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
   body.ck-cave .ck-node-tag { display: none; }
   .ck-fullscreen-toggle { width: 36px; height: 29px; }
   .ck-fullscreen-toggle .ui-icon { width: 16px; height: 16px; }
-  .ck-expedition-rail { top: calc(37px + env(safe-area-inset-top, 0px)); left: max(4px, env(safe-area-inset-left, 0px)); width: min(188px, 29vw); gap: 3px; }
-  .ck-expedition-sheet summary { min-height: 25px; padding: 1px 5px; }
-  .ck-expedition-sheet summary > .ui-icon { width: 13px; height: 13px; }
   .ck-sheet-title { font-size: 7px; }
-  .ck-expedition-sheet summary small,
-  .ck-goals-count { font-size: 6px; max-width: 46px; }
-  .ck-map-body,
-  .ck-goals-list { max-height: 43vh; }
   body.ck-cave .ck-machine-console { top: max(3px, env(safe-area-inset-top, 0px)) !important; right: max(3px, env(safe-area-inset-right, 0px)) !important; width: min(190px, 29vw) !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; padding: 3px !important; gap: 2px !important; }
   body.ck-cave .ck-machine-console-title { display: none; }
   body.ck-cave .ck-machine-status { grid-column: 1 / -1; min-height: 8px !important; font-size: 5.8px !important; }
   body.ck-cave .ck-machine-console button { min-height: 25px !important; font-size: 5.8px !important; }
   body.ck-cave .ck-actions { margin-inline-start: auto; margin-inline-end: max(4px, env(safe-area-inset-right, 0px)); width: 148px; padding-inline: 2px !important; flex-direction: column; }
-  body.ck-cave .ck-go,
   body.ck-cave .ck-boost { width: 100%; min-height: 40px !important; flex: none; }
   body.ck-cave .ck-pad { --pad: 62px; left: max(4px, env(safe-area-inset-left, 0px)) !important; bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important; }
   body.ck-cave .ck-dig { --dig: 56px; right: calc(146px + env(safe-area-inset-right, 0px)) !important; bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important; }
-  .ck-cache { width: 34px; height: 34px; border-radius: 9px; }
-  .ck-cache-art .ui-icon { width: 16px; height: 16px; }
-  .ck-cache-label { display: none; }
   .ck-world-toast { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); font-size: 7px; }
 }
 
@@ -625,19 +448,15 @@ body.ck-mining-focus .ck-fullscreen-toggle { background: rgba(4, 7, 16, .58); }
   body.ck-cave .ck-pad { --pad: 52px; }
   body.ck-cave .ck-dig { --dig: 48px; }
   body.ck-cave .ck-actions { width: 112px; }
-  body.ck-cave .ck-go,
   body.ck-cave .ck-boost { min-height: 40px !important; }
-  .ck-expedition-rail { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ck-cache[data-state="ready"],
   .ck-ore-cart,
   .ck-ore-chute b,
   .ck-treasure-vault,
   .ck-lift-shaft[data-moving="true"] .ck-lift-cage { animation: none !important; }
-  .ck-world-toast,
-  .ck-goal-meter i { transition: none !important; }
+  .ck-world-toast { transition: none !important; }
 }
 
 /* Multi-level mine set: the lift, platforms and workers now read as one connected space. */
@@ -912,24 +731,7 @@ body.ck-cave .ck-depth-sign {
 }
 body.ck-cave .ck-depth-sign b { font-size: 12px; }
 body.ck-cave .ck-depth-sign small { color: #bdd9f1; font-size: 9px; }
-
-body.ck-cave .ck-expedition-rail {
-  top: 70px;
-  right: 12px;
-  left: auto;
-  width: min(268px, 23vw);
-  gap: 5px;
-}
-body.ck-cave .ck-expedition-sheet {
-  border-color: rgba(96, 188, 240, .42);
-  border-radius: 14px;
-  background: linear-gradient(155deg, rgba(9, 23, 45, .91), rgba(7, 10, 24, .9));
-  box-shadow: 0 7px 20px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1);
-}
-body.ck-cave .ck-expedition-sheet summary > .ui-icon { color: #82dcff; }
 body.ck-cave .ck-sheet-title { color: #f0f6ff; font-size: 11px; }
-body.ck-cave .ck-goal-copy b { color: #e2efff; }
-body.ck-cave .ck-goal-detail { color: #acc3dc; }
 
 body.ck-cave #ck-stage .ck-machine-console {
   top: auto !important;
@@ -1020,11 +822,6 @@ body.ck-cave #tap-hint { display: none !important; }
     max-width: min(170px, 42vw);
     padding: 5px 7px;
   }
-  body.ck-cave .ck-expedition-rail {
-    top: 158px;
-    right: 7px;
-    width: min(202px, 46vw);
-  }
   body.ck-cave #ck-stage .ck-machine-console {
     right: 8px !important;
     bottom: calc(122px + env(safe-area-inset-bottom, 0px)) !important;
@@ -1061,11 +858,7 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage .ck-depth-sign { top: 136px; max-width: 38vw; }
   body.ck-cave .ck-depth-sign b { font-size: 9px; }
   body.ck-cave .ck-depth-sign small { font-size: 7px; }
-  body.ck-cave .ck-expedition-rail { top: 136px; width: min(174px, 45vw); }
-  body.ck-cave .ck-expedition-sheet summary { min-height: 28px; }
   body.ck-cave .ck-sheet-title { font-size: 8px; }
-  body.ck-cave .ck-goal-copy b { font-size: 8px; }
-  body.ck-cave .ck-goal-detail { font-size: 7px; }
   body.ck-cave #ck-stage .ck-machine-console {
     top: 5px !important;
     bottom: auto !important;
@@ -1078,11 +871,9 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage .ck-machine-console button { min-height: 24px !important; font-size: 8px !important; }
   body.ck-cave #ck-stage .ck-machine-status { min-height: 8px !important; font-size: 7px !important; }
   body.ck-cave #ck-stage .ck-actions { width: min(190px, calc(100% - 142px)); }
-  body.ck-cave .ck-go-text b { font-size: 10px !important; }
   body.ck-cave .ck-boost-label { font-size: 8px !important; }
   body.ck-cave #ck-stage .ck-pad { --pad: 64px; }
   body.ck-cave #ck-stage .ck-dig { --dig: 54px; }
-  body.ck-cave .ck-cache { width: 34px; height: 34px; }
 }
 
 /* At tall-phone sizes the miner is meant to read as a full character, not a tiny sprite. */
@@ -1104,8 +895,7 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage .ck-actions {
     bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  body.ck-cave #ck-stage #ck-go { flex: 1 1 0 !important; min-width: 0; }
-  body.ck-cave #ck-stage #boost-btn { flex: 0 0 clamp(64px, 20vw, 78px) !important; }
+  body.ck-cave #ck-stage #boost-btn { flex: 1 1 auto !important; }
   body.ck-cave #energy-container {
     top: auto !important;
     bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
@@ -1238,7 +1028,6 @@ body.ck-cave #tap-hint { display: none !important; }
   }
 }
 
-
 /* Restore a real portrait-phone flex field after the full-bleed stage switches to flow.
    The earlier full-bleed rule sets flex:none and height:100%; without resetting both,
    the size-contained world can measure as 0px while the tab is first revealed. */
@@ -1310,11 +1099,6 @@ body.ck-cave #tap-hint { display: none !important; }
   body.ck-cave #ck-stage > .station-entry {
     top: calc(130px + env(safe-area-inset-top, 0px)) !important;
     right: max(8px, env(safe-area-inset-right, 0px)) !important;
-  }
-  body.ck-cave .ck-expedition-rail {
-    top: calc(130px + env(safe-area-inset-top, 0px)) !important;
-    right: max(50px, calc(env(safe-area-inset-right, 0px) + 46px)) !important;
-    width: min(160px, calc(100vw - 196px)) !important;
   }
   body.ck-cave #ck-stage .ck-machine-console {
     top: auto !important;
@@ -1403,13 +1187,6 @@ body.ck-cave #tap-hint { display: none !important; }
     top: calc(52px + env(safe-area-inset-top, 0px)) !important;
     right: max(8px, env(safe-area-inset-right, 0px)) !important;
   }
-  body.ck-cave .ck-expedition-rail {
-    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
-    left: max(8px, env(safe-area-inset-left, 0px)) !important;
-    right: auto !important;
-    width: min(175px, 22vw) !important;
-    gap: 2px !important;
-  }
   body.ck-cave #ck-stage .ck-machine-console {
     position: fixed !important;
     top: auto !important;
@@ -1476,11 +1253,6 @@ body.ck-cave #tap-hint { display: none !important; }
     top: calc(122px + env(safe-area-inset-top, 0px)) !important;
     right: max(6px, env(safe-area-inset-right, 0px)) !important;
   }
-  body.ck-cave .ck-expedition-rail {
-    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
-    right: max(48px, calc(env(safe-area-inset-right, 0px) + 42px)) !important;
-    width: 150px !important;
-  }
   body.ck-cave #ck-stage .ck-machine-console {
     top: calc(166px + env(safe-area-inset-top, 0px)) !important;
     left: max(6px, env(safe-area-inset-left, 0px)) !important;
@@ -1515,37 +1287,11 @@ body.ck-cave #tap-hint { display: none !important; }
 /* ===== V22: تنظيف شاشة التعدين وفصل طبقات اللعب عن أدوات الاستكشاف =====
    1) المشهد الحي (.mhw-scene) يتكفّل بخلفية المنجم والطوابق والسير والطاقم،
       لذلك نخفّف الطبقات الزخرفية المتراكمة داخل .ck-mine-set كي يبقى المعدّن
-      والمكمن الرئيسي والمخابئ واضحين تماماً في منتصف الساحة.
-   2) نثبّت الشريط العلوي واللوحات القابلة للطي في حواف آمنة خارج منطقة
-      الحركة واللمس في الوضعين الرأسي والأفقي القصير مع احترام اتجاه RTL. */
-
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-expedition-route,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-cave-layer,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-tunnel,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-catwalk,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-rock-pillar,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-supply-pipes,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ore-chute,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-secret-alcove,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-treasure-vault,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-cave-atmosphere,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-support-beam,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-steam-vent,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-gallery,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-crystal-seam,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ladder,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-rail,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-lift-shaft,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-conveyor,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ore-loader,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ore-cart,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-drill-cart,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-crew-worker,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-rover,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-work-lamp,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-floor-beacon,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-mobile-rig,
-body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-mobile-hauler {
+      والمكمن الرئيسي واضحين تماماً في منتصف الساحة.
+   2) نثبّت الشريط العلوي ولوحات الاستكشاف في حواف آمنة خارج منطقة
+      الحركة واللمس في الوضعين الرأسي والأفقي القصير مع احترام اتجاه RTL.
+      (أُزيلت لوحات الخريطة/الأهداف مع النسخة المبسّطة.) */
+body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-cave-layer,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-tunnel,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-catwalk,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-rock-pillar,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-supply-pipes,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ore-chute,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-secret-alcove,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-treasure-vault,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-cave-atmosphere,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-support-beam,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-steam-vent,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-gallery,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-crystal-seam,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ladder,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-rail,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-lift-shaft,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-conveyor,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ore-loader,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-ore-cart,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-drill-cart,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-crew-worker,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-rover,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-work-lamp,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-floor-beacon,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-mobile-rig,body.ck-cave #ck-world:has(> .mhw-scene) .ck-mine-set > .ck-mobile-hauler{
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -1565,18 +1311,6 @@ body.ck-cave #ck-stage .ck-exit-gate {
 
 /* المخابئ على الهاتف والشاشات القصيرة: أيقونة نظيفة والوسم يظهر عند الجاهزية فقط */
 @media (max-width: 760px), (max-height: 560px) {
-  body.ck-cave #ck-stage .ck-cache {
-    width: 32px !important;
-    height: 32px !important;
-    border-radius: 10px !important;
-  }
-  body.ck-cave #ck-stage .ck-cache-art .ui-icon {
-    width: 16px !important;
-    height: 16px !important;
-  }
-  body.ck-cave #ck-stage .ck-cache:not([data-state="ready"]) .ck-cache-label {
-    display: none !important;
-  }
   body.ck-cave #ck-stage .ck-rockslide {
     top: 19% !important;
     right: 6% !important;
@@ -1676,57 +1410,6 @@ body.ck-cave #ck-stage .ck-exit-gate {
     height: 17px !important;
   }
 
-  body.ck-cave .ck-expedition-rail {
-    top: calc(130px + env(safe-area-inset-top, 0px)) !important;
-    right: max(48px, calc(env(safe-area-inset-right, 0px) + 46px)) !important;
-    left: auto !important;
-    width: auto !important;
-    max-width: calc(100vw - 172px) !important;
-    flex-direction: row !important;
-    align-items: flex-start !important;
-    gap: 4px !important;
-    z-index: 26 !important;
-  }
-  body.ck-cave .ck-expedition-sheet {
-    position: relative;
-    width: auto !important;
-    flex: 0 1 auto;
-    overflow: visible !important;
-    border-radius: 10px !important;
-  }
-  body.ck-cave .ck-expedition-sheet summary {
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 4px !important;
-    min-height: 32px !important;
-    padding: 3px 7px !important;
-    white-space: nowrap;
-  }
-  body.ck-cave .ck-expedition-sheet summary::after,
-  body.ck-cave .ck-expedition-sheet summary small {
-    display: none !important;
-  }
-  body.ck-cave .ck-expedition-sheet .ck-sheet-title {
-    font-size: 9px !important;
-  }
-  body.ck-cave .ck-expedition-sheet .ck-goals-count {
-    font-size: 8px !important;
-    max-width: none !important;
-  }
-  body.ck-cave .ck-expedition-sheet[open] .ck-map-body,
-  body.ck-cave .ck-expedition-sheet[open] .ck-goals-list {
-    position: absolute !important;
-    top: calc(100% + 4px) !important;
-    right: 0 !important;
-    width: min(236px, calc(100vw - 28px)) !important;
-    max-height: min(210px, 34dvh) !important;
-    border: 1px solid rgba(112, 194, 245, .5) !important;
-    border-radius: 12px !important;
-    background: linear-gradient(160deg, rgba(10, 20, 38, .97), rgba(5, 9, 20, .98)) !important;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, .68) !important;
-    z-index: 40 !important;
-  }
-
   /* لوحة تحكم المنشآت تعيش داخل #ck-world، فنثبتها في الزاوية العلوية اليسرى من الساحة كحبة مدمجة */
   body.ck-cave #ck-stage .ck-machine-console {
     top: 4px !important;
@@ -1817,22 +1500,6 @@ body.ck-cave #ck-stage .ck-exit-gate {
     width: 28px !important;
     height: 28px !important;
     flex-basis: 28px !important;
-  }
-  body.ck-cave .ck-expedition-rail {
-    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
-    right: max(40px, calc(env(safe-area-inset-right, 0px) + 38px)) !important;
-    max-width: calc(100vw - 148px) !important;
-    gap: 3px !important;
-  }
-  body.ck-cave .ck-expedition-sheet summary {
-    min-height: 28px !important;
-    padding: 2px 5px !important;
-  }
-  body.ck-cave .ck-expedition-sheet .ck-sheet-title {
-    font-size: 8px !important;
-  }
-  body.ck-cave .ck-expedition-sheet .ck-goals-count {
-    display: none !important;
   }
   body.ck-cave #ck-stage .ck-machine-console {
     top: 4px !important;
@@ -2052,53 +1719,7 @@ body.ck-cave #ck-stage .ck-exit-gate {
     background: linear-gradient(155deg, rgba(16, 26, 44, .97), rgba(6, 11, 22, .98)) !important;
   }
 
-  /* العمود الثالث (يسار الشاشة في RTL): لوحات الاستكشاف في الأعلى وأزرار الإجراءات في الأسفل بدون تصادم */
-  body.ck-cave .ck-expedition-rail {
-    position: fixed !important;
-    top: calc(54px + env(safe-area-inset-top, 0px)) !important;
-    left: max(8px, env(safe-area-inset-left, 0px)) !important;
-    right: auto !important;
-    width: clamp(128px, 16vw, 158px) !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 4px !important;
-    z-index: 26 !important;
-  }
-  body.ck-cave .ck-expedition-sheet {
-    position: relative;
-    overflow: visible !important;
-    border-radius: 10px !important;
-  }
-  body.ck-cave .ck-expedition-sheet summary {
-    min-height: 28px !important;
-    padding: 2px 6px !important;
-    grid-template-columns: 15px minmax(0, 1fr) auto !important;
-    gap: 4px !important;
-  }
-  body.ck-cave .ck-expedition-sheet summary::after,
-  body.ck-cave .ck-expedition-sheet summary small {
-    display: none !important;
-  }
-  body.ck-cave .ck-expedition-sheet .ck-sheet-title {
-    font-size: 8.5px !important;
-  }
-  body.ck-cave .ck-expedition-sheet .ck-goals-count {
-    font-size: 7.5px !important;
-  }
-  body.ck-cave .ck-expedition-sheet[open] .ck-map-body,
-  body.ck-cave .ck-expedition-sheet[open] .ck-goals-list {
-    position: absolute !important;
-    top: 0 !important;
-    left: calc(100% + 6px) !important;
-    right: auto !important;
-    width: min(240px, 46vw) !important;
-    max-height: calc(100dvh - 112px) !important;
-    border: 1px solid rgba(112, 194, 245, .5) !important;
-    border-radius: 12px !important;
-    background: linear-gradient(160deg, rgba(10, 20, 38, .97), rgba(5, 9, 20, .98)) !important;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, .7) !important;
-    z-index: 45 !important;
-  }
+  /* العمود الثالث (يسار الشاشة في RTL): أزرار الإجراءات في الأسفل بدون تصادم */
 
   body.ck-cave #ck-stage .ck-actions {
     grid-column: 3 !important;
@@ -2112,16 +1733,9 @@ body.ck-cave #ck-stage .ck-exit-gate {
     padding: 0 !important;
     gap: 6px !important;
   }
-  body.ck-cave #ck-stage .ck-go,
   body.ck-cave #ck-stage .ck-boost {
     min-height: 42px !important;
     border-radius: 12px !important;
-  }
-  body.ck-cave #ck-stage .ck-go-text small {
-    display: none !important;
-  }
-  body.ck-cave #ck-stage .ck-go-text b {
-    font-size: 12px !important;
   }
 
   body.ck-cave .bottom-nav {
@@ -2143,7 +1757,6 @@ body.ck-cave #ck-stage .ck-exit-gate {
 @media (orientation: landscape) and (max-height: 380px) {
   body.ck-cave #ck-stage .ck-pad { --pad: 56px !important; }
   body.ck-cave #ck-stage .ck-dig { --dig: 50px !important; }
-  body.ck-cave #ck-stage .ck-go,
   body.ck-cave #ck-stage .ck-boost { min-height: 40px !important; }
 }
 

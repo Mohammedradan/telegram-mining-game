@@ -3,7 +3,7 @@
    ----------------------------------------------------------------------------
    نفس فلسفة إعادة تصميم ردهة «العب»: تجاوب + تنفّس بصري + ترويض الكروم التزييني.
    كل القواعد مقيّدة بـ #tab-* المحدّدة ولا تلمس مشاهد اللعب الحيّة (الكانفاس/HUD)
-   ولا أي عنصر يقرؤه JavaScript (كـ arena-ready و ck-go و boost-btn تبقى كما هي).
+   ولا أي عنصر يقرؤه JavaScript (كـ arena-ready و adv-open و boost-btn تبقى كما هي).
    يُحمَّل بعد كل ستايلات العرض ليكون له الأفضلية والأحدث موضعاً.
    ============================================================================ */
 
@@ -100,17 +100,20 @@
   font-size: 0.7rem !important;
   opacity: 0.75 !important;
 }
-/* «عالم المنجم» مدخل ثانوي: نجعله أهدأ بصرياً حتى لا يتنافس مع زرّ «إلى المنجم» الرئيسي */
+/* «عالم المنجم» صار المدخل الرئيسي الوحيد بعد تبسيط الشاشة: زرّ ذهبي واضح ومقروء،
+   لا زرّاً ثانوياً باهتاً ينافسه زرّ «إلى المنجم» المحذوف. القياسات (44px) تأتي من
+   mine-expedition.css؛ هنا اللون والحرف فقط. */
 #tab-mining #adv-open {
-  font-size: 12px !important;
-  padding: 6px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 950 !important;
   border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 204, 77, 0.4) !important;
-  color: #ffe9a6 !important;
+  background: linear-gradient(180deg, #ffd977, #b56d18) !important;
+  border: 1px solid rgba(253, 224, 71, 0.9) !important;
+  color: #251306 !important;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 16px rgba(244, 201, 93, 0.28) !important;
 }
 #tab-mining #adv-open:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
+  background: linear-gradient(180deg, #ffe49a, #c47a1c) !important;
 }
 
 /* (ب) عالم المنجم adv-scene: حزمة أزرار السياق اليمنى (12 زرّاً) كانت تفيض

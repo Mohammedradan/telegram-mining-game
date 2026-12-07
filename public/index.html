@@ -22,14 +22,14 @@
   <!-- تبويب التعدين التفاعلي (النقر السريع): أنماط ذاتية، عرض فقط -->
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="/clicker.css?v=26">
+  <link rel="stylesheet" href="/clicker.css?v=28">
   <link rel="stylesheet" href="/mine-hub-scene.css?v=2">
   <link rel="stylesheet" href="/adventure/adventure.css?v=5">
-  <link rel="stylesheet" href="/mining-layout.css?v=1" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/mining-layout.css?v=2" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/deep-dig.css?v=5">
   <link rel="stylesheet" href="/guide.css?v=2" media="print" onload="this.media='all'">
   <!-- MineQuest responsive visual refresh — presentation-only overrides -->
-  <link rel="stylesheet" href="/ui-redesign.css?v=3">
+  <link rel="stylesheet" href="/ui-redesign.css?v=4">
   <!-- Arena visual polish — presentation only -->
   <link rel="stylesheet" href="/arena-polish.css?v=1" media="print" onload="this.media='all'">
   <!-- Platform gameplay UI polish — visual-only responsive controls and HUD -->
@@ -37,7 +37,7 @@
   <!-- Interface v2: consistent navigation, touch targets and responsive action buttons -->
   <link rel="stylesheet" href="/minequest-interface-v2.css?v=1">
   <!-- عالم التعدين الموسّع: ملء الشاشة، خرائط وأهداف قابلة للطي وطبقات كهف أعمق -->
-  <link rel="stylesheet" href="/mine-expedition.css?v=23" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/mine-expedition.css?v=28" media="print" onload="this.media='all'">
   <!-- تخطيط منجم المنصّة بلا تمرير: شريط علوي مدمج + HUD داخل الكانفاس + حالات Lobby/Live (عرض فقط) -->
   <link rel="stylesheet" href="/platform-layout.css?v=10">
   <!-- Lobby and arena showcase refresh — visual only -->
@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/game-showcase-live.css?v=17">
   <link rel="stylesheet" href="/game-showcase-arena.css?v=8">
   <!-- تنظيف التبويبات الخمسة الثانية: تجاوب + تنفّس بصري + ترويض الكروم التزييني -->
-  <link rel="stylesheet" href="/tabs-redesign.css?v=1">
+  <link rel="stylesheet" href="/tabs-redesign.css?v=3">
   <!-- إعادة تصميم ردهة «العب»: تقليل الزحمة + تخطيط متجاوب (يُحمَّل آخراً ليتجاوز stylesheets العرض) -->
   <link rel="stylesheet" href="/play-lobby-redesign.css?v=1">
 </head>
@@ -966,11 +966,8 @@
       <p id="tap-hint" class="ck-hint"><span class="ck-hint-dig">حرّك العصا نحو الصخرة ليحفر المعدّن، أو </span>المس الصخرة — <span id="tap-cost">1</span> طاقة لكل ضربة</p>
 
       <div class="ck-actions">
-        <!-- «إلى المنجم»: ينقل إلى جولة المنصّات (150 ثانية) ويبدأها إن لم تكن هناك جولة موقوفة -->
-        <button id="ck-go" type="button" class="ck-go cv-btn is-hot" aria-label="إلى المنجم — ابدأ جولة تعدين مدتها 150 ثانية">
-          <svg class="ui-icon ck-go-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg>
-          <span class="ck-go-text"><b>إلى المنجم</b><small>جولة 150 ثانية</small></span>
-        </button>
+        <!-- زر واحد واضح للانتقال إلى «عالم المنجم» يعيش أعلى الشاشة (#adv-open)؛ لا نكرّره هنا،
+             وجولة الـ150 ثانية تبقى في تبويب «اللعب» ولا تُنسخ داخل شاشة النقر. -->
         <button id="boost-btn" onclick="activateBoost()" type="button" class="ck-boost cv-btn cv-btn-violet" data-state="ready">
           <i class="ck-boost-fill" aria-hidden="true"></i>
           <svg class="ui-icon ck-boost-icon" aria-hidden="true"><use href="#i-bolt"/></svg>
@@ -1788,7 +1785,7 @@
   <script src="/platform-renderer.js?v=27"></script>
   <!-- مؤثرات تبويب التعدين التفاعلي: عرض فقط، لا تغيّر الذهب ولا العمليات -->
   <script src="/cave-art.js?v=3"></script>
-  <script src="/clicker-fx.js?v=6"></script>
+  <script src="/clicker-fx.js?v=8"></script>
   <script src="/adventure/stone-mine-map.js?v=2"></script>
   <script src="/adventure/iron-mine-map.js?v=1"></script>
   <script src="/adventure/gold-mine-map.js?v=1"></script>
@@ -1810,7 +1807,7 @@
   <script src="/mine-hub-world.js?v=2"></script>
   <script src="/mine-hub-scene.js?v=2"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
-  <script src="/dig-site.js?v=21"></script>
+  <script src="/dig-site.js?v=24"></script>
   <!-- الحفر العميق: بئر عمودي بعصا التحكم. نموذج حتمي + مُرسِم Canvas + صوت مولَّد + واجهة؛ عميل فقط (لا ذهب ولا خادم) -->
   <script src="/deep-dig.js?v=2"></script>
   <script src="/cave-sound.js?v=1"></script>
@@ -4035,7 +4032,7 @@
   <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
   <script>window.DigSite?.syncMachinery?.();</script>
   <!-- طبقة الاستكشاف: ملء الشاشة، الخريطة، الأهداف ومخابئ الكهف (لا تمنح موارد من العميل) -->
-  <script defer src="/mine-expedition.js?v=4"></script>
+  <script defer src="/mine-expedition.js?v=6"></script>
   <!-- متحكم مشهد منجم المنصّة: خطوة ثابتة 60Hz وتسجيل حركات يتحقق منها الخادم -->
   <script defer src="/platform-summary.js?v=1"></script>
   <script defer src="/platform-audio.js?v=1"></script>
@@ -4050,7 +4047,7 @@
   <script defer src="/platform-game.js?v=54"></script>
   <script defer src="/station-lift.js?v=1"></script>
   <script defer src="/station-rules.js?v=2"></script>
-  <script defer src="/station-ui.js?v=4"></script>
+  <script defer src="/station-ui.js?v=6"></script>
   <script src="/pwa.js?v=1"></script>
 </body>
 </html>

@@ -199,12 +199,11 @@ button:active { filter: brightness(1.12); }
   background: rgba(12, 20, 34, .78);
 }
 #energy-track { height: 8px !important; border-radius: 99px; overflow: hidden; }
-.ck-go, .ck-boost {
+.ck-boost {
   min-height: 54px;
   border-radius: 15px !important;
   box-shadow: 0 7px 18px rgba(0,0,0,.24);
 }
-.ck-go { border: 1px solid rgba(255, 224, 160, .5) !important; }
 .ck-boost { border: 1px solid rgba(196, 181, 253, .38) !important; }
 .ck-dig { min-width: 76px; min-height: 58px; border-radius: 16px !important; }
 #tab-arena .arena-duel-btn, #arena-start-btn {
@@ -250,7 +249,6 @@ button:active { filter: brightness(1.12); }
   button, .play-subnav-btn { transition: none !important; }
 }
 
-
 /* Preserve the original game viewport budgets on focused and compact play screens. */
 body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidden])) {
   gap: 4px !important;
@@ -266,7 +264,6 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   body.ck-cave .bottom-nav { padding: 3px !important; }
   body.ck-cave .bottom-nav button { min-height: 44px; padding-block: 4px !important; }
 }
-
 
 /* Compact portrait platform view: reserve enough vertical room for the actual touch controls. */
 @media (max-width: 360px) and (max-height: 600px) {

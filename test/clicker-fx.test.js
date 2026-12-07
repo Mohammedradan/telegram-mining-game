@@ -532,7 +532,8 @@ test('clicker.css honours reduced motion, never animates the size of a tap targe
   // buttons attract attention with a light sweep inside them, never by scaling (Playwright/AT need a stable target)
   assert.doesNotMatch(css + read('public', 'cave.css'), /@keyframes ck-ready/);
   assert.match(read('public', 'cave.css'), /@keyframes cv-shine/);
-  for (const [file, sel] of [[css, '.ck-boost'], [css, '.ck-go'], [css, '.ck-btn'], [css, '.ck-sound'], [css, '.ck-node'], [read('public', 'cave.css'), '.cv-btn']]) {
+  // زرّ «إلى المنجم» أُزيل من الشاشة المبسّطة، فلم يبقَ لقاعدة .ck-go وجود
+  for (const [file, sel] of [[css, '.ck-boost'], [css, '.ck-btn'], [css, '.ck-sound'], [css, '.ck-node'], [read('public', 'cave.css'), '.cv-btn']]) {
     const rule = file.match(new RegExp(`(?:^|\\n)${sel.replace(/[.[\]]/g, '\\$&')} \\{[^}]*\\}`));
     assert.ok(rule, `${sel} rule`);
     assert.doesNotMatch(rule[0], /animation:/, `${sel} itself must not animate`);

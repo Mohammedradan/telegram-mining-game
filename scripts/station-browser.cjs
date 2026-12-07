@@ -1,8 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
 // Public controls only: no placing the miner, forging discoveries or simulated time.
+// الشاشة المبسّطة أزالت الزرّ العائم لـ«محطة الصدى»؛ تُفتح المحطة الآن من وحدتها العامة
+// (StationUI.start) — نفس المسار الذي كان الزرّ يناديه، بلا احتلال ركن من شاشة النقر.
+const openStation=(page)=>page.evaluate(()=>window.StationUI.start());
 module.exports=async function stationBrowser(page,tag){
-  await page.locator('#station-enter').click();
+  await openStation(page);
   await page.waitForFunction(()=>window.StationUI?.inspect().open);
   assert.equal(await page.evaluate(()=>DigSite.inspect().paused),true,tag+': old controller pauses');
   const geometry=await page.locator('#station-canvas').boundingBox();
@@ -65,7 +68,7 @@ module.exports=async function stationBrowser(page,tag){
   assert.ok(nav.ready, tag+': mining nav is a visible touch target after reload ('+JSON.stringify(nav)+')');
   await page.touchscreen.tap(nav.x + nav.width / 2, nav.y + nav.height / 2);
   await page.waitForFunction(()=>document.getElementById('tab-mining').classList.contains('active'));
-  await page.locator('#station-enter').click();
+  await openStation(page);
   await page.waitForFunction(()=>StationUI.inspect().open);
   const saved=await page.evaluate(()=>StationUI.inspect().state);
   assert.equal(saved.anchor,'face',tag+': account checkpoint survives reload');

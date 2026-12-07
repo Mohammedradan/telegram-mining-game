@@ -230,12 +230,15 @@ test('active platform gameplay gets the screen space without losing tab navigati
   assert.match(layout, /#platform-scene\.scene-live \.mine-status--hint \{ display: none; \}/);
 });
 
-test('the movement prototype button stays inside the mining screen', () => {
+test('the movement prototype no longer adds a floating button to the mining screen', () => {
   const stationUi = fs.readFileSync(path.join(__dirname, '..', 'public', 'station-ui.js'), 'utf8');
   const stationCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'station.css'), 'utf8');
-  assert.match(stationUi, /const entryHost=tab\.querySelector\('#ck-stage'\)\|\|tab;/);
+  // النسخة المبسّطة: زرّ «محطة الصدى» العائم أُزيل من #ck-stage (كان يزاحم «عالم المنجم» والميداليات).
+  assert.doesNotMatch(stationUi, /entryHost/);
   assert.doesNotMatch(stationUi, /document\.querySelector\('\.ck-hud'\)/);
-  assert.match(stationCss, /\.station-entry\{[^}]*position:absolute;/);
+  assert.match(stationUi, /entry\.hidden=true;entry\.tabIndex=-1;/);
+  // النافذة نفسها تبقى مخفية حتى تُفتح برمجياً وتحفظ مقاساتها الآمنة
+  assert.match(stationCss, /#station-view\[hidden\]\{display:none!important\}/);
   assert.match(stationCss, /#station-view\{inset:50% auto auto 50%;[^}]*height:min\(48dvh,520px\)/);
 });
 

@@ -127,8 +127,9 @@ test('expanded mining shell is wired, responsive and focusable', () => {
   assert.match(css, /body\.ck-cave\s*\{[^}]*max-width:\s*none/s);
   assert.match(css, /\.ck-fullscreen-toggle/);
   assert.match(css, /body\.ck-mining-focus/);
-  assert.match(css, /\.ck-expedition-rail/);
-  assert.match(css, /\.ck-goal\.is-done/);
+  // النسخة المبسّطة: شريط الخريطة/الأهداف أُزيل من DOM، وأنماطه القديمة لم تعد تُبنى
+  assert.doesNotMatch(script, /ck-expedition-rail'/);
+  assert.doesNotMatch(html, /ck-map-panel|ck-goals-panel/);
   assert.match(css, /\.ck-catwalk-upper\s*\{[^}]*left:\s*3%;[^}]*right:\s*48%;[^}]*top:\s*49%;/);
   assert.match(css, /\.ck-catwalk-lower\s*\{[^}]*left:\s*50%;[^}]*right:\s*2%;[^}]*top:\s*64%;/);
   assert.match(css, /\.ck-catwalk-lower::after\s*\{[^}]*height:\s*clamp\(70px,\s*28vh,\s*180px\)/);
@@ -172,13 +173,14 @@ test('expedition layer grants no economy or server rewards from the client', () 
 });
 
 
-test('echo station entry has a separate hit target from the cave adventure launcher', () => {
-  assert.match(stationCss, /body\.ck-cave #ck-stage > \.station-entry \{[^}]*top: 56px;[^}]*right: max\(8px, env\(safe-area-inset-right, 0px\)\);[^}]*left: auto;[^}]*inset-inline-end: auto;/s,
-    'the station entry is physically anchored to the right below the top utility row, independent of RTL inline-end');
-  assert.match(stationCss, /@media \(max-width: 520px\) and \(orientation: portrait\)[\s\S]*?body\.ck-cave #ck-stage > \.station-entry \{[^}]*top: calc\(108px \+ env\(safe-area-inset-top, 0px\)\);/,
-    'portrait phones place the station entry below the medals and above the lower panels');
+test('the echo station no longer floats an entry over the mining screen', () => {
+  const stationUi = fs.readFileSync(path.join(root, 'public/station-ui.js'), 'utf8');
+  // لا يُلحق أي زرّ عائم بـ#ck-stage؛ الزرّ يُنشأ مخفياً وخارج ترتيب التركيز ويُبقى للتشغيل البرمجي فقط
+  assert.doesNotMatch(stationUi, /entryHost/, 'nothing is appended to the mining stage any more');
+  assert.match(stationUi, /entry\.hidden=true;entry\.tabIndex=-1;/, 'the legacy entry is hidden and unreachable by keyboard');
+  assert.match(stationUi, /start,close\}\)/, 'the station stays reachable programmatically for tests and later phases');
   assert.match(css, /\.ck-adventure-open \{[^}]*top: max\(0px, env\(safe-area-inset-top, 0px\)\);[^}]*left: max\(8px, env\(safe-area-inset-left, 0px\)\);/s,
-    'the adventure launcher retains its own top-left hit target');
+    'the adventure launcher keeps its own top-left hit target');
 });
 
 
@@ -210,7 +212,7 @@ test('upgrade backdrop stays above fixed mining controls and machine console', (
 test('v22 mobile portrait and short-landscape rules declutter the cave field and anchor controls inside #click-area', () => {
   const v22 = css.slice(css.indexOf('/* ===== V22:'));
   assert.ok(v22.length > 0, 'v22 responsive declutter section exists');
-  assert.match(v22, /body\.ck-cave #ck-world:has\(> \.mhw-scene\) \.ck-mine-set > \.ck-expedition-route[\s\S]*?opacity:\s*0\s*!important;/,
+  assert.match(v22, /body\.ck-cave #ck-world:has\(> \.mhw-scene\) \.ck-mine-set > \.ck-cave-layer[\s\S]*?opacity:\s*0\s*!important;/,
     'redundant decorative overlays step aside when the live hub scene is mounted');
   assert.match(v22, /@media \(orientation: landscape\) and \(max-height: 560px\)[\s\S]*?body\.ck-cave \.ck-hud \.ck-fullscreen-toggle span \{\s*display: none !important;\s*\}/,
     'short-landscape phones hide the fullscreen text label so it cannot overflow onto the sound button');
