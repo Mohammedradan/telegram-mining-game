@@ -61,7 +61,7 @@ test('registers resize, orientation and visual viewport listeners and refreshes 
 
 test('index loads the extracted helper before the main game bootstrap', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  const helperTag = '<script src="/app-shell.js?v=1"></script>';
+  const helperTag = (html.match(/<script src="\/app-shell\.js\?v=\d+"><\/script>/) || [])[0];
   const helperAt = html.indexOf(helperTag);
   const mainAt = html.indexOf('<script>\n    // --- State Management ---');
   assert.ok(helperAt >= 0, 'app-shell.js is included');

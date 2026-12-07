@@ -124,8 +124,8 @@ test('the guide module loads before the game and replaces the inline onboarding 
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   const game = fs.readFileSync(path.join(root, 'public/platform-game.js'), 'utf8');
-  const joystickTag = '<script defer src="/platform-game-joystick.js?v=1"></script>';
-  const coachTag = '<script defer src="/platform-game-coach.js?v=1"></script>';
+  const joystickTag = (html.match(/<script defer src="\/platform-game-joystick\.js\?v=\d+">/) || [])[0];
+  const coachTag = (html.match(/<script defer src="\/platform-game-coach\.js\?v=\d+">/) || [])[0];
   const gameTag = html.match(/<script(?: defer)? src="\/platform-game\.js\?v=\d+"><\/script>/)?.[0];
 
   assert.ok(html.indexOf(joystickTag) >= 0, 'joystick module is included');
