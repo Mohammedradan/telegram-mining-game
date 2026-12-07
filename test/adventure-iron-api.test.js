@@ -216,3 +216,56 @@ test('forged iron ops are refused before they reach the simulation', async () =>
   });
   assert.equal(forged.status, 400);
 });
+
+// ------------------------------------------------ Phase 7: the world grew, saves did not break
+// `safeSnapshot` used to refuse any snapshot whose mapVersion differed from the live map.
+// The iron arm moved that map from 3600px to 9200px, so that rule would have wiped every
+// real player's iron progress on deploy. The server now asks the map to carry it forward.
+test('a save written against the old 3600px iron map is carried forward, not discarded', async () => {
+  await post('hero', 'state');   // first authenticated call creates the user row
+  const current = await post('hero', 'start');
+  const old = {
+    ...current.body.snapshot,
+    mapVersion: 1,
+    player: { x: 3340, y: 300, facing: 1, grounded: true },
+    bag: { iron: 6 },
+  };
+  await seedSession('hero', 'adventureIron', {
+    sessionId: 'legacy-arm-session',
+    startedAt: Date.now(),
+    seq: 0,
+    lastDigest: null,
+    lastReceipt: null,
+    snapshot: old,
+    oreDay: new Date().toISOString().slice(0, 10),
+    oreCollected: 0,
+  });
+  const resumed = await post('hero', 'state');
+  assert.equal(resumed.status, 200);
+  assert.ok(resumed.body.snapshot, 'the save is still there');
+  assert.equal(resumed.body.snapshot.mapId, 'iron-mine');
+  assert.equal(resumed.body.snapshot.mapVersion, require('../public/adventure/iron-mine-map').VERSION);
+  assert.equal(resumed.body.snapshot.bag.iron, 6, 'the ore in the bag survived the upgrade');
+  assert.ok(Math.abs(resumed.body.snapshot.player.x - 3340) < 2, 'and the miner was not moved');
+});
+
+test('a save that cannot be placed on the new map is refused rather than guessed at', async () => {
+  await post('hero', 'state');
+  const current = await post('hero', 'start');
+  await seedSession('hero', 'adventureIron', {
+    sessionId: 'broken-arm-session',
+    startedAt: Date.now(),
+    seq: 0,
+    lastDigest: null,
+    lastReceipt: null,
+    snapshot: { ...current.body.snapshot, mapVersion: 1, player: { x: 999999, y: 300 } },
+    oreDay: new Date().toISOString().slice(0, 10),
+    oreCollected: 0,
+  });
+  const state = await post('hero', 'state');
+  assert.equal(state.status, 200);
+  assert.equal(state.body.snapshot, null, 'an unplaceable save yields no snapshot');
+  const started = await post('hero', 'start');
+  assert.equal(started.status, 200);
+  assert.equal(started.body.resumed, false, 'the world starts fresh instead of teleporting the miner');
+});
