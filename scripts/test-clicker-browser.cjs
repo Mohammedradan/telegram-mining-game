@@ -602,8 +602,36 @@ async function main() {
     // The cave wall is only a few hundredths past the distance this step asks for, and a slow runner covers that in one or
     // two frames. A sampler inside the page therefore keeps the first frame in which he is past the mark, so the pose is
     // read while he is still walking (a read from outside could land after he had already stopped at the wall).
-    await page.keyboard.down('ArrowLeft');
-    await page.waitForFunction((x) => DigSite.inspect().miner.x < x - 0.05, m0.miner.x, { timeout: 15000 });
+    // Arrow keys reach the miner only when focus is not inside an interactive control (a
+    // button legitimately swallows arrows), and a key delivered to a page that is still
+    // settling after the reload above can be dropped by the browser. Both are handled
+    // explicitly here: clear focus, press, retry once, and — if he still does not walk —
+    // fail with the actual page state instead of a bare timeout, so the next red run is
+    // diagnosable from the job annotation.
+    const walkLeft = async () => {
+      await page.evaluate(() => document.activeElement?.blur?.());
+      await page.keyboard.down('ArrowLeft');
+      await page.waitForFunction((x) => DigSite.inspect().miner.x < x - 0.05, m0.miner.x, { timeout: 8000 });
+    };
+    try {
+      await walkLeft();
+    } catch (err) {
+      await page.keyboard.up('ArrowLeft').catch(() => {});
+      try {
+        await walkLeft();
+      } catch (again) {
+        const diag = await page.evaluate(() => {
+          const i = DigSite.inspect();
+          return {
+            miner: i.miner, active: i.active, paused: i.paused, layoutReady: i.layoutReady,
+            focus: document.activeElement && (document.activeElement.id || document.activeElement.tagName),
+            tab: document.querySelector('#tab-mining')?.classList.contains('active'),
+            hidden: document.hidden, stick: i.stick, clock: i.clock,
+          };
+        });
+        throw new Error(`the miner did not walk left on ArrowLeft: ${JSON.stringify(diag)}`);
+      }
+    }
     const left = await page.evaluate(() => ({
       ...DigSite.inspect(),
       faceAttr: document.getElementById('ck-miner').dataset.face,
