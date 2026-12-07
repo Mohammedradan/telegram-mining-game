@@ -512,6 +512,14 @@ async function main() {
     await page.locator('#nav-play').tap();
     await page.waitForFunction(() => document.getElementById('tab-play').classList.contains('active'));
     await page.waitForFunction(() => { const s = document.getElementById('platform-start'); return s && !s.disabled; }, null, { timeout: 20000 });
+    // إرشاد أول مرة (platform-coach) يغطّي اللوحة على جهاز جديد ويحجب «بدء المغامرة»؛ نغلقه من زرّه
+    // العام كما يفعل اللاعب، بدل تحايلٍ على الحالة (اختبارات اللوحة الأخرى تعَلّم الإرشاد كمقروء).
+    for (let step = 0; step < 4; step++) {
+      if (await page.evaluate(() => document.getElementById('platform-coach')?.hidden !== false)) break;
+      await page.locator('#coach-next').tap();
+      await page.waitForTimeout(80);
+    }
+    await page.waitForFunction(() => document.getElementById('platform-coach')?.hidden !== false, null, { timeout: 8000 });
     await page.locator('#platform-start').click();
     await page.waitForFunction(() => window.PlatformGame.inspect().running, null, { timeout: 20000 });
     const run1 = await page.evaluate(() => { const i = PlatformGame.inspect(); return { ticket: i.ticket, running: i.running, paused: i.paused }; });
