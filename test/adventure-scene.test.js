@@ -586,3 +586,63 @@ test('world picker binds accessible open, close, refresh and mine selection acti
   assert.equal(h.nodeFor('adv-worlds').getAttribute('aria-expanded'), 'false');
   scene.destroy();
 });
+
+/* ------------------------------------------------------------------ the silo door */
+
+// The bug this guards: `contextOf()` reported the warehouse both as `machine` and as
+// `atWarehouse`, and `interact()` tested `machine` first. Pressing E (or the interact pad)
+// standing on the silo door therefore opened the machine sheet — start/repair — and the
+// bag never emptied. The mission's own step is "deliver 8 ore to the store", so the whole
+// first layer stalled while every rules-level test kept passing.
+test('pressing interact on the silo door unloads the bag instead of touching the machine', () => {
+  const { scene, h } = makeScene();
+  start(h, scene);
+  h.pump(2);
+
+  const warehouse = M.MAP.machines.find((m) => m.kind === 'warehouse');
+  assert.ok(warehouse, 'the stone map has a warehouse machine');
+  // Stand on the silo door with a loaded bag.
+  const p = scene.state.player;
+  p.x = warehouse.x + warehouse.w / 2 - p.w / 2;
+  p.y = warehouse.y - p.h;
+  p.grounded = true;
+  scene.state.bag = { copper: 6 };
+  const before = scene.state.warehouse.total;
+
+  h.fire(h.doc, 'keydown', { code: 'KeyE', repeat: false });
+  h.pump(1);
+
+  assert.equal(scene.state.warehouse.total, before + 6, 'the six pieces reached the store');
+  assert.deepEqual(scene.state.bag, { copper: 0 }, 'the bag was tipped');
+  assert.equal(scene.state.mission.counters.delivered, 6, 'the delivery step counted them');
+  scene.destroy();
+});
+
+test('the same press away from the door does not unload, and the machine console still works', () => {
+  const { scene, h } = makeScene();
+  start(h, scene);
+  h.pump(2);
+  const warehouse = M.MAP.machines.find((m) => m.kind === 'warehouse');
+  const p = scene.state.player;
+  // Two hundred pixels west of the door: neither the silo nor a machine.
+  p.x = warehouse.x - 200;
+  p.y = warehouse.y - p.h;
+  p.grounded = true;
+  scene.state.bag = { copper: 4 };
+  h.fire(h.doc, 'keydown', { code: 'KeyE', repeat: false });
+  h.pump(1);
+  assert.equal(scene.state.warehouse.total, 0, 'nothing was delivered from a distance');
+  assert.deepEqual(scene.state.bag, { copper: 4 });
+
+  // …and standing at a real machine still toggles it (the fix must not swallow machines).
+  const drill = M.MAP.machines.find((m) => m.kind !== 'warehouse');
+  assert.ok(drill, 'the stone map has a drill');
+  p.x = drill.x + drill.w / 2 - p.w / 2;
+  p.y = drill.y - p.h;
+  const machineBefore = JSON.stringify(scene.state.machines[drill.id]);
+  h.fire(h.doc, 'keydown', { code: 'KeyE', repeat: false });
+  h.pump(2);
+  assert.notEqual(JSON.stringify(scene.state.machines[drill.id]), machineBefore,
+    'a machine press still reaches the machine');
+  scene.destroy();
+});

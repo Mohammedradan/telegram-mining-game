@@ -322,14 +322,19 @@
         const d = Math.hypot(px - spec.x, py - (spec.y - 20));
         if (d < rules.REACH + 24 && d < bestDist) { bestDist = d; vein = spec; }
       }
-      // Nearest machine.
-      let machine = null;
-      for (const spec of map.MAP.machines) {
-        if (near(spec.x + spec.w / 2, spec.y - spec.h / 2, 90)) { machine = spec; break; }
-      }
       // Any silo door works: the rules store every warehouse into ONE ledger, so a world
       // with a second silo must not light the unload button only at the first one.
       const atWarehouse = map.MAP.machines.some((m) => m.kind === 'warehouse' && near(m.x + m.w / 2, m.y, 96));
+      // Nearest machine — but the warehouse is a machine too, and its door is the one tile a
+      // loaded miner stands on to tip his bag. When both are true the silo wins: `interact()`
+      // checks `machine` first, so a warehouse picked here sent the press to
+      // start/repair instead of unload and the bag never emptied. Skipping it here keeps
+      // every consumer (interact, the highlight, the prompt) agreeing on one answer.
+      let machine = null;
+      for (const spec of map.MAP.machines) {
+        if (spec.kind === 'warehouse' && atWarehouse) continue;
+        if (near(spec.x + spec.w / 2, spec.y - spec.h / 2, 90)) { machine = spec; break; }
+      }
       const liftSpec = map.MAP.lift;
       const atLift = near(liftSpec.x + liftSpec.w / 2, state.lift.y, 110);
       const rail = map.MAP.rail;
@@ -417,8 +422,10 @@
     function interact() {
       const c = contextOf();
       if (c.secret) { issue('inspect'); return; }
-      if (c.machine) { toggleMachine(); return; }
+      // The silo is checked first on purpose: it used to sit behind the machine branch and
+      // the door never tipped a bag (see contextOf). The order here is the contract.
       if (c.atWarehouse) { unload(); return; }
+      if (c.machine) { toggleMachine(); return; }
       if (c.atLift) { callLift(); return; }
       if (c.atCart) { callCart(); return; }
       if (c.vein) { startDig(); return; }
