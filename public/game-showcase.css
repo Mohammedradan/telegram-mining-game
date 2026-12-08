@@ -686,6 +686,15 @@ body:has(#tab-play.active #play-panel-adventure.active #platform-scene:not([hidd
   font-size: 24px !important;
   color: #78350f !important;
 }
+/* The label inside the golden start button carried no rule at all: the button was sized and
+   coloured, but the words themselves fell back to the browser default (16px, inherited
+   weight) instead of the 26px/900 the button wants. */
+.adv-cta-label {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: .2px;
+  line-height: 1.1;
+}
 
 #platform-scene.scene-lobby .overlay-mission {
   display: none !important;

@@ -207,6 +207,11 @@
   background: #ef4444;
   box-shadow: 0 0 8px rgba(239, 68, 68, .85);
 }
+/* "You can hire here" is an opportunity, not an alarm: gold, with the same glow weight. */
+.adv-badge--gold {
+  background: #f4c152;
+  box-shadow: 0 0 8px rgba(244, 193, 82, .85);
+}
 
 /* الجانب الأيسر: المهمة */
 .adv-hud--left {
@@ -437,6 +442,116 @@
 .adv-action--dig .adv-icon { width: 26px; height: 26px; }
 .adv-action--dig[aria-pressed="true"] { transform: translateY(3px) scale(.98); }
 .adv-action--act { width: 58px; height: 58px; }
+/* Jump is the small step beside dig; it had no size rule and shrank to the icon. */
+.adv-action--jump { width: 58px; height: 58px; }
+
+/* ---------- the control sheet's stat grades and button row ---------- */
+/* .adv-ctrl-stat--power never had a rule, so the sheet's headline stat (energy) was the
+   only one drawn without its accent. The row of sheet buttons likewise had no layout and
+   stacked flush against the sheet edge. */
+.adv-ctrl-stat--power { border-color: rgba(96, 165, 250, .42); }
+.adv-ctrl-stat--power .adv-ctrl-stat-head b { color: #bfdbfe; }
+.adv-ctrl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ---------- the repair sheet ---------- */
+/* The repair sheet is the only one with a back arrow, and none of its parts had rules: the
+   arrow, the machine block, its durability gauge and the spare-parts pills all rendered as
+   bare text stacked against the sheet edge. These four classes are what the markup asks for;
+   they are defined here against the same ink/edge palette the rest of the sheets use. */
+.adv-sheet-back {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  border: 2px solid rgba(244, 181, 42, .5);
+  background: rgba(10, 6, 20, .8);
+  color: var(--adv-ink);
+  cursor: pointer;
+}
+.adv-sheet-back .adv-icon { width: 20px; height: 20px; }
+.adv-sheet-back:active { transform: translateY(1px); }
+.adv-sheet-back:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+
+.adv-repair-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+.adv-repair-machine {
+  flex: 1 1 190px;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 181, 42, .28);
+  background: rgba(12, 8, 24, .55);
+}
+.adv-repair-machine b { display: block; font-size: 12.5px; color: #ffe98a; }
+.adv-repair-machine p {
+  margin: 3px 0 7px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--adv-ink-dim);
+}
+.adv-repair-gauge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--adv-ink-dim);
+}
+.adv-repair-gauge .adv-bar { margin-top: 0; }
+.adv-repair-gauge b { color: #d9fbe5; font-size: 10.5px; }
+
+.adv-parts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+.adv-part-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 181, 42, .35);
+  background: rgba(30, 20, 48, .8);
+  font-size: 10.5px;
+  color: var(--adv-ink-dim);
+}
+.adv-part-pill .adv-icon { width: 15px; height: 15px; }
+.adv-part-pill b { color: #ffe98a; font-size: 12px; }
+
+/* The warehouse capacity block: its head row was styled but the box around it was not, so
+   the gauge sat flush against the sheet body with no breathing room and no grouping. */
+.adv-silo-cap {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 181, 42, .22);
+  background: rgba(12, 8, 24, .5);
+  margin-bottom: 10px;
+}
+.adv-silo-cap small {
+  display: block;
+  margin-top: 5px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--adv-ink-dim);
+}
 
 /* ---------- لوحات منبثقة ---------- */
 .adv-sheet {
@@ -576,6 +691,11 @@
 }
 .adv-bar--silo > i {
   background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+/* The repair (durability) and silo-fill gauges ask for the green variant; without it they
+   drew the blue→green default, which reads as "energy" everywhere else in the sheet. */
+.adv-bar--green > i {
+  background: linear-gradient(90deg, #22c55e, #86efac);
 }
 .adv-bar > i[data-tone="warn"] {
   background: linear-gradient(90deg, #f59e0b, #fb923c);
@@ -821,6 +941,37 @@
   border-color: #4ade80;
   background: linear-gradient(180deg, #15803d, #14532d);
   color: #ecfdf5;
+}
+/* These two shades are asked for by the control/repair/warehouse sheets. They had no rule,
+   so the "maintenance", "dispatch the mechanic" and "pour the bag" buttons fell back to the
+   plain .adv-cta grey while the green ones beside them were coloured — one row, two visual
+   languages. The names are fixed by the markup, so they get their rules here. */
+.adv-cta--amber {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #b45309, #78350f);
+  color: #fffbeb;
+}
+/* The mode/difficulty picks in the classic settings sheet share a class that was never
+   given a rule — only Tailwind utilities, which this page does not actually load. The class
+   now carries the base look so the buttons are the same family with or without utilities. */
+.adv-setting-btn {
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 181, 42, .28);
+  background: rgba(18, 12, 30, .85);
+  color: var(--adv-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.adv-setting-btn:hover { border-color: rgba(244, 181, 42, .55); }
+.adv-setting-btn:active { transform: translateY(1px); }
+.adv-setting-btn:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+.adv-cta--blue {
+  border-color: #60a5fa;
+  background: linear-gradient(180deg, #1d4ed8, #172554);
+  color: #eff6ff;
 }
 .adv-cta:disabled { opacity: .45; cursor: default; box-shadow: none; }
 
