@@ -628,7 +628,7 @@
   function ambientSteer() {
     if (ambient.target) {
       const t = ambient.target;
-      let arrived = false;
+      let arrived;
       if (t.climb) {
         if (Math.abs(miner.x - t.x) < 0.035) t.y = t.climbTo === 'upper' ? 0.5 : 0.62;
         arrived = mineWorld.floor === t.climbTo && Math.abs(miner.y - t.y) < 0.04;
