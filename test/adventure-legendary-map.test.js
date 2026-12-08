@@ -9,7 +9,7 @@ const { MAP } = MapModule;
 test('Legendary is a distinct endgame map with three decks, archive logistics and a guardian chamber', () => {
   assert.equal(MAP.id, 'legendary-mine');
   assert.equal(MAP.mission.id, 'legendary-1');
-  assert.equal(MAP.width, 5000);
+  assert.equal(MAP.width, 11800);          // Phase 7: the star arm extended the endgame east
   assert.equal(MAP.height, 1480);
   assert.deepEqual(Object.values(MAP.levels), [400, 820, 1240]);
   assert.notEqual(MAP.width, require('../public/adventure/lava-mine-map').MAP.width);
