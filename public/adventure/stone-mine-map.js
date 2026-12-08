@@ -105,7 +105,9 @@
     { x: 5980, y: 232, w: 150, h: 18, kind: 'ledge' },
     { x: 6620, y: 246, w: 150, h: 18, kind: 'ledge' },
     // service deck continues under the new gallery (machinery, conveyor, second plaza)
-    { x: 3400, y: SERVICE, w: 4490, h: 90, kind: 'floor' },
+    // Stops at 7890, where the drowned deck below takes over: these two spans used to overlap
+    // across 7300..7890, so one floor carried two different 90px bodies in the same place.
+    { x: 3400, y: SERVICE, w: 3890, h: 90, kind: 'floor' },
     // the deep hall's ceiling opening: open air, a drawing marker, never a solid
     { x: 6320, y: 200, w: 130, h: 140, kind: 'drop-shaft' },
 
@@ -396,6 +398,36 @@
   const all = (list, id) => list.find((item) => item.id === id) || null;
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
+  /**
+   * Carry a save forward when this world grows (Phase 7: 5000 -> 12000, the deep floors).
+   *
+   * The stone layer is the FIRST world that was widened, and it shipped without this hook:
+   * `safeSnapshot` refuses a snapshot whose `mapVersion` it does not recognise unless the map
+   * can place it, so a v1 save would have been dropped on deploy while the five later worlds
+   * all kept theirs. Every world now answers the same question the same way.
+   *
+   * Returns a snapshot this geometry can hydrate, or null when the save cannot be placed
+   * honestly — the server then starts a genuinely new session instead of dropping progress.
+   */
+  function upgrade(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    if (snapshot.mapId !== undefined && snapshot.mapId !== MAP.id) return null;
+    const version = Number(snapshot.mapVersion);
+    if (!Number.isFinite(version) || version < 1) return null;
+    if (version === VERSION) return snapshot;
+    if (version > VERSION) return null;          // written by a newer world than this one
+    const player = snapshot.player && typeof snapshot.player === 'object' ? snapshot.player : null;
+    if (player) {
+      const x = Number(player.x);
+      if (!Number.isFinite(x) || x < 0 || x > WIDTH - 24) return null;
+      const feet = Number(player.y) + 40;
+      if (!Number.isFinite(feet)) return null;
+      const levels = Object.values(MAP.levels);
+      if (!levels.some((floor) => Math.abs(feet - floor) < 60)) return null;
+    }
+    return { ...snapshot, mapVersion: VERSION };
+  }
+
   /** Solid boxes that block walking, plus one-way ledges the mover lands on. */
   // Veins are *targets*, not walls. An earlier version registered every un-mined vein as a
   // 36x40 solid, which let a single vein seal a gallery: the miner could not walk past the
@@ -518,7 +550,7 @@
 
   return Object.freeze({
     VERSION, WIDTH, HEIGHT, SURFACE, SERVICE, VAULT, DEEP,
-    MAP, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
+    MAP, upgrade, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
     roomAt, gateById, depositById, machineById, siteById, clamp,
   });
 });

@@ -57,25 +57,31 @@ if (update) {
   process.exit(0);
 }
 
-const stale = [];      // المحتوى تغيّر والبصمة لم تُرفع
+const stale = [];        // المحتوى تغيّر و/أو رُفعت البصمة في الصفحة والسجل لم يُحدَّث
+const unrecorded = [];   // السجل يعلن نسخة أخرى من الصفحة بالملف نفسه — همّ السجل لا الملف
 const bumpedNoFile = []; // رُفعت البصمة والمحتوى لم يتغيّر (بصمة بلا سبب — ليست خطأ لكن تُذكر)
 const missing = [];
 for (const [url, now] of Object.entries(current)) {
   const was = prev[url];
   if (!was) { missing.push(`${url} (جديد في السجل)`); continue; }
   if (was.hash !== now.hash) {
+    // البصمة في الصفحة يجب أن ترتفع فوق المسجَّل. والخطأ الذي وقع فعلاً أكثر من مرة هو رفع
+    // ?v= في index.html دون تشغيل `assets:update`، فيبقى السجل يعلن نسخة قديمة إلى الأبد
+    // ويصير رقمه بلا معنى — لذلك أي انحراف بين نسخة الصفحة والسجل هنا خطأ أيضاً.
     if (now.v <= was.v) stale.push(`${url}: المحتوى تغيّر (${was.hash} → ${now.hash}) وبصمته ما زالت v=${now.v} ⇒ ارفعها`);
-    else bumpedNoFile.push(`${url}: v=${was.v} → v=${now.v} مع تغيّر المحتوى ✓`);
-  } else if (now.v > was.v) {
-    bumpedNoFile.push(`${url}: v=${was.v} → v=${now.v} بلا تغيير محتوى (مقبول)`);
+    else stale.push(`${url}: المحتوى تغيّر ورُفعت بصمته إلى v=${now.v} لكن السجل ما زال v=${was.v} ⇒ npm run assets:update`);
+  } else if (now.v !== was.v) {
+    unrecorded.push(`${url}: v=${was.v} → v=${now.v} بلا تغيير محتوى ⇒ npm run assets:update`);
   }
 }
 const removed = Object.keys(prev).filter((u) => !current[u]);
 
-if (stale.length || missing.length) {
+if (stale.length || missing.length || unrecorded.length) {
   for (const s of stale) console.error(`✖ ${s}`);
+  for (const s of unrecorded) console.error(`✖ ${s}`);
   for (const s of missing) console.error(`✖ ${s}`);
-  console.error(`\nasset-versions: ${stale.length + missing.length} مشكلة. رفع البصمة في public/index.html ثم: npm run assets:update`);
+  const n = stale.length + missing.length + unrecorded.length;
+  console.error(`\nasset-versions: ${n} مشكلة. ارفع البصمة في public/index.html إن تغيّر المحتوى ثم: npm run assets:update`);
   process.exit(1);
 }
 for (const s of bumpedNoFile) console.log(`• ${s}`);
