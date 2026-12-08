@@ -4,6 +4,11 @@
  * prism maze, two sealed passages, three discoverable chambers and robot-only-rich
  * scouting shelves. The lava quota unlocks the prism route; the delivery objective
  * opens the echo vault. Coordinates are world pixels and all authority remains server-side.
+ *
+ * Phase 7 (world-progression): the cooling vault used to be the last box on the map, and the
+ * steam plume behind the collapse hung over "everything east of x" by default. Past it the
+ * world now continues into «حوض الرماد» — a long arm with its own drill line and its own
+ * cooling basin below. The plume is now an explicit BAND, so the new arm is not a steam bath.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -11,8 +16,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 1;
-  const WIDTH = 3900;
+  const VERSION = 2;
+  const WIDTH = 9800;
   const HEIGHT = 1280;
   const SURFACE = 380;
   const SERVICE = 740;
@@ -42,7 +47,35 @@
     { x: 0, y: SURFACE, w: 1080, h: 90, kind: 'floor' },
     { x: 1210, y: SURFACE, w: 1220, h: 90, kind: 'floor' },
     { x: 2550, y: SURFACE, w: 1350, h: 90, kind: 'floor' },
-    { x: 3780, y: 210, w: 120, h: 170, kind: 'wall' },
+    // (the v1 east wall at 3780 is gone — the arm takes over from here)
+
+    // ==== Phase 7: «حوض الرماد» — the eastern ash arm ====
+    // The arm floor: three spans, because this world's crust is broken by fissures and the
+    // arm deliberately keeps that grammar instead of becoming one 5900px slab.
+    { x: 3900, y: SURFACE, w: 1900, h: 90, kind: 'floor' },
+    { x: 5800, y: SURFACE, w: 1900, h: 90, kind: 'floor' },
+    { x: 7700, y: SURFACE, w: 2000, h: 90, kind: 'floor' },
+    // east face wall
+    { x: 9720, y: 210, w: 120, h: 170, kind: 'wall' },
+    // upper timber route across the arm
+    { x: 3660, y: 180, w: 240, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 3900, y: 180, w: 200, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 4100, y: 180, w: 800, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 4900, y: 180, w: 1000, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 5900, y: 180, w: 900, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 6800, y: 180, w: 1100, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 7900, y: 180, w: 1000, h: 16, kind: 'ledge', route: 'upper' },
+    { x: 8900, y: 180, w: 900, h: 16, kind: 'ledge', route: 'upper' },
+    // ledges off the arm (same grammar as v1)
+    { x: 4140, y: 260, w: 160, h: 18, kind: 'ledge' },
+    { x: 4820, y: 248, w: 140, h: 18, kind: 'ledge' },
+    { x: 5560, y: 262, w: 150, h: 18, kind: 'ledge' },
+    { x: 6340, y: 252, w: 140, h: 18, kind: 'ledge' },
+    { x: 7180, y: 260, w: 160, h: 18, kind: 'ledge' },
+    { x: 8060, y: 250, w: 150, h: 18, kind: 'ledge' },
+    // a hanging landing over the cooling basin, and the basin floor under it
+    { x: 6400, y: SERVICE, w: 900, h: 90, kind: 'floor' },
+    { x: 3900, y: VAULT, w: 5900, h: 120, kind: 'floor' },
     { x: 1460, y: 240, w: 140, h: 140, kind: 'lift-shaft' },
     { x: 2790, y: 220, w: 80, h: 160, kind: 'vent-shaft' },
     { x: 240, y: 180, w: 500, h: 16, kind: 'ledge', route: 'upper' },
@@ -59,7 +92,7 @@
     { x: 1060, y: 960, w: 980, h: 16, kind: 'ledge', route: 'lower' },
     { x: 2160, y: 960, w: 1120, h: 16, kind: 'ledge', route: 'lower' },
     { x: 3370, y: 960, w: 500, h: 16, kind: 'ledge', route: 'lower' },
-    { x: 0, y: VAULT, w: WIDTH, h: 120, kind: 'floor' },
+    { x: 0, y: VAULT, w: 3900, h: 120, kind: 'floor' },
     // Heatproof partitions channel the steam plume toward the exposed gallery.
     { x: 1320, y: 500, w: 80, h: 240, kind: 'wall' },
   ];
@@ -72,7 +105,9 @@
     triggerGate: 'gate-lava',
     emergencyMachineId: 'drill-1',
     rubble: { x: 2930, y: SURFACE, w: 82, h: 96, hp: 5, ticksPerHit: 22 },
-    dust: { x: 2480, grace: 420, decay: 5 },
+    // A BAND, not "everything east of x": with a 9800px world the one-sided default would
+    // hang steam over the whole new arm and make the eastern half of the map unplayable.
+    dust: { x: 2480, w: 900, grace: 420, decay: 5 },
     worker: { id: 'stranded-cooling-tech', name: 'سالم', x: 3100, y: SURFACE },
   });
 
@@ -89,9 +124,9 @@
   const RAIL = {
     id: 'gallery-rail',
     x: 160,
-    w: 3600,
+    w: 9400,
     y: SURFACE,
-    stops: [180, 1900, 3750],
+    stops: [180, 1900, 3750, 5400, 9200],
     start: 180,
     speed: 260,
   };
@@ -104,6 +139,15 @@
     { id: 'ladder-service-east', x: 3400, y: SURFACE, bottom: SERVICE },
     { id: 'ladder-vault-west', x: 320, y: SERVICE, bottom: VAULT },
     { id: 'ladder-vault-east', x: 3590, y: SERVICE, bottom: VAULT },
+    // the arm's own ways up to the timber route
+    { id: 'ladder-arm-a', x: 4080, y: 180, bottom: SURFACE },
+    { id: 'ladder-arm-b', x: 5080, y: 180, bottom: SURFACE },
+    { id: 'ladder-arm-c', x: 6080, y: 180, bottom: SURFACE },
+    { id: 'ladder-arm-d', x: 7080, y: 180, bottom: SURFACE },
+    { id: 'ladder-arm-e', x: 7980, y: 180, bottom: SURFACE },
+    // down to the cooling basin from the hanging landing
+    { id: 'ladder-arm-down-w', x: 6460, y: SERVICE, bottom: VAULT },
+    { id: 'ladder-arm-down-e', x: 7140, y: SERVICE, bottom: VAULT },
   ];
 
   const ROOMS = [
@@ -114,6 +158,9 @@
     { id: 'service', name: 'محطة ضغط الطوارئ', x: 0, y: SERVICE, w: WIDTH, h: 360 },
     { id: 'vault', name: 'حجرة التبريد', x: 0, y: VAULT, w: WIDTH, h: 180 },
     { id: 'shelter', name: 'ملجأ العمال', x: 760, y: 900, w: 420, h: 200 },
+    { id: 'arm', name: 'حوض الرماد', x: 3900, y: 0, w: 3800, h: HEIGHT },
+    { id: 'arm-face', name: 'واجهة الرماد', x: 7700, y: 0, w: 2100, h: HEIGHT },
+    { id: 'arm-basin', name: 'حوض التبريد العميق', x: 3900, y: VAULT, w: 5900, h: 180 },
   ];
 
   // Ore veins: lava is the spine of the layer; iron is the secondary line and the
@@ -125,6 +172,15 @@
     { id: 'vein-lava-3', ore: 'lava', x: 3420, y: SERVICE, hardness: 9, amount: 8, tool: 'drill', route: 'forge', requires: 'gate-lava' },
     { id: 'vein-crystal-1', ore: 'crystal', x: 920, y: SERVICE, hardness: 8, amount: 6, tool: 'pickaxe', route: 'service' },
     { id: 'vein-gold-1', ore: 'gold', x: 2520, y: VAULT, hardness: 9, amount: 5, tool: 'drill', route: 'cooling', requires: 'gate-deep' },
+    // ---- the arm: lava is still the spine, iron the secondary line, crystal the deep reward ----
+    { id: 'arm-shelf-crew', ore: 'lava', x: 5400, y: SURFACE, hardness: 8, amount: 56, tool: 'drill', route: 'arm', crewOnly: true },
+    { id: 'arm-lava-1', ore: 'lava', x: 4300, y: SURFACE, hardness: 8, amount: 10, tool: 'pickaxe', route: 'arm' },
+    { id: 'arm-lava-2', ore: 'lava', x: 6100, y: SURFACE, hardness: 9, amount: 9, tool: 'drill', route: 'arm', requires: 'gate-arm' },
+    { id: 'arm-iron-1', ore: 'iron', x: 6900, y: SURFACE, hardness: 5, amount: 12, tool: 'pickaxe', route: 'arm', requires: 'gate-arm' },
+    { id: 'arm-lava-3', ore: 'lava', x: 9200, y: SURFACE, hardness: 9, amount: 8, tool: 'drill', route: 'arm-face', requires: 'gate-arm-face' },
+    { id: 'arm-shelf-deep', ore: 'lava', x: 6600, y: VAULT, hardness: 8, amount: 64, tool: 'drill', route: 'arm-basin', crewOnly: true },
+    { id: 'arm-lava-deep', ore: 'lava', x: 7700, y: VAULT, hardness: 9, amount: 8, tool: 'drill', route: 'arm-basin', requires: 'gate-arm-basin' },
+    { id: 'arm-crystal-deep', ore: 'crystal', x: 8600, y: VAULT, hardness: 9, amount: 6, tool: 'drill', route: 'arm-basin', requires: 'gate-arm-basin' },
   ];
 
   // Machines on the service deck: prism cutter -> conveyor -> sample cart -> archive.
@@ -134,6 +190,11 @@
     { id: 'conveyor-1', kind: 'conveyor', label: 'السير المقاوم للحرارة', x: 1460, y: SERVICE - 34, w: 510, h: 34, energy: 2, rateTicks: 72, capacity: 6 },
     { id: 'cart-1', kind: 'cart', label: 'عربة الخام الساخن', x: 1980, y: SERVICE - 46, w: 88, h: 46, capacity: 6 },
     { id: 'warehouse-1', kind: 'warehouse', label: 'مخزن التبريد', x: 2200, y: SERVICE, w: 150, h: 110, capacity: 180 },
+    // ---- the arm's own line: a second drill -> conveyor -> cart -> silo ----
+    { id: 'drill-arm', kind: 'drill', label: 'حفارة الممر', x: 6560, y: SERVICE, w: 104, h: 96, energy: 10, rateTicks: 330, buffer: 4 },
+    { id: 'conveyor-arm', kind: 'conveyor', label: 'سير الممر الحرارى', x: 6680, y: SERVICE - 34, w: 560, h: 34, energy: 2, rateTicks: 88, capacity: 6 },
+    { id: 'cart-arm', kind: 'cart', label: 'عربة الرماد', x: 7300, y: SERVICE - 46, w: 88, h: 46, capacity: 6 },
+    { id: 'warehouse-arm', kind: 'warehouse', label: 'مخزن الرماد', x: 7440, y: SERVICE, w: 150, h: 110, capacity: 250 },
   ];
 
   // Where a worker can stand and what they may be sent to do.
@@ -142,6 +203,11 @@
     { id: 'site-haul-a', x: 1950, y: SERVICE, task: 'haul', deposit: 'vein-lava-2', label: 'نقل الخام الساخن' },
     { id: 'site-operator', x: 1386, y: SERVICE, task: 'operate', machine: 'drill-1', label: 'تشغيل الحفارة' },
     { id: 'site-repair-drill', x: 1410, y: SERVICE, task: 'repair', machine: 'drill-1', label: 'إصلاح الحفارة' },
+    { id: 'site-arm-mine', x: 5400, y: SURFACE, task: 'mine', deposit: 'arm-shelf-crew', label: 'تعدين رف الممر' },
+    { id: 'site-arm-haul', x: 7020, y: SERVICE, task: 'haul', deposit: 'arm-shelf-deep', label: 'نقل خام الممر' },
+    { id: 'site-arm-operator', x: 6606, y: SERVICE, task: 'operate', machine: 'drill-arm', label: 'تشغيل حفارة الممر' },
+    { id: 'site-arm-repair', x: 6632, y: SERVICE, task: 'repair', machine: 'drill-arm', label: 'إصلاح حفارة الممر' },
+    { id: 'site-arm-deep', x: 6600, y: VAULT, task: 'mine', deposit: 'arm-shelf-deep', label: 'رفّ الحوض العميق', requires: 'gate-arm-basin' },
   ];
 
   const ROBOT_DOCK = { id: 'robot-dock', x: 2050, y: SERVICE, w: 96, h: 78, label: 'رصيف الروبوتات' };
@@ -154,8 +220,16 @@
 
   // Sealed passages: the lava quota opens the eastern spur; the delivery quota opens the vault.
   const GATES = [
+    // NOTE: `gate-lava` is also the steam collapse's trigger gate — it keeps its id, its
+    // coordinate and its requirement exactly. The arm's doors are separate gates east of it.
     { id: 'gate-lava', name: 'بوابة مسبك الحمم', x: 2560, y: 500, w: 80, h: 240, requires: { counter: 'lava', min: 4 } },
     { id: 'gate-deep', name: 'باب حجرة التبريد', x: 3140, y: 500, w: 80, h: 240, requires: { objective: 'deliver-ore' } },
+    // The arm's doors: counters only, never a client flag.
+    { id: 'gate-arm', name: 'بوابة حوض الرماد', x: 5860, y: 210, w: 24, h: 170, requires: { counter: 'delivered', min: 14 } },
+    // A gate hangs from above: its BOTTOM edge is the floor it seals, so the basin door is
+    // anchored to the vault line, not to the landing 360px above it.
+    { id: 'gate-arm-basin', name: 'بوابة الحوض العميق', x: 7360, y: VAULT - 300, w: 24, h: 300, requires: { counter: 'lava', min: 22 } },
+    { id: 'gate-arm-face', name: 'بوابة واجهة الرماد', x: 8900, y: 210, w: 24, h: 170, requires: { counters: [{ counter: 'lava', min: 30 }, { counter: 'delivered', min: 22 }] } },
   ];
 
   const CHECKPOINTS = [
@@ -163,6 +237,11 @@
     { id: 'fissure-bridge', name: 'جسر الصدع', x: 1930, y: SURFACE, room: 'fissure', radius: 70 },
     { id: 'pressure-room', name: 'غرفة الضغط', x: 1450, y: SERVICE, room: 'service', radius: 70 },
     { id: 'cooling-vault', name: 'حجرة التبريد', x: 3520, y: VAULT, room: 'vault', radius: 70 },
+    { id: 'arm-entry', name: 'مدخل الحوض', x: 4000, y: SURFACE, room: 'arm', radius: 70 },
+    { id: 'arm-mid', name: 'وسط الرماد', x: 5100, y: SURFACE, room: 'arm', radius: 70 },
+    { id: 'arm-landing', name: 'مهبط الحوض', x: 6800, y: SERVICE, room: 'arm', radius: 70 },
+    { id: 'arm-basin-w', name: 'الحوض الغربي', x: 6460, y: VAULT, room: 'arm-basin', radius: 70 },
+    { id: 'arm-face', name: 'واجهة الرماد', x: 9300, y: SURFACE, room: 'arm-face', radius: 70 },
   ];
 
   const INTERACTABLES = [
@@ -170,11 +249,18 @@
     { id: 'cart-call', kind: 'cart', x: RAIL.stops[1], y: SURFACE, label: 'نداء العربة' },
     { id: 'warehouse-panel', kind: 'warehouse', x: 2365, y: SERVICE, label: 'لوحة المخزن' },
     { id: 'drill-panel', kind: 'machine', x: 1460, y: SERVICE, label: 'لوحة قاطع الحمم' },
+    { id: 'arm-warehouse-panel', kind: 'warehouse', x: 7515, y: SERVICE, label: 'لوحة مخزن الممر' },
+    { id: 'arm-drill-panel', kind: 'machine', x: 6608, y: SERVICE, label: 'لوحة حفارة الممر' },
+    { id: 'arm-deep-panel', kind: 'machine', x: 6600, y: VAULT, label: 'لوحة الحوض العميق' },
   ];
 
   const SECRETS = [
     { id: 'cache-shelter', name: 'ملجأ العمال', x: 930, y: 960, label: 'إشارة استغاثة خلف الصدع الغربي', radius: 80 },
     { id: 'cache-cooling', name: 'مخزن التبريد', x: 3520, y: 960, label: 'لوحة التبريد الاحتياطية', radius: 78 },
+    { id: 'arm-cache-vent', name: 'صمام قديم', x: 4140, y: 260, label: 'صمام صدئ على حافة الحوض', radius: 90 },
+    { id: 'arm-cache-lamp', name: 'قنديل الرماد', x: 6340, y: 252, label: 'قنديل يشتغل على الغاز', radius: 80 },
+    { id: 'arm-cache-rail', name: 'وصلة السكة', x: 9200, y: SURFACE, label: 'وصلة سكة تحت الرماد', radius: 90 },
+    { id: 'arm-cache-basin', name: 'لوحة الحوض', x: 7200, y: VAULT, label: 'لوحة تُبيّن أسماء الحوّاتين', radius: 90 },
   ];
 
   const MISSION = {
@@ -193,6 +279,34 @@
 
   const all = (list, id) => list.find((item) => item.id === id) || null;
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+  /**
+   * Carry a save forward when this world grows (Phase 7: 3900 -> 9800, the ash arm).
+   *
+   * Returns a snapshot this geometry can hydrate, or null when the save cannot be placed
+   * honestly. Null means "no usable save" — the server then starts a genuinely new session
+   * instead of dropping real progress without telling anyone.
+   */
+  function upgrade(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    if (snapshot.mapId !== undefined && snapshot.mapId !== MAP.id) return null;
+    const version = Number(snapshot.mapVersion);
+    if (!Number.isFinite(version) || version < 1) return null;
+    if (version === VERSION) return snapshot;
+    if (version > VERSION) return null;          // written by a newer world than this one
+    const player = snapshot.player && typeof snapshot.player === 'object' ? snapshot.player : null;
+    if (player) {
+      const x = Number(player.x);
+      // The steam hazard only ever existed on the surface deck; a save standing in the band
+      // keeps its position, so there is nothing special to move here.
+      if (!Number.isFinite(x) || x < 0 || x > WIDTH - 24) return null;
+      const feet = Number(player.y) + 40;
+      if (!Number.isFinite(feet)) return null;
+      const levels = Object.values(MAP.levels);
+      if (!levels.some((floor) => Math.abs(feet - floor) < 60)) return null;
+    }
+    return { ...snapshot, mapVersion: VERSION };
+  }
 
   /** Solid boxes that block walking, plus one-way ledges the mover lands on. */
   function collisionFor(map, openGates) {
@@ -303,7 +417,7 @@
 
   return Object.freeze({
     VERSION, WIDTH, HEIGHT, SURFACE, SERVICE, VAULT,
-    MAP, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
+    MAP, upgrade, collisionFor, levelFor, depositInReach, interactableInReach, secretInReach,
     roomAt, gateById, depositById, machineById, siteById, clamp,
   });
 });
