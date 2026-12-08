@@ -99,6 +99,10 @@
     }
     .play-panel { display: none; flex: 1 1 auto; min-height: 0; }
     .play-panel.active { display: flex; }
+    /* إخفاء واجهة المغامرة وملحقاتها من الواجهة فقط (الكود والخادم والبيانات كما هي).
+       للتراجع: احذف هذه القواعد وسمات data-adv-hidden / data-adv-nav من index.html. */
+    [data-adv-hidden] { display: none !important; }
+    .play-subnav[data-adv-nav] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .panel-scroll {
       flex: 1 1 auto;
       min-height: 0;

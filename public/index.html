@@ -16,7 +16,7 @@
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <!-- Compiled local utilities: the Mini App must not depend on a CSS CDN. -->
   <link rel="stylesheet" href="/game.css?v=2">
-  <link rel="stylesheet" href="/app-shell.css?v=2">
+  <link rel="stylesheet" href="/app-shell.css?v=3">
   <!-- أنماط مشهد منجم المنصّة (اللعبة الجانبية) — مكتفية ذاتياً بلا CDN أو خطوط خارجية -->
   <link rel="stylesheet" href="/platform.css?v=27">
   <!-- تبويب التعدين التفاعلي (النقر السريع): أنماط ذاتية، عرض فقط -->
@@ -214,14 +214,16 @@
 
   <!-- TAB 0: INTERACTIVE ADVENTURE GAME (الشاشة الرئيسية) -->
   <main id="tab-play" class="tab-content active flex-col flex-1 min-h-0 py-0 px-0.5">
-    <div class="play-subnav grid grid-cols-4 gap-1 mb-2" role="tablist" aria-label="أقسام اللعب">
-      <button id="play-nav-adventure" onclick="switchPlayPanel('adventure')" class="play-subnav-btn active" role="tab" aria-selected="true"><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-gamepad"/></svg> <span>المغامرة</span></button>
-      <button id="play-nav-missions" onclick="switchPlayPanel('missions')" class="play-subnav-btn" role="tab" aria-selected="false"><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-check"/></svg> <span>المهام</span></button>
+    <!-- واجهة المغامرة وملحقاتها مخفاة من الواجهة فقط (data-adv-hidden): الكود والخادم والبيانات كما هي.
+         للتراجع: احذف سمات data-adv-hidden من هذا الملف وقاعدة [data-adv-hidden] في app-shell.css. -->
+    <div class="play-subnav grid grid-cols-4 gap-1 mb-2" data-adv-nav role="tablist" aria-label="أقسام اللعب">
+      <button id="play-nav-adventure" onclick="switchPlayPanel('adventure')" class="play-subnav-btn" role="tab" aria-selected="false" data-adv-hidden><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-gamepad"/></svg> <span>المغامرة</span></button>
+      <button id="play-nav-missions" onclick="switchPlayPanel('missions')" class="play-subnav-btn active" role="tab" aria-selected="true"><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-check"/></svg> <span>المهام</span></button>
       <button id="play-nav-customize" onclick="switchPlayPanel('customize')" class="play-subnav-btn" role="tab" aria-selected="false"><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-sparkle"/></svg> <span>تطوير</span></button>
-      <button id="play-nav-social" onclick="switchPlayPanel('social')" class="play-subnav-btn" role="tab" aria-selected="false"><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-swords"/></svg> <span>سباق</span></button>
+      <button id="play-nav-social" onclick="switchPlayPanel('social')" class="play-subnav-btn" role="tab" aria-selected="false" data-adv-hidden><svg class="ui-icon subnav-icon" aria-hidden="true"><use href="#i-swords"/></svg> <span>سباق</span></button>
     </div>
 
-    <section id="play-panel-adventure" class="play-panel active flex-col gap-1.5" role="tabpanel">
+    <section id="play-panel-adventure" class="play-panel flex-col gap-1.5" role="tabpanel" hidden data-adv-hidden>
     <!-- 🧭 منجم المنصّة هو الشاشة الرئيسية - لعبة منصات ثنائية الأبعاد تفاعلية -->
     <div id="legacy-adventure" hidden class="flex flex-col gap-1.5 flex-1 min-h-0">
     <div id="legacy-bar" class="flex items-center justify-between gap-2">
@@ -567,8 +569,8 @@
 
     </section>
 
-    <!-- ⚔️ سباق مباشر ضد لاعب آخر -->
-    <section id="play-panel-social" class="play-panel flex-col justify-center" role="tabpanel" hidden>
+    <!-- ⚔️ سباق مباشر ضد لاعب آخر — يعمل على لعبة المغامرة المخفاة، فمخفي معها -->
+    <section id="play-panel-social" class="play-panel flex-col justify-center" role="tabpanel" hidden data-adv-hidden>
     <div class="bg-slate-900/90 border border-indigo-800/50 rounded-xl p-3">
       <div class="flex justify-between items-center mb-1.5">
         <span class="font-black text-xs">⚔️ سباق مباشر ضد لاعب</span>
@@ -585,7 +587,7 @@
     </div>
     </section>
 
-    <section id="play-panel-missions" class="play-panel flex-col gap-2 overflow-hidden" role="tabpanel" hidden>
+    <section id="play-panel-missions" class="play-panel active flex-col gap-2 overflow-hidden" role="tabpanel">
     <div class="panel-scroll flex flex-col gap-2">
     <!-- 📅 مهام اليوم + المكافأة اليومية (يولّدها الخادم ويتحقق من تقدّمها) -->
     <details id="missions-box" class="bg-slate-900/90 border border-emerald-800/40 rounded-xl p-2.5" open>
@@ -610,8 +612,8 @@
       </div>
     </details>
 
-    <!-- مهام المغامرة (الدفعة 3ب): اثنتا عشرة مهمة تُستلم مرة واحدة، عدّاداتها من جولات المنصّات التي أعاد الخادم تشغيلها فقط -->
-    <details id="quests-box" class="quests-box bg-slate-900/90 border rounded-xl p-2.5">
+    <!-- مهام المغامرة (الدفعة 3ب): اثنتا عشرة مهمة تُستلم مرة واحدة، عدّاداتها من جولات المنصّات التي أعاد الخادم تشغيلها فقط — مخفاة مع المغامرة -->
+    <details id="quests-box" class="quests-box bg-slate-900/90 border rounded-xl p-2.5" data-adv-hidden>
       <summary class="font-black text-xs cursor-pointer flex justify-between items-center">
         <span class="quests-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg>مغامرات المناجم</span>
         <span id="quests-count" class="text-[10px] text-slate-400 font-normal"></span>
@@ -625,14 +627,14 @@
 
     <section id="play-panel-customize" class="play-panel flex-col overflow-hidden" role="tabpanel" hidden>
     <div class="panel-scroll flex flex-col gap-2">
-    <!-- 🛠️ ترقيات المغامرة الدائمة -->
-    <details class="bg-slate-900/90 border border-amber-800/40 rounded-xl p-2.5" open>
+    <!-- 🛠️ ترقيات المغامرة الدائمة — مخفاة مع المغامرة -->
+    <details class="bg-slate-900/90 border border-amber-800/40 rounded-xl p-2.5" open data-adv-hidden>
       <summary class="font-black text-xs cursor-pointer">🛠️ ترقيات المغامرة الدائمة — قوِّ قدراتك بالذهب</summary>
       <div id="adv-upgrades-list" class="flex flex-col gap-1.5 mt-2"></div>
     </details>
 
-    <!-- 🎨 أشكال العربة -->
-    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+    <!-- 🎨 أشكال العربة — مخفاة مع المغامرة -->
+    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5" data-adv-hidden>
       <div class="font-black text-xs mb-1.5">🎨 شكل العربة — تُفتح بأفضل نتيجة</div>
       <div id="adv-skins" class="grid grid-cols-4 gap-1.5"></div>
     </div>
@@ -1538,7 +1540,7 @@
     <div class="ws-bottom">
       <div id="ws-summary" class="ws-summary"></div>
       <button id="ws-mine" class="ws-mine-btn" type="button" aria-haspopup="dialog" aria-label="اختيار المنجم"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg><span class="ws-mine-label">اللعب في</span><b data-mine-name>المنجم الحجري</b><span class="ws-mine-hits" data-mine-hits></span></button>
-      <button id="ws-cta" class="ws-cta cv-btn is-hot" type="button"><svg class="ui-icon ws-cta-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg><span>ابدأ التعدين</span></button>
+      <button id="ws-cta" class="ws-cta cv-btn is-hot" type="button" data-adv-hidden><svg class="ui-icon ws-cta-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg><span>ابدأ التعدين</span></button>
       <p id="ws-note" class="ws-note" aria-live="polite">تُشترى المعدات بالذهب والخامات ويتحقق الخادم من كل ترقية. تسري من جولتك القادمة.</p>
     </div>
     <div id="ws-modal" class="ws-modal" hidden>
@@ -1808,7 +1810,7 @@
   <script src="/mine-hub-world.js?v=2"></script>
   <script src="/mine-hub-scene.js?v=2"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
-  <script src="/dig-site.js?v=25"></script>
+  <script src="/dig-site.js?v=27"></script>
   <!-- الحفر العميق: بئر عمودي بعصا التحكم. نموذج حتمي + مُرسِم Canvas + صوت مولَّد + واجهة؛ عميل فقط (لا ذهب ولا خادم) -->
   <script src="/deep-dig.js?v=2"></script>
   <script src="/cave-sound.js?v=1"></script>
@@ -3175,8 +3177,14 @@
 
     // --- Play sub-navigation: one focused panel instead of one long web page ---
     function switchPlayPanel(panelId) {
-      const target = document.getElementById(`play-panel-${panelId}`);
+      let target = document.getElementById(`play-panel-${panelId}`);
       if (!target) return;
+      // واجهة المغامرة (وملحقاتها) مخفاة من الواجهة: أي انتقال إليها يُعاد إلى «المهام» حتى لا تبقى لوحة اللعب فارغة
+      if (target.hasAttribute('data-adv-hidden')) {
+        panelId = 'missions';
+        target = document.getElementById('play-panel-missions');
+        if (!target) return;
+      }
 
       document.querySelectorAll('.play-panel').forEach((panel) => {
         const selected = panel === target;

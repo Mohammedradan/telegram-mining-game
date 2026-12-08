@@ -7,6 +7,7 @@
 // CHROMIUM_PATH=/path/to/chromium npm run test:coach
 const { chromium } = require('playwright-core');
 const launchArgs = require('./chromium-launch.cjs').args;
+const { addUnhideAdventureUi } = require('./unhide-adventure-ui.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
@@ -23,6 +24,7 @@ async function main() {
   // لا يُزرع أي شيء هنا: كل سياق يبدأ كجهاز جديد لم يرَ الإرشاد
   async function context(viewport = { width: 390, height: 844 }) {
     const ctx = await browser.newContext({ viewport, hasTouch: true });
+    await addUnhideAdventureUi(ctx);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|favicon|fonts\.g|telegram\.org/.test(m.text())) errors.push(m.text()); });

@@ -269,6 +269,11 @@
   let padPointer = null, digPointer = null;
   let approachUntil = 0, dryUntil = 0, cheerUntil = 0, pendingShow = 0;
   let raf = 0, lastTs = 0, reduced = false;
+  // الطيّار الآلي المحيط: حين يخلو اللاعب يتجوّل المعدّن ويصعد/ينزل بين الطابقين (عرض حيّ بلا اقتصاد).
+  // يعمل فقط على مسار الحلقة الحقيقية (liveFrame) وحين توجد طبقة مشهد الـhub، فلا يظهر في الاختبارات الحتمية.
+  const AMBIENT_IDLE_MS = 2000;                      // مهلة خمول قبل أن يبدأ المعدّن التجوال
+  const ambient = { target: null, dwellUntil: 0, deadline: 0, nextClimbAt: 0 };
+  let ambientIdleSince = 0, liveFrame = false, sceneBusy = true;
   const stats = { swings: 0, taps: 0, breaks: 0, refused: 0 };
   let last = { miner: '', rock: '', pose: '', act: '', stage: -1, hp: -1 };
 
@@ -594,8 +599,53 @@
     swing.cancel();
     swingMode = 'none';
     miner.moving = false;
+    ambient.target = null; ambient.dwellUntil = 0; ambientIdleSince = clock;   // لا هدف قديم عند الاستئناف
     if (els) render('idle');
     hubLive(false);
+  }
+
+  // هدف الطيّار الآلي التالي: تجوال على الطابق الحالي، أو صعود/نزول عبر أقرب بئر (سلم/مصعد)
+  function pickAmbientTarget() {
+    const wantClimb = clock >= ambient.nextClimbAt || rngOf()() < 0.3;
+    if (wantClimb && mineWorld && mineWorld.mode === 'mine') {
+      const nearRock = (s) => rock && Math.abs(rock.x - s) < 0.16;
+      let shaft = Math.abs(miner.x - 0.14) <= Math.abs(miner.x - 0.84) ? 0.14 : 0.84;
+      if (nearRock(shaft) && !nearRock(shaft === 0.14 ? 0.84 : 0.14)) shaft = shaft === 0.14 ? 0.84 : 0.14;
+      ambient.nextClimbAt = clock + 9000 + rngOf()() * 8000;   // صعود مجدول كل 9–17 ثانية على الأقل
+      return { x: shaft, y: miner.y, climb: true, climbTo: mineWorld.floor === 'upper' ? 'lower' : 'upper' };
+    }
+    const upper = mineWorld && mineWorld.floor === 'upper';
+    const laneMin = upper ? band.y0 : 0.56, laneMax = upper ? 0.56 - 1e-4 : band.y1;
+    let x = band.x0 + 0.06 + rngOf()() * Math.max(0.01, band.x1 - band.x0 - 0.12);
+    let y = laneMin + 0.03 + rngOf()() * Math.max(0.01, laneMax - laneMin - 0.06);
+    if (rock && Math.hypot(x - rock.x, (y - rock.y) / Math.max(0.2, aspect)) < R.sep + 0.06)
+      x = clamp(x + (x < rock.x ? -0.16 : 0.16), band.x0 + 0.04, band.x1 - 0.04);
+    if (upper) x = clamp(x, band.x0 + 0.08, band.x1 - 0.16);   // بعيداً عن فمي النفق العلوي كي لا يخرج المعدّن في رحلة
+    return { x, y };
+  }
+
+  // توجيه الطيّار الآلي: يمشي نحو الهدف، وعند الوصول ينتظر قليلاً ثم يختار هدفاً جديداً
+  function ambientSteer() {
+    if (ambient.target) {
+      const t = ambient.target;
+      let arrived;
+      if (t.climb) {
+        if (Math.abs(miner.x - t.x) < 0.035) t.y = t.climbTo === 'upper' ? 0.5 : 0.62;
+        arrived = mineWorld.floor === t.climbTo && Math.abs(miner.y - t.y) < 0.04;
+      } else {
+        arrived = Math.abs(miner.x - t.x) < 0.03 && Math.abs(miner.y - t.y) < 0.03;
+      }
+      if (arrived || clock > ambient.deadline) {
+        ambient.target = null;
+        ambient.dwellUntil = clock + 1200 + rngOf()() * 1600;   // وقفة قصيرة قبل الهدف التالي
+      }
+    }
+    if (!ambient.target) {
+      if (clock < ambient.dwellUntil) return { x: 0, y: 0 };
+      ambient.target = pickAmbientTarget();
+      ambient.deadline = clock + 7000;
+    }
+    return dirTo(miner, ambient.target, aspect);
   }
 
   function tick(dt) {
@@ -605,6 +655,9 @@
     let iy = clamp(stick.y + (keys.d ? 1 : 0) - (keys.u ? 1 : 0), -1, 1);
     const manual = Math.hypot(ix, iy) > 0.05;
     const dig = wantsDig();
+    // «مشغول» = اللاعب يتحكم الآن (أو المشهد يعالج ضربة/اقتراباً/احتفالاً): الطيّار الآلي يتنحّى فوراً
+    sceneBusy = manual || dig || climbHold || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil;
+    if (sceneBusy) { ambientIdleSince = clock; ambient.target = null; }
     let steer = { x: ix, y: iy };
     // اقتراب تلقائي: زر الحفر مضغوط (أو لُمست الصخرة من بعيد) والعصا في المنتصف
     if ((!mineWorld || mineWorld.mode !== 'overland') && !manual && rk && (!rockOnFloor || !inReach(miner, rk, aspect, R.reach)) && (dig || climbHold || clock < approachUntil)) {
@@ -618,6 +671,9 @@
       }
       steer = dirTo(miner, target, aspect);
     }
+    // الطيّار الآلي: بعد مهلة خمول، المعدّن يتجوّل ويصعد/ينزل بنفسه (نفس مسار MineWorld.step المعتمد)
+    if (!sceneBusy && liveFrame && hubScene && !reduced && mineWorld && mineWorld.mode === 'mine' && clock - ambientIdleSince > AMBIENT_IDLE_MS)
+      steer = ambientSteer();
 
     let moved = 0, transitioned = false;
     if (swing.phase === 'idle') {
@@ -683,11 +739,14 @@
     return Math.hypot(targets.rig.x - fieldRig.x, targets.rig.y - fieldRig.y) > 0.006 ||
       Math.hypot(targets.worker.x - fieldWorker.x, targets.worker.y - fieldWorker.y) > 0.006;
   };
-  const needsFrame = () => api.active && !paused() && (stickMag() > 0.05 || wantsDig() || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || miner.moving || fieldUnitsNeedFrame());
+  // الطيّار الآلي يُبقي الحلقة حيّة ما دام المشهد خالياً (فيتقدم clock بلا مؤقّت خارجي)، ويتوقف مع أي تدخل
+  const ambientActive = () => liveFrame && !!hubScene && !reduced && !sceneBusy;
+  const needsFrame = () => api.active && !paused() && (stickMag() > 0.05 || wantsDig() || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || miner.moving || fieldUnitsNeedFrame() || ambientActive());
 
   function frame(ts) {
     raf = 0;
     if (paused()) { halt(); lastTs = 0; return; }
+    liveFrame = true;   // مسار الحلقة الحقيقية فقط: debug.step في الاختبارات لا يمرّ هنا
     const real = lastTs ? ts - lastTs : 0;
     lastTs = ts;
     clock += real;
@@ -818,7 +877,7 @@
     if (raf && root.cancelAnimationFrame) root.cancelAnimationFrame(raf);
     raf = 0; lastTs = 0;
     try { if (els.world.querySelectorAll) els.world.querySelectorAll('.ck-ghost').forEach((g) => g.remove()); } catch (e) { /* زينة */ }
-    if (tabId === 'mining') { measure(); render('idle'); hubLive(!(root.document && root.document.hidden)); }
+    if (tabId === 'mining') { measure(); render('idle'); hubLive(!(root.document && root.document.hidden)); wake(); }
     else hubLive(false);
   }
 

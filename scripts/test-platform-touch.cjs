@@ -2,6 +2,7 @@
 // injected simulation state, or fabricated scores. Run only on a local dev server.
 const { chromium } = require('playwright-core');
 const launchArgs = require('./chromium-launch.cjs').args;
+const { addUnhideAdventureUi } = require('./unhide-adventure-ui.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,6 +18,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs });
   try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await addUnhideAdventureUi(ctx);
     const page = await ctx.newPage(), errors = [], submitted = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('request', request => { if (new URL(request.url()).pathname === '/api/platform/finish') submitted.push(request.postDataJSON()); });

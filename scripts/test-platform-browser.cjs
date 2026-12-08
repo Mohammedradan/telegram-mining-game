@@ -2,6 +2,7 @@
 // CHROMIUM_PATH=/path/to/chromium npm run test:browser
 const { chromium } = require('playwright-core');
 const launchArgs = require('./chromium-launch.cjs').args;
+const { addUnhideAdventureUi } = require('./unhide-adventure-ui.cjs');
 const assert = require('node:assert/strict');
 // سقوف المكافأة تُقرأ من المحرك المشترك، لا من أرقام مكتوبة في الاختبار.
 const R = require('../public/platform-rules');
@@ -22,6 +23,7 @@ async function main() {
   async function context(viewport, extras = {}) {
     // الأجهزة العريضة تُعامَل ككمبيوتر (مؤشر دقيق) فلا تظهر أزرار اللمس
     const ctx = await browser.newContext({ viewport, hasTouch: viewport.width < 900, ...extras });
+    await addUnhideAdventureUi(ctx);
     // الإرشاد يظهر مرة واحدة لكل جهاز جديد (platform-coach:v1) فيغطي أزرار اللوحة. هذا الاختبار يبدأ
     // بجهاز «شاهد الإرشاد» كي يقيس اللعب لا طبقة الشرح؛ سلوك اللعبة نفسه لم يُغيَّر، وللإرشاد اختبار مستقل
     // (scripts/test-coach-browser.cjs) يثبت ظهوره وإغلاقه.

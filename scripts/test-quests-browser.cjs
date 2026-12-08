@@ -11,6 +11,7 @@
 // emoji-free. Writes docs/media/quests-list.jpg.
 const { chromium } = require('playwright-core');
 const launchArgs = require('./chromium-launch.cjs').args;
+const { addUnhideAdventureUi } = require('./unhide-adventure-ui.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,6 +33,7 @@ async function main() {
 
   async function context(viewport, extras = {}) {
     const ctx = await browser.newContext({ viewport, hasTouch: true, ...extras });
+    await addUnhideAdventureUi(ctx);
     // FONT_STRESS=1.4 spreads every glyph by that many px (a stand-in for a machine with a wider font, as the CI runner has)
     if (process.env.FONT_STRESS) await ctx.addInitScript((px) => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = `*{letter-spacing:${px}px !important}`; document.head.appendChild(s); }); }, Number(process.env.FONT_STRESS));
     const page = await ctx.newPage();
