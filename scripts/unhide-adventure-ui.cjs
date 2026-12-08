@@ -1,0 +1,21 @@
+// واجهة المغامرة مخفاة من الواجهة للّاعبين (سمات data-adv-hidden في public/index.html) لكن كودها باقٍ ومختبَر.
+// اختبارات المتصفح التي تقود هذه الواجهة (منجم المنصّات، السباق، المهام، الورشة…) تُظهرها في متصفح الاختبار فقط
+// عبر هذا السكربت المُحقَن قبل تحميل الصفحة، فتظل التغطية كما هي دون أن تظهر المغامرة في اللعبة.
+const UNHIDE = () => {
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-adv-hidden], [data-adv-nav]').forEach((el) => {
+      el.removeAttribute('data-adv-hidden');
+      el.removeAttribute('data-adv-nav');
+    });
+    // الحالة الافتراضية قبل الإخفاء: لوحة «المغامرة» نشطة (و«المهام» مطوية)
+    try { if (typeof switchPlayPanel === 'function') switchPlayPanel('adventure'); } catch (_) {}
+    try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+  });
+};
+
+// يقبل سياقاً (BrowserContext) أو صفحة (Page) — كلاهما يدعم addInitScript ويُعاد تشغيله مع كل تنقّل/إعادة تحميل.
+function addUnhideAdventureUi(target) {
+  return target.addInitScript(UNHIDE);
+}
+
+module.exports = { addUnhideAdventureUi };

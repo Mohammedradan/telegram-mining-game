@@ -7,6 +7,7 @@
 // client's own step function (PlatformGame.feed) in stages, checking the screen at the moments that matter.
 const { chromium } = require('playwright-core');
 const launchArgs = require('./chromium-launch.cjs').args;
+const { addUnhideAdventureUi } = require('./unhide-adventure-ui.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -48,6 +49,7 @@ async function main() {
   const raw = new Database(dbFile);
   async function context(viewport, extras = {}) {
     const ctx = await browser.newContext({ viewport, hasTouch: true, ...extras });
+    await addUnhideAdventureUi(ctx);
     // الإرشاد يظهر مرة واحدة لكل جهاز جديد (platform-coach:v1) فيغطي أزرار اللوحة. هذا الاختبار يبدأ
     // بجهاز «شاهد الإرشاد» كي يقيس اللعب لا طبقة الشرح؛ سلوك اللعبة نفسه لم يُغيَّر، وللإرشاد اختبار مستقل
     // (scripts/test-coach-browser.cjs) يثبت ظهوره وإغلاقه.

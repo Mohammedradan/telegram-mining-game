@@ -6,6 +6,7 @@
 // (every swing that hits the rock is one ordinary tap), and the server agrees once the ops queue drains.
 const { chromium } = require('playwright-core');
 const launchArgs = require('./chromium-launch.cjs').args;
+const { addUnhideAdventureUi } = require('./unhide-adventure-ui.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const base = process.env.TEST_APP_URL || 'http://127.0.0.1:3000';
@@ -22,6 +23,7 @@ async function main() {
 
   async function open(viewport, extras = {}) {
     const ctx = await browser.newContext({ viewport, hasTouch: true, reducedMotion: 'no-preference', ...extras });
+    await addUnhideAdventureUi(ctx);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     // The aborted Telegram SDK request is expected: the page must work with every external resource unavailable.
