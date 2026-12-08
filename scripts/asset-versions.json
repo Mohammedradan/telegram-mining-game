@@ -184,28 +184,28 @@
     "hash": "f666cb1f42e71a30"
   },
   "/adventure/stone-mine-map.js": {
-    "v": 4,
-    "hash": "bbd69bed0d0fc244"
+    "v": 5,
+    "hash": "f338a2b62ea98d35"
   },
   "/adventure/iron-mine-map.js": {
     "v": 2,
     "hash": "e664125855fb993c"
   },
   "/adventure/gold-mine-map.js": {
-    "v": 1,
-    "hash": "26ac5f1b017f7155"
+    "v": 2,
+    "hash": "994c10ad56a9fd19"
   },
   "/adventure/crystal-mine-map.js": {
-    "v": 1,
-    "hash": "17c6bdd85e4c6f52"
+    "v": 2,
+    "hash": "48db16a00ffbe7d1"
   },
   "/adventure/lava-mine-map.js": {
-    "v": 1,
-    "hash": "0cde569c19e580fe"
+    "v": 2,
+    "hash": "7fae6efba98fd3e0"
   },
   "/adventure/legendary-mine-map.js": {
-    "v": 1,
-    "hash": "88e9b99ef0820c35"
+    "v": 2,
+    "hash": "85420454812e0be9"
   },
   "/adventure/adventure-camera.js": {
     "v": 1,
