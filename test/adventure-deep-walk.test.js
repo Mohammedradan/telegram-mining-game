@@ -31,15 +31,15 @@ test('the world is a walk, not a backdrop: twelve thousand pixels and four floor
   assert.equal(MAP.height, 1500);
   assert.deepEqual(Object.values(MAP.levels), [SURFACE, SERVICE, M.VAULT, DEEP]);
   // Every layer that has NOT been expanded is still much smaller than the stone walk. Layers
-  // that got their own deep slice (the iron arm, Phase 7) are checked against their own v1
-  // size in their own suite — this test is about the stone world, not a ranking of layers.
-  for (const id of ['crystal', 'lava', 'legendary']) {
+  // that got their own deep slice in Phase 7 (iron, gold, crystal) are checked against their
+  // own v1 size in their own suites — this test is about the stone world, not a ranking.
+  for (const id of ['lava', 'legendary']) {
     const other = require(`../public/adventure/${id}-mine-map`).MAP;
     assert.ok(MAP.width > other.width * 2, `${id} (${other.width}) stays a fraction of the stone walk`);
   }
-  // Gold got its own arm in Phase 7 and is checked against its own v1 size in its own suite;
-  // the stone world still has to be the longest single walk in the game.
-  assert.ok(MAP.width > require('../public/adventure/gold-mine-map').MAP.width, 'the stone walk stays the longest');
+  for (const id of ['gold', 'crystal']) {
+    assert.ok(MAP.width > require(`../public/adventure/${id}-mine-map`).MAP.width, `the stone walk stays longer than ${id}'s`);
+  }
 });
 
 test('every original platform, ladder, vein, gate and checkpoint is still exactly where it was', () => {

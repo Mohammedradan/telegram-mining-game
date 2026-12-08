@@ -133,3 +133,62 @@ test('Crystal sequence gaps and client-invented input flags are rejected', async
   });
   assert.equal(forged.status, 400);
 });
+
+// ------------------------------------------------ Phase 7: the arm grew, saves did not break
+// The crystal world went 4200 -> 10400px. Before `MapModule.upgrade` existed, `safeSnapshot`
+// dropped any snapshot whose mapVersion differed — that would have wiped every player's arm
+// progress on deploy. These cases pin the contract at the HTTP edge, not only in the map.
+test('a crystal save written against the old 4200px world is carried forward, not discarded', async () => {
+  await post('armkeep', 'state');   // first authenticated call creates the user row
+  await seedGold('armkeep', completedGoldSession());
+  const first = await post('armkeep', 'start');
+  assert.equal(first.status, 200);
+  const old = {
+    ...first.body.snapshot,
+    mapVersion: 1,
+    player: { x: 3700, y: 320, facing: 1, grounded: true },
+    bag: { crystal: 3 },
+  };
+  const db = require('better-sqlite3')(file, { fileMustExist: true });
+  try {
+    const row = db.prepare('SELECT sync_json FROM users WHERE id = ?').get(userId('armkeep'));
+    const sync = JSON.parse(row.sync_json || '{}');
+    sync.adventureCrystal = {
+      sessionId: 'legacy-arm-session', startedAt: Date.now(), seq: 0,
+      lastDigest: null, lastReceipt: null, snapshot: old,
+      oreDay: new Date().toISOString().slice(0, 10), oreCollected: 0,
+    };
+    db.prepare('UPDATE users SET sync_json = ? WHERE id = ?').run(JSON.stringify(sync), userId('armkeep'));
+  } finally { db.close(); }
+  const resumed = await post('armkeep', 'state');
+  assert.equal(resumed.status, 200);
+  assert.ok(resumed.body.snapshot, 'the save is still there');
+  assert.equal(resumed.body.snapshot.mapId, 'crystal-mine');
+  assert.equal(resumed.body.snapshot.mapVersion, require('../public/adventure/crystal-mine-map').VERSION);
+  assert.equal(resumed.body.snapshot.bag.crystal, 3, 'the ore in the bag survived the upgrade');
+  assert.ok(Math.abs(resumed.body.snapshot.player.x - 3700) < 2, 'and the miner was not moved');
+});
+
+test('a crystal save that cannot be placed on the new map is refused rather than guessed at', async () => {
+  await post('armbroken', 'state');
+  await seedGold('armbroken', completedGoldSession());
+  const first = await post('armbroken', 'start');
+  const db = require('better-sqlite3')(file, { fileMustExist: true });
+  try {
+    const row = db.prepare('SELECT sync_json FROM users WHERE id = ?').get(userId('armbroken'));
+    const sync = JSON.parse(row.sync_json || '{}');
+    sync.adventureCrystal = {
+      sessionId: 'broken-arm-session', startedAt: Date.now(), seq: 0,
+      lastDigest: null, lastReceipt: null,
+      snapshot: { ...first.body.snapshot, mapVersion: 1, player: { x: 999999, y: 300 } },
+      oreDay: new Date().toISOString().slice(0, 10), oreCollected: 0,
+    };
+    db.prepare('UPDATE users SET sync_json = ? WHERE id = ?').run(JSON.stringify(sync), userId('armbroken'));
+  } finally { db.close(); }
+  const state = await post('armbroken', 'state');
+  assert.equal(state.status, 200);
+  assert.equal(state.body.snapshot, null, 'an unplaceable save yields no snapshot');
+  const started = await post('armbroken', 'start');
+  assert.equal(started.status, 200);
+  assert.equal(started.body.resumed, false, 'the world starts fresh instead of teleporting the miner');
+});

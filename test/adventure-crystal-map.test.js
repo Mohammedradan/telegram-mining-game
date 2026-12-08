@@ -9,7 +9,7 @@ const { MAP } = MapModule;
 test('Crystal is a separate world with its own dimensions, floors and frozen maze data', () => {
   assert.equal(MAP.id, 'crystal-mine');
   assert.equal(MAP.mission.id, 'crystal-1');
-  assert.equal(MAP.width, 4200);
+  assert.equal(MAP.width, 10400);            // Phase 7: the echo arm extended the world east
   assert.equal(MAP.height, 1320);
   assert.deepEqual(Object.values(MAP.levels), [360, 700, 1040]);
   assert.notEqual(MAP.width, require('../public/adventure/gold-mine-map').MAP.width);
@@ -39,7 +39,9 @@ test('maze routes and gates are real collision, and opening a gate clears only i
 });
 
 test('the service route contains deliberate floor breaks and both puzzle gates bridge them', () => {
-  const floors = MAP.platforms.filter((p) => p.y === MapModule.SERVICE && p.kind === 'floor').sort((a, b) => a.x - b.x);
+  // The three v1 maze decks must keep their exact breaks. The arm hangs a fourth deck far east
+  // (6800..7700) — it is a different room and must not be mistaken for part of the maze.
+  const floors = MAP.platforms.filter((p) => p.y === MapModule.SERVICE && p.kind === 'floor' && p.x < 4200).sort((a, b) => a.x - b.x);
   assert.equal(floors.length, 3);
   const gaps = floors.slice(1).map((f, i) => [floors[i].x + floors[i].w, f.x]);
   assert.deepEqual(gaps, [[1400, 1400], [3210, 3290]]); // first deck transitions through lift, second through gate
