@@ -15,6 +15,8 @@
   'use strict';
   const MineWorld = root.MineWorld || (typeof require === 'function' ? require('./mine-world.js') : null);
   const MineRouteStore = root.MineRouteStore || (typeof require === 'function' ? require('./mine-route-store.js') : null);
+  // مغامرة الكهف (صناديق/حرّاس/انهيارات/مهام): تُفعَّل بنداء صريح enableCaveAdventure من الصفحة، فتبقى بلا أثر حتى ذلك الحين
+  const CaveAdventure = root.CaveAdventure || (typeof require === 'function' ? require('./cave-adventure.js') : null);
 
   const CFG = Object.freeze({
     SPEED: 0.6,            // عرض الساحة في الثانية عند دفع العصا كاملاً
@@ -276,6 +278,9 @@
   let ambientIdleSince = 0, liveFrame = false, sceneBusy = true;
   const stats = { swings: 0, taps: 0, breaks: 0, refused: 0 };
   let last = { miner: '', rock: '', pose: '', act: '', stage: -1, hp: -1 };
+  // مغامرة الكهف: الحالة تُنشأ في enableCaveAdventure فقط (لا أثر على اللعب الكلاسيكي قبلها)
+  let cave = null, caveOpts = null, caveEls = null;
+  const caveSig = { hearts: '', quest: '', map: '', hint: '' };
 
   const setVar = (el, k, v) => { if (!el || !el.style) return; if (el.style.setProperty) el.style.setProperty(k, v); else el.style[k] = v; };
   const rngOf = () => (opts && typeof opts.rng === 'function' ? opts.rng : Math.random);
@@ -413,6 +418,7 @@
         }
       }
     }
+    if (cave) renderCave();
   }
 
   function paintRock() {
@@ -512,8 +518,9 @@
     const finalMine = mineWorld.index === MineWorld.MINES.length - 1;
     if (gate) {
       gate.dataset.open = routeOpen ? 'true' : 'false';
-      // النسخة المبسّطة: لا ممر داخلي إلى منجم تالٍ — البوابة المفتوحة تدلّ على «عالم المنجم»
-      gate.textContent = finalMine ? 'آخر منجم · العودة يساراً' : routeOpen ? (mineWorld.floor === 'upper' ? 'الممر مفتوح · تابع في عالم المنجم' : 'اصعد إلى الممر العلوي') : 'انهيار صخري · اكسر ' + (3 - mineWorld.breaks) + ' صخور';
+      // النسخة المبسّطة: لا ممر داخلي إلى منجم تالٍ — البوابة المفتوحة تدلّ على «عالم المنجم»؛
+      // ومع مغامرة الكهف تدلّ على المصعد في خريطة المناجم
+      gate.textContent = finalMine ? 'آخر منجم · العودة يساراً' : routeOpen ? (mineWorld.floor === 'upper' ? (cave ? 'الممر مفتوح · انزل بالمصعد من الخريطة' : 'الممر مفتوح · تابع في عالم المنجم') : 'اصعد إلى الممر العلوي') : 'انهيار صخري · اكسر ' + (3 - mineWorld.breaks) + ' صخور';
     }
     const elevator = els.world.querySelector ? els.world.querySelector('.ck-lift-shaft') : null;
     if (elevator) elevator.dataset.floor = mineWorld.floor;
@@ -531,7 +538,13 @@
 
   function breakRock() {
     stats.breaks++;
-    if (mineWorld && MineWorld) { MineWorld.recordBreak(mineWorld); updateMineScene(); saveMineRoute(); }
+    if (mineWorld && MineWorld) {
+      MineWorld.recordBreak(mineWorld);
+      // مغامرة الكهف: كسر 3 صخور يفتح المصعد إلى المنجم التالي
+      if (cave && mineWorld.index < MineWorld.MINES.length - 1 && mineWorld.breaks >= 3) mineWorld.unlocked = Math.max(mineWorld.unlocked, mineWorld.index + 1);
+      updateMineScene(); saveMineRoute();
+    }
+    if (cave && CaveAdventure) emitCave(CaveAdventure.recordRock(cave, caveCtx(false)));
     const p = rockPoint();
     if (!reduced) spawnGhost();           // بلا حركة مخفّضة: لا شبح ثابت يبقى أمام الصخرة الجديدة
     hubPulse('break');                    // نبضة بصرية على جبهة الاستخراج في طبقة العالم (لا اقتصاد)
@@ -575,6 +588,193 @@
     // صخرة العرض تُكلِّف دائماً نقطة صحة واحدة: عقد الموقع هو «كل ضربة مقبولة = ضربة واحدة»،
     // وترقية المعول تعني ذهباً وطاقةً أكثر لكل نقرة لا صخرةً تفكك أسرع (انظر §3.2 في تقرير التدقيق).
     damageRock(1);
+  }
+
+  // ---------- مغامرة الكهف (تُفعَّل بنداء صريح من الصفحة) ----------
+  // كل ما هنا عرضٌ وقواعد صافية: الصناديق والحرّاس والانهيارات لا تلمس الاقتصاد، والمكافأة تُبلَّغ
+  // إلى الصفحة عبر caveOpts.onEvent فتطالب بها هي (عملية خادمية موثّقة مرة واحدة).
+  const caveCtx = (calm) => ({
+    miner, rock, aspect, mode: mineWorld ? mineWorld.mode : 'mine', rng: rngOf(), calm: !!calm,
+    shift: machinery.drill && machinery.conveyor && machinery.worker,
+  });
+  const worldPoint = (x, y) => { const r = els.world.getBoundingClientRect(); return { x: num(r.left) + x * W, y: num(r.top) + y * H }; };
+  const burstAt = (kind, x, y, lift, scale) => { if (!fx || !Number.isFinite(x) || !Number.isFinite(y)) return; const p = worldPoint(x, y); fx.burst(kind, p.x, p.y - lift, { scale }); };
+
+  function emitCave(events) {
+    if (!events || !events.length) return;
+    for (const e of events) {
+      if (e.type === 'chest') { cheerUntil = clock + CFG.CHEER_MS; haptic('success'); burstAt('buy', e.x, e.y, 30, 1.2); }
+      else if (e.type === 'guardian') { cheerUntil = clock + CFG.CHEER_MS; haptic('success'); burstAt('level', e.x, e.y, 50, 1); }
+      else if (e.type === 'guardian-hit') { haptic('light'); burstAt('rock', e.x, e.y, 46, 3); }
+      else if (e.type === 'quest') haptic('success');
+      else if (e.type === 'surprise') { haptic('medium'); burstAt('milestone', e.x, e.y, 20, 1.1); }
+      else if (e.type === 'hurt') { haptic('error'); if (fx) fx.cue('crumble'); }
+      else if (e.type === 'rockfall-warn') haptic('warning');
+      else if (e.type === 'rockfall-miss') burstAt('rock', e.x, e.y, 8, 4);
+      else if (e.type === 'heal') haptic('soft');
+      else if (e.type === 'faint') {
+        // الإغماء: يعود المعدّن إلى الممر العلوي عند أقرب بئر بقلوب كاملة، بلا خسارة
+        resetInput(); swing.cancel(); swingMode = 'none';
+        const shaft = Math.abs(miner.x - 0.14) <= Math.abs(miner.x - 0.84) ? 0.14 : 0.84;
+        miner.x = shaft; miner.y = 0.4; miner.face = shaft < 0.5 ? 1 : -1;
+        if (mineWorld) { mineWorld.floor = 'upper'; mineWorld.climbing = false; }
+        updateMineScene();
+        haptic('warning');
+      }
+    }
+    if (caveOpts && caveOpts.onEvent) { try { caveOpts.onEvent(events); } catch (err) { /* الصفحة لا تُكسر اللعب */ } }
+    renderCave();
+    wake();
+  }
+
+  // ضربة على الحارس: لا اقتصاد (لا opts.swing) — فقط صحة الحارس ومكافأته عبر الصفحة
+  function guardHit() {
+    if (!cave || !CaveAdventure) return;
+    emitCave(CaveAdventure.attack(cave, caveCtx(false)));
+  }
+
+  function buildCaveSet() {
+    if (caveEls || !els || !els.world || typeof els.world.appendChild !== 'function' || !root.document || typeof root.document.createElement !== 'function') return;
+    const doc = root.document;
+    const mk = (tag, cls, parent) => { const el = doc.createElement(tag); el.className = cls; if (parent) parent.appendChild(el); return el; };
+    const layer = mk('div', 'ck-cave-adventure', els.world);
+    const chests = ['u', 'l', 's'].map((slot) => { const el = mk('div', 'ck-chest', layer); el.dataset.slot = slot; el.setAttribute('aria-hidden', 'true'); return el; });
+    const shadow = mk('div', 'ck-rockfall', layer);
+    shadow.setAttribute('aria-hidden', 'true');
+    const guardian = mk('div', 'ck-guardian', layer);
+    guardian.setAttribute('aria-hidden', 'true');
+    const guardName = mk('b', 'ck-guardian-name', guardian), guardHp = mk('span', 'ck-guardian-hp', guardian);
+    const hud = mk('div', 'ck-cave-hud', layer);
+    const hearts = mk('div', 'ck-cave-hearts', hud);
+    hearts.setAttribute('role', 'img');
+    const quest = mk('div', 'ck-cave-quest', hud);
+    quest.setAttribute('aria-live', 'polite');
+    const questTitle = mk('b', '', quest), questText = mk('span', '', quest);
+    const map = mk('details', 'ck-cave-map', hud);
+    const title = mk('summary', 'ck-cave-map-title', map);
+    title.textContent = 'خريطة المناجم';
+    const list = mk('div', 'ck-cave-map-list', map);
+    const travel = (MineWorld ? MineWorld.MINES : []).map((mine, i) => {
+      const b = mk('button', 'ck-cave-travel', list);
+      b.type = 'button'; b.dataset.caveTravel = String(i); b.textContent = mine.name;
+      return b;
+    });
+    if (typeof map.addEventListener === 'function') map.addEventListener('click', safe((event) => {
+      const b = event.target && event.target.closest ? event.target.closest('[data-cave-travel]') : null;
+      if (!b || b.disabled) return;
+      travelMine(Number(b.dataset.caveTravel));
+    }));
+    caveEls = { layer, chests, shadow, guardian, guardName, guardHp, hearts, quest, questTitle, questText, map, travel };
+  }
+
+  function renderCave() {
+    if (!cave || !CaveAdventure) return;
+    const view = caveEls;
+    const spots = CaveAdventure.chests(cave, rock);
+    const g = cave.guardian, alive = CaveAdventure.guardianAlive(cave);
+    const h = cave.hazard;
+    if (view) {
+      for (let i = 0; i < view.chests.length; i++) {
+        const el = view.chests[i], spot = spots[i];
+        if (!spot) { if (el.hidden !== true) el.hidden = true; continue; }
+        if (el.hidden !== false) el.hidden = false;
+        if (measured) place(el, spot.x, spot.y, 'caveChest' + i, -1);
+        const opened = spot.opened ? 'true' : 'false', locked = spot.locked ? 'true' : 'false';
+        if (el.dataset.opened !== opened) el.dataset.opened = opened;
+        if (el.dataset.locked !== locked) el.dataset.locked = locked;
+      }
+      if (view.guardian.hidden === alive) view.guardian.hidden = !alive;
+      if (alive) {
+        if (measured) place(view.guardian, g.x, g.y, 'caveGuardian', 1);
+        const mood = g.mood, stun = g.stun > 0 ? 'true' : 'false', face = g.dir > 0 ? '1' : '-1';
+        if (view.guardian.dataset.mood !== mood) view.guardian.dataset.mood = mood;
+        if (view.guardian.dataset.stun !== stun) view.guardian.dataset.stun = stun;
+        if (view.guardian.dataset.face !== face) view.guardian.dataset.face = face;
+        const def = CaveAdventure.guardianOf(cave.mine);
+        const name = def ? def.name : '';
+        if (view.guardName.textContent !== name) view.guardName.textContent = name;
+        const pips = '◆'.repeat(g.hp) + '◇'.repeat(Math.max(0, g.max - g.hp));
+        if (view.guardHp.textContent !== pips) view.guardHp.textContent = pips;
+      }
+      const falling = h.phase !== 'idle';
+      if (view.shadow.hidden === falling) view.shadow.hidden = !falling;
+      if (falling) {
+        if (measured) place(view.shadow, h.x, h.y, 'caveHazard', -2);
+        if (view.shadow.dataset.phase !== h.phase) view.shadow.dataset.phase = h.phase;
+      }
+    }
+    const heartsText = '♥'.repeat(cave.hearts) + '♡'.repeat(Math.max(0, CaveAdventure.CFG.HEARTS - cave.hearts));
+    if (caveSig.hearts !== heartsText) {
+      caveSig.hearts = heartsText;
+      if (view) { view.hearts.textContent = heartsText; view.hearts.setAttribute('aria-label', 'القلوب: ' + cave.hearts + ' من ' + CaveAdventure.CFG.HEARTS); }
+    }
+    const q = CaveAdventure.currentQuest(cave);
+    const questText = q ? q.title + ' · ' + q.text + ' · ' + q.progress + '/' + q.target : 'كل المهام مكتملة';
+    if (caveSig.quest !== questText) {
+      caveSig.quest = questText;
+      if (view) {
+        view.questTitle.textContent = q ? q.title : 'مغامرة الكهف';
+        view.questText.textContent = q ? q.text + ' · ' + q.progress + '/' + q.target : 'استكشفتَ كل الأعماق';
+        view.quest.dataset.done = q ? 'false' : 'true';
+      }
+    }
+    // الخريطة: تُعاد كتابتها عند تغيّر المنجم أو فتح ممر أو صندوق أو حارس فقط
+    const mapRows = CaveAdventure.mapView(cave);
+    const unlocked = mineWorld ? mineWorld.unlocked : 0, here = mineWorld ? mineWorld.index : 0;
+    const mapKey = here + '|' + unlocked + '|' + mapRows.map((m) => m.chests + (m.guardianDown ? 'g' : '') + (m.surprise ? 's' : '')).join(',');
+    if (caveSig.map !== mapKey) {
+      caveSig.map = mapKey;
+      if (view) for (let i = 0; i < view.travel.length; i++) {
+        const b = view.travel[i], row = mapRows[i];
+        if (!row) continue;
+        b.disabled = i > unlocked || i === here;
+        b.dataset.at = i === here ? 'here' : i <= unlocked ? 'open' : 'locked';
+        b.textContent = row.name + ' · ' + row.depth + ' · ' + row.chests + '/3' + (row.guardian ? (row.guardianDown ? ' · حارس مهزوم' : ' · حارس') : '');
+      }
+    }
+  }
+
+  function enableCaveAdventure(options) {
+    if (!CaveAdventure) return false;
+    const o = options && typeof options === 'object' ? options : {};
+    caveOpts = { onEvent: typeof o.onEvent === 'function' ? o.onEvent : null };
+    cave = CaveAdventure.create(o.saved);
+    if (Array.isArray(o.claimed)) CaveAdventure.adoptClaims(cave, o.claimed);
+    buildCaveSet();
+    emitCave(CaveAdventure.enterMine(cave, mineWorld ? mineWorld.index : 0));
+    return true;
+  }
+  function adoptCaveClaims(ids) {
+    if (!cave || !CaveAdventure) return false;
+    CaveAdventure.adoptClaims(cave, ids);
+    if (!CaveAdventure.guardianAlive(cave)) Object.assign(cave.guardian, { mine: null, hp: 0, max: 0, stun: 0, mood: 'patrol' });
+    renderCave();
+    return true;
+  }
+  function caveMap() {
+    if (!cave || !CaveAdventure) return [];
+    const unlocked = mineWorld ? mineWorld.unlocked : 0, here = mineWorld ? mineWorld.index : 0;
+    return CaveAdventure.mapView(cave).map((row) => ({ ...row, at: row.index === here ? 'here' : row.index <= unlocked ? 'open' : 'locked' }));
+  }
+  // نزول/صعود بالمصعد إلى منجم مفتوح: يغيّر المنجم الحالي ويعيد الصخرة إلى عرقها الثابت
+  function travelMine(index) {
+    if (!cave || !CaveAdventure || !mineWorld || !MineWorld) return false;
+    const final = MineWorld.MINES.length - 1;
+    const target = clamp(Math.floor(num(index)), 0, final);
+    if (target === mineWorld.index || target > mineWorld.unlocked) return false;
+    resetInput(); swing.cancel(); swingMode = 'none';
+    mineWorld.index = target;
+    mineWorld.unlocked = Math.max(mineWorld.unlocked, target);
+    mineWorld.breaks = 0; mineWorld.floor = 'lower'; mineWorld.climbing = false; mineWorld.mode = 'mine'; mineWorld.routeProgress = 0;
+    miner.x = 0.84; miner.y = 0.8; miner.face = -1;
+    rock = createRock(oreSite(target));
+    last.stage = -1; last.hp = -1; paintRock();
+    updateMineScene(); saveMineRoute();
+    emitCave(CaveAdventure.enterMine(cave, target));
+    if (fx) fx.cue('milestone');
+    haptic('success');
+    render(last.pose || 'idle');
+    return true;
   }
 
   // ---------- الحلقة ----------
@@ -651,16 +851,24 @@
   function tick(dt) {
     const rk = rock;
     const rockOnFloor = !!rk && (!mineWorld || mineWorld.mode !== 'mine' || (rk.y < 0.56) === (mineWorld.floor === 'upper'));
+    const stunned = !!cave && cave.stun > 0;
     let ix = clamp(stick.x + (keys.r ? 1 : 0) - (keys.l ? 1 : 0), -1, 1);
     let iy = clamp(stick.y + (keys.d ? 1 : 0) - (keys.u ? 1 : 0), -1, 1);
+    if (stunned) { ix = 0; iy = 0; }                       // بعد الإصابة لا يتحرك المعدّن حتى ينتهي الذهول
     const manual = Math.hypot(ix, iy) > 0.05;
-    const dig = wantsDig();
+    const dig = wantsDig() && !stunned;
     // «مشغول» = اللاعب يتحكم الآن (أو المشهد يعالج ضربة/اقتراباً/احتفالاً): الطيّار الآلي يتنحّى فوراً
-    sceneBusy = manual || dig || climbHold || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil;
+    sceneBusy = manual || dig || climbHold || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || stunned;
     if (sceneBusy) { ambientIdleSince = clock; ambient.target = null; }
     let steer = { x: ix, y: iy };
+    // الحارس الحي على طابق الاستخراج: زر الحفر يقود المعدّن إليه أولاً (هو من يحرس الطابق)
+    const guard = cave && CaveAdventure && mineWorld && mineWorld.mode === 'mine' && mineWorld.floor === 'lower' && CaveAdventure.guardianAlive(cave) && miner.y >= 0.56 ? cave.guardian : null;
+    const guardReach = !!guard && CaveAdventure.guardianInReach(cave, caveCtx(false));
+    let calm = false;
     // اقتراب تلقائي: زر الحفر مضغوط (أو لُمست الصخرة من بعيد) والعصا في المنتصف
-    if ((!mineWorld || mineWorld.mode !== 'overland') && !manual && rk && (!rockOnFloor || !inReach(miner, rk, aspect, R.reach)) && (dig || climbHold || clock < approachUntil)) {
+    if (guard && !manual && !climbHold && (dig || clock < approachUntil)) {
+      if (!guardReach) steer = dirTo(miner, guard, aspect);
+    } else if ((!mineWorld || mineWorld.mode !== 'overland') && !manual && rk && (!rockOnFloor || !inReach(miner, rk, aspect, R.reach)) && (dig || climbHold || clock < approachUntil)) {
       let target = rk;
       if (mineWorld && mineWorld.mode === 'mine' && (rk.y < 0.56) !== (mineWorld.floor === 'upper')) {
         const shafts = [0.14, 0.84];
@@ -672,8 +880,10 @@
       steer = dirTo(miner, target, aspect);
     }
     // الطيّار الآلي: بعد مهلة خمول، المعدّن يتجوّل ويصعد/ينزل بنفسه (نفس مسار MineWorld.step المعتمد)
-    if (!sceneBusy && liveFrame && hubScene && !reduced && mineWorld && mineWorld.mode === 'mine' && clock - ambientIdleSince > AMBIENT_IDLE_MS)
+    if (!sceneBusy && liveFrame && hubScene && !reduced && mineWorld && mineWorld.mode === 'mine' && clock - ambientIdleSince > AMBIENT_IDLE_MS) {
       steer = ambientSteer();
+      calm = true;
+    }
 
     let moved = 0, transitioned = false;
     if (swing.phase === 'idle') {
@@ -719,14 +929,25 @@
     const reach = (!mineWorld || mineWorld.mode !== 'overland') && rockOnFloor && inReach(miner, rk, aspect, R.reach);
     if (!reach && clock >= approachUntil) pendingShow = 0;          // لمسة قديمة لا تُنتج ضربة استعراضية متأخرة
     const toward = manual && rockOnFloor && alignment({ x: ix, y: iy }, miner, rk, aspect) > CFG.TOWARD;
-    const econ = !transitioned && reach && (dig || toward) && clock >= dryUntil;
+    const econ = !transitioned && reach && !guardReach && (dig || toward) && clock >= dryUntil;
     if (swing.phase === 'idle') {
-      if (econ) { miner.face = rk.x >= miner.x ? 1 : -1; swingMode = 'econ'; pendingShow = 0; swing.start(); }
+      if (guardReach && (dig || toward)) { miner.face = guard.x >= miner.x ? 1 : -1; swingMode = 'guard'; pendingShow = 0; swing.start(); }
+      else if (econ) { miner.face = rk.x >= miner.x ? 1 : -1; swingMode = 'econ'; pendingShow = 0; swing.start(); }
       else if (reach && pendingShow > 0) { miner.face = rk.x >= miner.x ? 1 : -1; swingMode = 'show'; pendingShow = 0; swing.start(); }
     }
     for (const e of swing.update(dt)) {
       if (e === 'hit' && swingMode === 'econ') economicHit();
+      if (e === 'hit' && swingMode === 'guard') guardHit();
       if (e === 'done') swingMode = 'none';
+    }
+
+    // مغامرة الكهف: الصناديق تُفتح بالاقتراب، ثم الحارس والانهيارات يتحركان بزمن الإطار
+    if (cave && CaveAdventure) {
+      if (!stunned) {
+        const spot = CaveAdventure.chestInReach(cave, caveCtx(false));
+        if (spot) emitCave(CaveAdventure.openChest(cave, spot));
+      }
+      emitCave(CaveAdventure.tick(cave, caveCtx(calm), dt));
     }
 
     const pose = poseFor({ cheer: clock < cheerUntil, phase: swing.phase, moving: miner.moving, step: miner.step });
@@ -741,7 +962,9 @@
   };
   // الطيّار الآلي يُبقي الحلقة حيّة ما دام المشهد خالياً (فيتقدم clock بلا مؤقّت خارجي)، ويتوقف مع أي تدخل
   const ambientActive = () => liveFrame && !!hubScene && !reduced && !sceneBusy;
-  const needsFrame = () => api.active && !paused() && (stickMag() > 0.05 || wantsDig() || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || miner.moving || fieldUnitsNeedFrame() || ambientActive());
+  // مغامرة الكهف: الحارس الحي والانهيار الجاري والذهول/المناعة يُبقون الحلقة مستيقظة
+  const caveAwake = () => !!cave && !!CaveAdventure && (cave.stun > 0 || cave.invuln > 0 || cave.hazard.phase !== 'idle' || CaveAdventure.guardianAlive(cave));
+  const needsFrame = () => api.active && !paused() && (stickMag() > 0.05 || wantsDig() || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || miner.moving || fieldUnitsNeedFrame() || ambientActive() || caveAwake());
 
   function frame(ts) {
     raf = 0;
@@ -751,6 +974,8 @@
     lastTs = ts;
     clock += real;
     tick(clamp(real / 1000, 0, MAX_DT));
+    // wake() قد يكون جدول إطاراً أثناء tick (كسر صخرة، فتح صندوق): لا نُجدول إطاراً ثانياً
+    if (raf) return;
     if (needsFrame()) raf = root.requestAnimationFrame(onFrame); else lastTs = 0;
   }
 
@@ -902,7 +1127,12 @@
       machinery.conveyor ? 'السير يعمل' : 'السير متوقف',
       machinery.worker ? 'العامل مكلّف بالنقل' : 'العامل غير مكلّف',
     ].join(' · ');
+    noteShift();
     pushHub();
+  }
+  // الوردية الكاملة (حفّار + سير + عامل نقل) تُحتسب لمهمة «وردية كاملة» ولأثرها في المغامرة
+  function noteShift() {
+    if (cave && CaveAdventure) emitCave(CaveAdventure.recordShift(cave, machinery.drill && machinery.conveyor && machinery.worker));
   }
   function getMachineryClient(set, consoleEl) {
     if (machineryClient || !root.MineMachineryClient || typeof root.MineMachineryClient.create !== 'function') return machineryClient;
@@ -1178,6 +1408,7 @@
       swing: swing.phase, mode: swingMode, digHeld: wantsDig(), climbHold, stick: { x: +stick.x.toFixed(3), y: +stick.y.toFixed(3) }, keys: { ...keys }, approaching: clock < approachUntil, cheering: clock < cheerUntil,
       inReach: !!rock && inReach(miner, rock, aspect, R.reach), stats: { ...stats }, size: { W, H }, reach: +R.reach.toFixed(4), band: { x0: +band.x0.toFixed(3), x1: +band.x1.toFixed(3) },
       hub: hubScene && typeof hubScene.snapshot === 'function' ? hubScene.snapshot() : null, hubCrew: { ...hubCrew },
+      cave: cave && CaveAdventure ? { ...CaveAdventure.snapshot(cave), saved: CaveAdventure.serialize(cave), map: caveMap() } : null,
     };
   }
 
@@ -1192,6 +1423,7 @@
     setMachinery(flags) {
       if (!flags || typeof flags !== 'object') return;
       for (const key of Object.keys(machinery)) if (Object.prototype.hasOwnProperty.call(flags, key)) machinery[key] = !!flags[key];
+      noteShift();
       pushHub(); // خطاف اختبار: حالة الآلات تُدفع إلى طبقة العالم كما تفعل لوحة التحكم
     },
     setMineProgress(index, breaks = 0, unlocked = index) {
@@ -1202,13 +1434,16 @@
       mineWorld.floor = 'lower'; mineWorld.climbing = false;
       rock = createRock(oreSite(mineWorld.index)); last.stage = -1; last.hp = -1; paintRock(); render(last.pose || 'idle');
       updateMineScene(); saveMineRoute();
+      if (cave && CaveAdventure) emitCave(CaveAdventure.enterMine(cave, mineWorld.index));
     },
     size(w, h) { W = w; H = h; aspect = w / h; },
+    enableCaveAdventure, adoptCaveClaims, travelMine, caveMap,
   };
 
   Object.assign(api, {
-    VERSION: 5, CFG, ORE_SITES, oreSite, stickVector, MineWorld, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, pickRockSpot, depthScale, poseFor,
+    VERSION: 6, CFG, ORE_SITES, oreSite, stickVector, MineWorld, CaveAdventure, dist, stepMiner, separate, inReach, dirTo, alignment, createSwing, rockStage, createRock, hitRock, pickRockSpot, depthScale, poseFor,
     init: safe(init), onTab: safe(onTab), onTap: safe(onTap), syncMachinery: safe(syncMachinery), setHubCrew: safe(setHubCrew), setRefresh(fn) { if (opts && typeof fn === 'function') opts.refresh = fn; }, inspect, debug,
+    enableCaveAdventure: safe(enableCaveAdventure), adoptCaveClaims: safe(adoptCaveClaims), travelMine: safe(travelMine), caveMap: safe(caveMap),
   });
   return api;
 });

@@ -1355,3 +1355,67 @@ body.ck-cave .ck-sound { display: grid; }
    يأتي بعد media(max-width:520px) كي يبقى الحدّ الأدنى سارياً على الشاشات الصغيرة. */
 .ck-machine-console button{min-height:40px}
 .yard-act-btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+
+/* ===== مغامرة الكهف: صناديق الكنز، الحارس، الانهيار الصخري، القلوب والمهمة، وخريطة المناجم =====
+   الطبقة بلا z-index حتى تبقى صناديقها وحارسها في ترتيب العمق نفسه مع المعدّن والصخرة داخل .ck-world */
+.ck-cave-adventure{position:absolute;inset:0;pointer-events:none}
+.ck-cave-adventure [hidden]{display:none!important}
+
+.ck-chest{position:absolute;left:0;top:0;width:clamp(56px,17cqw,104px);aspect-ratio:254/155;pointer-events:none}
+.ck-chest::before{content:"";position:absolute;inset:0;background:url("/assets/arena-chest-transparent.webp") center/contain no-repeat;-webkit-mask-image:radial-gradient(ellipse at 50% 54%,#000 47%,transparent 69%);mask-image:radial-gradient(ellipse at 50% 54%,#000 47%,transparent 69%);filter:drop-shadow(0 4px 5px #000b);animation:ck-chest-glow 2.4s ease-in-out infinite;transition:opacity .3s ease,filter .3s ease}
+.ck-chest[data-opened="true"]::before{opacity:.4;filter:grayscale(.95) brightness(.6);animation:none}
+.ck-chest[data-locked="true"]::before{filter:brightness(.5) saturate(.35) drop-shadow(0 0 6px #ff5a3c99);animation:none}
+.ck-chest[data-locked="true"]::after{content:"";position:absolute;left:50%;top:50%;width:34%;height:44%;translate:-50% -50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffd76e' stroke='%231a1206' stroke-width='1.2' d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px #000)}
+@keyframes ck-chest-glow{0%,100%{filter:drop-shadow(0 4px 5px #000b)}50%{filter:drop-shadow(0 0 9px #ffd76eaa)}}
+
+.ck-guardian{position:absolute;left:0;top:0;width:clamp(52px,15cqw,92px);height:clamp(60px,17cqw,104px);font-size:clamp(52px,15cqw,92px);margin-top:3cqw;pointer-events:none;--eye:#ffb13b;--body1:#8b96a4;--body2:#56616e;--body3:#2a323a}
+.ck-guardian::before{content:"";position:absolute;left:14%;right:14%;bottom:0;height:80%;border:2px solid #161c23;border-radius:46% 46% 28% 28% / 58% 58% 24% 24%;background:radial-gradient(circle at 30% 30%,#ffffff2e 0 9%,transparent 10%),radial-gradient(circle at 70% 66%,#00000040 0 11%,transparent 12%),linear-gradient(180deg,var(--body1) 0%,var(--body2) 46%,var(--body3) 100%);box-shadow:-.2em .08em 0 -.07em var(--body3),.2em .08em 0 -.07em var(--body3),inset 0 -9px 14px #0009,inset 0 5px 6px #ffffff22,0 6px 10px #000a;animation:ck-guardian-idle 1.7s ease-in-out infinite}
+.ck-guardian::after{content:"";position:absolute;left:27%;right:27%;bottom:34%;height:34%;background:radial-gradient(circle at 24% 30%,var(--eye) 0 14%,transparent 15%),radial-gradient(circle at 76% 30%,var(--eye) 0 14%,transparent 15%),linear-gradient(#0c0706,#0c0706) 50% 84% / 54% 13% no-repeat;filter:drop-shadow(0 0 5px var(--eye))}
+.ck-guardian[data-mood="chase"]{--eye:#ff4a3d}
+.ck-guardian[data-stun="true"]::before{animation:ck-guardian-hit .16s linear infinite alternate}
+.ck-guardian-name{position:absolute;left:50%;top:-13px;translate:-50% 0;padding:1px 6px;border:1px solid #ff8a5c;border-radius:6px;background:#1a0f0fe8;color:#ffd9c2;font-size:8px;font-weight:900;white-space:nowrap}
+.ck-guardian-hp{position:absolute;left:50%;bottom:-12px;translate:-50% 0;color:#ff7b7b;font-size:8px;letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px #000}
+.ck-world[data-mine="gold"] .ck-guardian{--eye:#fff3b0;--body1:#f1d27a;--body2:#b98a2c;--body3:#5a3d10}
+.ck-world[data-mine="crystal"] .ck-guardian{--eye:#eaffff;--body1:#bff6ff;--body2:#4fb9e6;--body3:#27407f}
+.ck-world[data-mine="lava"] .ck-guardian{--eye:#ff7a3d;--body1:#6b5a57;--body2:#3b2a27;--body3:#1c1210}
+.ck-world[data-mine="legendary"] .ck-guardian{--eye:#fff1ff;--body1:#e3c8ff;--body2:#8a5be0;--body3:#34185f}
+@keyframes ck-guardian-idle{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@keyframes ck-guardian-hit{from{filter:brightness(1.9)}to{filter:brightness(1)}}
+
+.ck-rockfall{position:absolute;left:0;top:0;width:clamp(64px,20cqw,120px);height:clamp(64px,20cqw,120px);pointer-events:none}
+.ck-rockfall::before{content:"";position:absolute;left:0;right:0;bottom:-8%;height:clamp(22px,7cqw,42px);border-radius:50%;background:radial-gradient(ellipse at center,#000d 0 40%,#0000 70%);opacity:0}
+.ck-rockfall::after{content:"";position:absolute;left:19%;right:19%;bottom:0;height:62%;border:2px solid #12161a;border-radius:44% 52% 36% 40%;background:radial-gradient(ellipse at 35% 28%,#f1ecdf,#9a9484 45%,#45413a 85%);box-shadow:inset -5px -7px 12px #0009,0 0 0 2px #0007,0 8px 14px #000c;opacity:0}
+/* تحذير: عمود ضوء من السقف إلى حلقة متقطعة على الأرض، وشارة تعجّب في أعلاه */
+.ck-rockfall[data-phase="warn"]{height:clamp(150px,46cqw,280px);background:linear-gradient(180deg,#ffb34700 0%,#ffb34740 45%,#ffb34799 100%);box-shadow:inset 1px 0 0 #ffb34766,inset -1px 0 0 #ffb34766;animation:ck-beam-pulse .5s ease-in-out infinite alternate}
+.ck-rockfall[data-phase="warn"]::before{opacity:1;border:2px dashed #ffb347;box-shadow:0 0 14px #ff5a3c99,inset 0 0 12px #ff5a3c66;animation:ck-shadow-warn .5s ease-in-out infinite alternate}
+.ck-rockfall[data-phase="warn"]::after{content:"!";left:50%;right:auto;top:6%;bottom:auto;width:clamp(20px,6.5cqw,34px);height:clamp(20px,6.5cqw,34px);translate:-50% 0;rotate:0deg;border:2px solid #fff;border-radius:50%;background:#ff4a3d;box-shadow:0 0 12px #ff4a3d;color:#fff;font:900 clamp(13px,4.2cqw,22px)/1 system-ui,sans-serif;display:grid;place-items:center;opacity:1;animation:ck-warn-bob .4s ease-in-out infinite alternate}
+/* السقوط والأثر فوق المعدّن لا خلفه */
+.ck-rockfall[data-phase="fall"],.ck-rockfall[data-phase="impact"]{z-index:400!important}
+.ck-rockfall[data-phase="fall"]::before{opacity:.95}
+.ck-rockfall[data-phase="fall"]::after{opacity:1;animation:ck-boulder-fall .35s cubic-bezier(.5,0,.9,.6) both}
+.ck-rockfall[data-phase="impact"]::before{opacity:.45}
+.ck-rockfall[data-phase="impact"]::after{animation:ck-boulder-impact .5s ease-out both}
+@keyframes ck-shadow-warn{from{scale:.7;opacity:.5}to{scale:1;opacity:1}}
+@keyframes ck-beam-pulse{from{opacity:.6}to{opacity:1}}
+@keyframes ck-warn-bob{from{translate:-50% 0}to{translate:-50% -18%}}
+@keyframes ck-boulder-fall{from{translate:0 -900%;rotate:-40deg}to{translate:0 0;rotate:12deg}}
+@keyframes ck-boulder-impact{from{opacity:.9;scale:.9;translate:0 0}to{opacity:0;scale:1.5;translate:0 6px}}
+
+.ck-cave-hud{position:absolute;left:4%;top:16%;z-index:110;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:48%;pointer-events:none}
+.ck-cave-hearts{font-size:clamp(12px,3.6vw,16px);line-height:1;letter-spacing:1px;color:#ff5d73;text-shadow:0 1px 3px #000,0 0 6px #ff5d7355}
+.ck-cave-quest{display:grid;gap:1px;max-width:100%;padding:3px 7px;border:1px solid #d1a45377;border-radius:7px;background:#07101dcc;color:#ffe3a0;text-shadow:0 1px 3px #000}
+.ck-cave-quest b{font-size:9px;line-height:1.25}
+.ck-cave-quest span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;line-height:1.3;color:#a8bdcf}
+.ck-cave-quest[data-done="true"]{border-color:#65e6a5;color:#b9ffd8}
+.ck-cave-map{max-width:100%;pointer-events:auto}
+.ck-cave-map-title{padding:3px 8px;border:1px solid #738397;border-radius:7px;background:#0b1626e6;color:#d8e3ef;font-size:9px;font-weight:900;list-style:none;cursor:pointer}
+.ck-cave-map-title::-webkit-details-marker{display:none}
+.ck-cave-map[open] .ck-cave-map-title{border-color:#f3c65d;color:#fff0b2}
+.ck-cave-map-list{display:grid;gap:3px;margin-top:3px;padding:4px;border:1px solid #738397;border-radius:8px;background:#07101df2;max-height:46cqh;overflow:auto}
+.ck-cave-travel{min-height:40px;padding:4px 6px;border:1px solid #927044;border-radius:6px;background:linear-gradient(#394b5c,#1b2835);color:#f6e4bd;font-family:inherit;font-size:9px;font-weight:700;line-height:1.25;text-align:start;cursor:pointer;touch-action:manipulation}
+.ck-cave-travel[data-at="here"]{border-color:#f3c65d;color:#fff0b2}
+.ck-cave-travel:disabled{opacity:.55;cursor:default}
+.ck-cave-travel[data-at="locked"]:disabled{opacity:.38}
+.ck-cave-travel:focus-visible{outline:2px solid #ffe08a;outline-offset:2px}
+@media(max-width:520px){.ck-cave-hud{left:2%;max-width:54%}.ck-cave-quest b{font-size:8px}.ck-cave-quest span{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.ck-chest::before,.ck-guardian::before,.ck-guardian[data-stun="true"]::before,.ck-rockfall[data-phase="warn"],.ck-rockfall[data-phase="warn"]::before,.ck-rockfall[data-phase="warn"]::after,.ck-rockfall[data-phase="fall"]::after,.ck-rockfall[data-phase="impact"]::after{animation:none!important;transition:none!important}}

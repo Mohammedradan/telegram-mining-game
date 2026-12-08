@@ -24,6 +24,8 @@ const { mountStation } = require('./station-api');
 const { mountAdventureMine, mountAdventureIron, mountAdventureGold, mountAdventureCrystal, mountAdventureLava, mountAdventureLegendary } = require('./adventure-api');
 const { createMultiplayer } = require('./multiplayer');
 const Quests = require('./quests');
+// مغامرة الكهف: جدول المكافآت (REWARDS) يُقرأ من القواعد المشتركة — لا يقبل الخادم مبلغاً من العميل
+const CaveAdventure = require('./public/cave-adventure');
 const { createProgression } = require('./progression');
 const Prestige = require('./public/prestige-rules');
 // قواعد المنصّة المشتركة: أسعار المعدات ومناجم الفتح تُقرأ منها خادمياً (لا يُرسلها العميل)
@@ -264,7 +266,7 @@ function deriveStats(s) {
 // تعزيز، مكافأة جولة) بأرقام تسلسلية لكل جلسة، والخادم يحاكي القيود الفيزيائية
 // (الطاقة وتجددها، معدل النقر، الأسعار المشتقة، نافذة التعزيز) ويتجاهل التكرار.
 // ---------------------------------------------------------------------------
-const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'sell_all', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw', 'travel_mine']);
+const OP_TYPES = new Set(['mine', 'buy', 'buy_adv', 'boost', 'reward', 'run', 'mission', 'weekly_mission', 'achievement', 'arena', 'sell_ore', 'sell_all', 'buy_equip', 'quest', 'prestige', 'hire_worker', 'assign_worker', 'buy_machine', 'upgrade_machine', 'service_machine', 'sell_prod', 'ship_raw', 'travel_mine', 'cave_claim']);
 // جولة مغامرة: الوضع يحدد المدة القصوى وسقف المكافأة ومعاملها (مطابق للواجهة)
 const ADV_RUN_MODES = {
   classic: { maxSec: 60, scale: 1, cap: 100 },
@@ -429,7 +431,7 @@ function normalizeMineMachinery(value) {
   if (status === 'stopped' && Number.isFinite(Number(value.stoppedAt))) job.stoppedAt = Number(value.stoppedAt);
   return job;
 }
-const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null, mineMap: null });
+const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), caveClaims: {}, platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null, mineMap: null });
 
 // تطبيع ملف لاعب (قديم أو جديد) دون تغيير أرصدته: دفتر مزامنة بقيم افتراضية، وقدرات مشتقة من المشتريات
 function ensureSync(user) {
@@ -454,6 +456,13 @@ function ensureSync(user) {
     duelDay: typeof sync.duelDay === 'string' ? sync.duelDay : '',
     duelGold: Math.max(0, Math.floor(Number(sync.duelGold) || 0)),
     quests: Quests.normalize(sync.quests),
+    // سجل مكافآت مغامرة الكهف المستلمة (صناديق/حرّاس/مهام): مرة واحدة لكل معرّف، والمبلغ من CaveAdventure.REWARDS
+    caveClaims: (() => {
+      const claims = obj(sync.caveClaims);
+      const out = {};
+      for (const id of Object.keys(claims)) { const at = Number(claims[id]); if (CaveAdventure.REWARDS[id] && Number.isFinite(at) && at > 0) out[id] = at; }
+      return out;
+    })(),
     station: obj(sync.station),
     // جلسة منجم الحجر: نقطة الحفظ السلطوية (لقطة + تسلسل + محاسبة الخام اليومية).
     // تُطبَّع هنا لأن ensureSync يُسقط أي مفتاح غير معروف في user.sync.
@@ -891,6 +900,21 @@ function applyOps(user, session, ops, now, ctx = {}) {
         if (claim.status === 'ok') { goldDelta = claim.gold; detail = { id: claim.id, xp: claim.xp }; }
         break;
       }
+      case 'cave_claim': {
+        // مكافأة مغامرة الكهف: الصندوق/الحارس/المهمة يُدفع مرة واحدة، والمبلغ والخبرة من جدول القواعد لا من العميل.
+        // خارج السقف اليومي كالمهام: مجموعها محدود وثابت.
+        const reward = CaveAdventure.REWARDS[op.id];
+        if (!reward) { r.status = 'invalid'; break; }
+        const claims = (sync.caveClaims && typeof sync.caveClaims === 'object' && !Array.isArray(sync.caveClaims)) ? sync.caveClaims : (sync.caveClaims = {});
+        if (claims[op.id]) { r.status = 'rejected'; r.reason = 'claimed'; break; }
+        claims[op.id] = now;
+        const gold = reward.gold;
+        s.gold += gold; s.totalEarned += gold;
+        r.gold = gold;
+        r.xp = grantXp(s, reward.xp);
+        goldDelta = gold; detail = { id: op.id, gold, xp: reward.xp };
+        break;
+      }
       case 'achievement': {
         const claim = claimAchievement(user, op.id, ctx, now);
         Object.assign(r, claim);
@@ -1136,6 +1160,7 @@ function profileOf(user, isNew = false, extra = {}) {
     daily: dailyInfo(user),
     dailyGold: dailyGoldView(user.sync, now),
     quests: questsView(user),
+    caveClaims: Object.keys(user.sync.caveClaims || {}),
     platformLogistics: { ...user.sync.platformLogistics },
     // طاقم المنجم الحي (المرحلة 3): لقطة اللوحة كما يراها الخادم — تُبنى من سجل sync.workers
     mineWorkers: mineWorkersSnapshot(user, now),
@@ -1399,6 +1424,7 @@ app.post('/api/ops', requireAuth, rateLimit('ops', 120), asyncRoute(async (req, 
       daily: dailyInfo(user),
       dailyGold: dailyGoldView(user.sync, now),
       quests: questsView(user),
+      caveClaims: Object.keys(user.sync.caveClaims || {}),
       mineWorkers: mineWorkersSnapshot(user, now),
       mineMachines: mineMachineSnapshot(user, now),
       serverTime: now,
