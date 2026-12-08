@@ -104,3 +104,54 @@ test('completed stored Crystal-1 opens a separate Lava save and its state resume
   assert.equal(resumed.body.resumed, true);
   assert.equal(resumed.body.session.id, start.body.session.id);
 });
+
+// ------------------------------------------------ Phase 7: the arm grew, saves did not break
+// The lava world went 3900 -> 9800px. Before `MapModule.upgrade` existed, `safeSnapshot`
+// dropped any snapshot whose mapVersion differed — that would have wiped real progress on
+// deploy. These cases pin the contract at the HTTP edge, not only inside the map.
+async function plantLavaSave(name, snapshot) {
+  const db = require('better-sqlite3')(file, { fileMustExist: true });
+  try {
+    const row = db.prepare('SELECT sync_json FROM users WHERE id = ?').get(userId(name));
+    const sync = JSON.parse(row.sync_json || '{}');
+    sync.adventureLava = {
+      sessionId: 'arm-session', startedAt: Date.now(), seq: 0,
+      lastDigest: null, lastReceipt: null, snapshot,
+      oreDay: new Date().toISOString().slice(0, 10), oreCollected: 0,
+    };
+    db.prepare('UPDATE users SET sync_json = ? WHERE id = ?').run(JSON.stringify(sync), userId(name));
+  } finally { db.close(); }
+}
+
+test('a lava save written against the old 3900px world is carried forward, not discarded', async () => {
+  await post('armkeep', 'state');   // first authenticated call creates the user row
+  await seedCompletedCrystal('armkeep');
+  const first = await post('armkeep', 'start');
+  assert.equal(first.status, 200);
+  await plantLavaSave('armkeep', {
+    ...first.body.snapshot,
+    mapVersion: 1,
+    player: { x: 3400, y: 360, facing: 1, grounded: true },
+    bag: { lava: 3 },
+  });
+  const resumed = await post('armkeep', 'state');
+  assert.equal(resumed.status, 200);
+  assert.ok(resumed.body.snapshot, 'the save is still there');
+  assert.equal(resumed.body.snapshot.mapId, 'lava-mine');
+  assert.equal(resumed.body.snapshot.mapVersion, require('../public/adventure/lava-mine-map').VERSION);
+  assert.equal(resumed.body.snapshot.bag.lava, 3, 'the ore in the bag survived the upgrade');
+  assert.ok(Math.abs(resumed.body.snapshot.player.x - 3400) < 2, 'and the miner was not moved');
+});
+
+test('a lava save that cannot be placed on the new map is refused rather than guessed at', async () => {
+  await post('armbroken', 'state');
+  await seedCompletedCrystal('armbroken');
+  const first = await post('armbroken', 'start');
+  await plantLavaSave('armbroken', { ...first.body.snapshot, mapVersion: 1, player: { x: 999999, y: 300 } });
+  const state = await post('armbroken', 'state');
+  assert.equal(state.status, 200);
+  assert.equal(state.body.snapshot, null, 'an unplaceable save yields no snapshot');
+  const started = await post('armbroken', 'start');
+  assert.equal(started.status, 200);
+  assert.equal(started.body.resumed, false, 'the world starts fresh instead of teleporting the miner');
+});

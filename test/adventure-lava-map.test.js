@@ -10,9 +10,11 @@ test('Lava is a distinct three-level world with fissures, a pressure deck and a 
   assert.equal(MAP.id, 'lava-mine');
   assert.equal(MAP.mission.id, 'lava-1');
   assert.deepEqual(Object.values(MAP.levels), [380, 740, 1100]);
-  assert.equal(MAP.width, 3900);
+  assert.equal(MAP.width, 9800);           // Phase 7: the ash arm extended the world east
   assert.equal(MAP.height, 1280);
-  const floors = MAP.platforms.filter((p) => p.kind === 'floor' && p.y === MapModule.SURFACE);
+  // The v1 crust is physically broken by magma fissures. The arm adds three more spans far
+  // east — a different room, and it must not be counted as part of the old crust.
+  const floors = MAP.platforms.filter((p) => p.kind === 'floor' && p.y === MapModule.SURFACE && p.x < 3900);
   assert.equal(floors.length, 3, 'the surface is physically broken by magma fissures');
   assert.notEqual(MAP.width, require('../public/adventure/crystal-mine-map').MAP.width);
   assert.ok(Object.isFrozen(MAP) && Object.isFrozen(MAP.rockfall));
