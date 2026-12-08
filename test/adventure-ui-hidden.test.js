@@ -77,18 +77,37 @@ test('browser tests can reveal the hidden UI without touching the shipped page',
   const helper = require('../scripts/unhide-adventure-ui.cjs');
   assert.equal(typeof helper.addUnhideAdventureUi, 'function');
   const els = [{ attrs: { 'data-adv-hidden': 1, 'data-adv-nav': 1 }, removeAttribute(a) { delete this.attrs[a]; } }];
-  let injected = null, onReady = null, panel = null, resizes = 0;
+  let injected = null, onReady = null, resizes = 0, haptics = 0;
   helper.addUnhideAdventureUi({ addInitScript: (f) => { injected = f; } });
   assert.equal(typeof injected, 'function');
+  const node = (id) => ({
+    id, hidden: true, attrs: {}, classes: new Set(),
+    classList: { add(c) { this.owner.classes.add(c); }, remove(c) { this.owner.classes.delete(c); } },
+    setAttribute(k, v) { this.attrs[k] = v; },
+  });
+  const nodes = {};
+  for (const id of ['play-panel-adventure', 'play-panel-missions', 'play-panel-customize', 'play-panel-social', 'play-nav-adventure', 'play-nav-missions', 'play-nav-customize', 'play-nav-social']) {
+    nodes[id] = node(id); nodes[id].classList.owner = nodes[id];
+  }
   const saved = { document: global.document, window: global.window, switchPlayPanel: global.switchPlayPanel };
-  global.document = { addEventListener: (ev, cb) => { if (ev === 'DOMContentLoaded') onReady = cb; }, querySelectorAll: () => els };
+  global.document = {
+    addEventListener: (ev, cb) => { if (ev === 'DOMContentLoaded') onReady = cb; },
+    querySelectorAll: () => els,
+    getElementById: (id) => nodes[id] || null,
+  };
   global.window = { dispatchEvent: () => { resizes++; } };
-  global.switchPlayPanel = (id) => { panel = id; };
+  // لو استُدعيت switchPlayPanel (التي تنادي haptic/vibrate) لالتقطها الاختبار
+  global.switchPlayPanel = () => { haptics++; };
   try {
     injected();
     onReady();
     assert.deepEqual(els[0].attrs, {}, 'hidden markers removed');
-    assert.equal(panel, 'adventure', 'adventure restored as the default panel');
+    assert.equal(haptics, 0, 'must not call switchPlayPanel/haptic (vibrate without a user gesture)');
+    assert.ok(nodes['play-panel-adventure'].classes.has('active') && !nodes['play-panel-adventure'].hidden, 'adventure restored as the default panel');
+    assert.equal(nodes['play-nav-adventure'].attrs['aria-selected'], 'true');
+    for (const id of ['play-panel-missions', 'play-panel-customize', 'play-panel-social']) {
+      assert.ok(nodes[id].hidden && !nodes[id].classes.has('active'), `${id} stays folded`);
+    }
     assert.equal(resizes, 1, 'layout recalculated');
   } finally {
     global.document = saved.document; global.window = saved.window; global.switchPlayPanel = saved.switchPlayPanel;

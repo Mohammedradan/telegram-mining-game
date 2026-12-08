@@ -7,8 +7,24 @@ const UNHIDE = () => {
       el.removeAttribute('data-adv-hidden');
       el.removeAttribute('data-adv-nav');
     });
-    // الحالة الافتراضية قبل الإخفاء: لوحة «المغامرة» نشطة (و«المهام» مطوية)
-    try { if (typeof switchPlayPanel === 'function') switchPlayPanel('adventure'); } catch (_) {}
+    // الحالة الافتراضية قبل الإخفاء: لوحة «المغامرة» نشطة و«المهام» مطوية.
+    // تُضبط يدويًا لا عبر switchPlayPanel: تلك الدالة تنادي haptic (navigator.vibrate) وبلا تفاعل مستخدم
+    // يسجّل المتصفح تحذيرًا في الطرفية، فتفشل الاختبارات التي تشترط طرفية نظيفة.
+    const show = (panelId, navId) => {
+      const panel = document.getElementById(panelId), nav = document.getElementById(navId);
+      if (panel) { panel.hidden = false; panel.classList.add('active'); }
+      if (nav) { nav.classList.add('active'); nav.setAttribute('aria-selected', 'true'); }
+    };
+    const hide = (panelId, navId) => {
+      const panel = document.getElementById(panelId), nav = document.getElementById(navId);
+      if (panel) { panel.hidden = true; panel.classList.remove('active'); }
+      if (nav) { nav.classList.remove('active'); nav.setAttribute('aria-selected', 'false'); }
+    };
+    show('play-panel-adventure', 'play-nav-adventure');
+    hide('play-panel-missions', 'play-nav-missions');
+    hide('play-panel-customize', 'play-nav-customize');
+    hide('play-panel-social', 'play-nav-social');
+    // إعادة قياس لوحة اللعب بعد إظهارها (المستمع على resize في adventure-game.js)
     try { window.dispatchEvent(new Event('resize')); } catch (_) {}
   });
 };
