@@ -30,7 +30,7 @@
     ROCK_BAND: Object.freeze({ x0: 0.2, x1: 0.8, y0: 0.38, y1: 0.8 }),     // أين تظهر الصخرة الجديدة
     RESPAWN_MIN: 0.3,      // أدنى مسافة بين المعدّن والصخرة الجديدة (عرض الساحة)
     SWING: Object.freeze({ windup: 0.09, strike: 0.1, recover: 0.07 }),     // ثوانٍ: رفع ثم ضربة (تقع عند نهاية الرفع) ثم عودة
-    ROCK_HP: 12,
+    ROCK_HP: (CaveAdventure && CaveAdventure.CFG && CaveAdventure.CFG.ROCK_HP) || 12,   // ثابت واحد يتقاسمه الخادم (مهمة كسر الصخور)
     STEP_LEN: 0.085,       // طول الخطوة: يبدّل إطار المشي كلما قطع المعدّن هذه المسافة
     DRY_MS: 700,           // بعد رفض الضربة (بلا طاقة) تتوقف المحاولات التلقائية هذه المدة
     CHEER_MS: 750,
@@ -276,6 +276,9 @@
   const AMBIENT_IDLE_MS = 2000;                      // مهلة خمول قبل أن يبدأ المعدّن التجوال
   const ambient = { target: null, dwellUntil: 0, deadline: 0, nextClimbAt: 0 };
   let ambientIdleSince = 0, liveFrame = false, sceneBusy = true;
+  // الصناديق تُفتح باقتراب اللاعب (عصا/مفاتيح/حفر/لمس الصخرة) لا بمجرّد تحميل الشاشة ولا بتجوال الطيّار الآلي:
+  // التجوال عرضٌ حيّ، ومنحُ الذهب بلا فعلٍ من اللاعب يفسد الاقتصاد ويجعل سلوك الشاشة غير حتمي.
+  let playerDriven = false;
   const stats = { swings: 0, taps: 0, breaks: 0, refused: 0 };
   let last = { miner: '', rock: '', pose: '', act: '', stage: -1, hp: -1 };
   // مغامرة الكهف: الحالة تُنشأ في enableCaveAdventure فقط (لا أثر على اللعب الكلاسيكي قبلها)
@@ -806,6 +809,7 @@
     swingMode = 'none';
     miner.moving = false;
     ambient.target = null; ambient.dwellUntil = 0; ambientIdleSince = clock;   // لا هدف قديم عند الاستئناف
+    playerDriven = false;                                                      // ولا مكافأة تُدفع بلا فعلٍ جديد من اللاعب
     if (els) render('idle');
     hubLive(false);
   }
@@ -863,6 +867,7 @@
     if (stunned) { ix = 0; iy = 0; }                       // بعد الإصابة لا يتحرك المعدّن حتى ينتهي الذهول
     const manual = Math.hypot(ix, iy) > 0.05;
     const dig = wantsDig() && !stunned;
+    if (manual || dig || climbHold || clock < approachUntil) playerDriven = true;
     // «مشغول» = اللاعب يتحكم الآن (أو المشهد يعالج ضربة/اقتراباً/احتفالاً): الطيّار الآلي يتنحّى فوراً
     sceneBusy = manual || dig || climbHold || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || stunned;
     if (sceneBusy) { ambientIdleSince = clock; ambient.target = null; }
@@ -889,6 +894,7 @@
     if (!sceneBusy && liveFrame && hubScene && !reduced && mineWorld && mineWorld.mode === 'mine' && clock - ambientIdleSince > AMBIENT_IDLE_MS) {
       steer = ambientSteer();
       calm = true;
+      playerDriven = false;   // الطيّار الآلي يتسلّم المشهد: لا صندوق يُفتح حتى يعود اللاعب
     }
 
     let moved = 0, transitioned = false;
@@ -947,9 +953,9 @@
       if (e === 'done') swingMode = 'none';
     }
 
-    // مغامرة الكهف: الصناديق تُفتح بالاقتراب، ثم الحارس والانهيارات يتحركان بزمن الإطار
+    // مغامرة الكهف: الصناديق تُفتح باقتراب اللاعب، ثم الحارس والانهيارات يتحركان بزمن الإطار
     if (cave && CaveAdventure) {
-      if (!stunned) {
+      if (!stunned && playerDriven) {
         const spot = CaveAdventure.chestInReach(cave, caveCtx(false));
         if (spot) emitCave(CaveAdventure.openChest(cave, spot));
       }

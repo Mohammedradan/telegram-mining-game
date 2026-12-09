@@ -13,10 +13,16 @@ const modulePath = require.resolve('../public/dig-site');
 const fresh = () => { delete require.cache[modulePath]; return require(modulePath); };
 const DS = fresh();
 const CFG = DS.CFG;
+const CaveAdventure = require('../public/cave-adventure');
 const near = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ''} expected ${a} ≈ ${b}`);
 const seeded = (seed = 7) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
 // ============================== نماذج صافية ==============================
+test('rock health constant: the dig site and the shared cave rules agree on the hits one rock takes', () => {
+  assert.equal(CFG.ROCK_HP, CaveAdventure.CFG.ROCK_HP);
+  assert.equal(DS.createRock({ x: 0.5, y: 0.8 }).max, CaveAdventure.CFG.ROCK_HP, 'a fresh rock starts with exactly that many hits');
+});
+
 test('stickVector: dead zone, rescaled ramp, clamp to the unit circle and hostile input', () => {
   assert.deepEqual(DS.stickVector(0, 0, 50), { x: 0, y: 0, mag: 0 });
   assert.deepEqual(DS.stickVector(5, -5, 50), { x: 0, y: 0, mag: 0 }, 'inside the dead zone (0.16 of the radius) nothing moves');

@@ -30,6 +30,9 @@ module.exports = async function verifyTraversal(page, tag) {
     const cave = DigSite.inspect().cave;
     return cave ? [...Object.keys(cave.chests), ...Object.keys(cave.guardians), ...Object.keys(cave.quests)].filter((id) => window.CaveAdventure.REWARDS[id]).sort() : [];
   });
+  // مكافأة الكهف تُدفع حين تعود عمليتها من الخادم: تُفرَّغ الطابور قبل قراءة الذهب وقبل مقارنته، وإلا وقعت دفعة في نافذة القياس
+  const drained = () => page.waitForFunction(() => !SYNC.inflight && SYNC.pending.length === 0 && SYNC.clicks === 0, null, { timeout: 20000, polling: 100 });
+  await drained();
   const baseline = await page.evaluate(() => ({gold:state.gold, stats:DigSite.inspect().stats, passive:state.passiveIncome}));
   const ledgerBefore = await caveLedger();
   // Even with three rocks broken and the upper exit cleared, pushing through it keeps the miner in his cave.
@@ -59,6 +62,7 @@ module.exports = async function verifyTraversal(page, tag) {
     return { count: obstacles.length, ids: obstacles.map((item) => item.id) };
   });
   assert.equal(routeModel.count, 2, `${tag}: the shared route model still describes two obstacles (${JSON.stringify(routeModel)})`);
+  await drained();
   const economy = await page.evaluate(() => ({gold:state.gold, stats:DigSite.inspect().stats, passive:state.passiveIncome}));
   const fresh = (await caveLedger()).filter((id) => !ledgerBefore.includes(id));
   const table = await page.evaluate((ids) => ids.reduce((sum, id) => sum + window.CaveAdventure.REWARDS[id].gold, 0), fresh);

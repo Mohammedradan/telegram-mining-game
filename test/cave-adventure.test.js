@@ -29,6 +29,7 @@ test('the reward table covers every chest, guardian and quest exactly once, with
   assert.ok(Object.isFrozen(CA.REWARDS) && Object.isFrozen(CA.REWARDS['q-first-chest']), 'the table cannot be edited at runtime');
   assert.equal(CA.MINES, MineWorld.MINES, 'the adventure shares the six mines with the traversal model');
   assert.equal(CA.FLOOR_SPLIT, 0.56, 'the gallery line matches the traversal model');
+  assert.equal(CA.CFG.ROCK_HP, 12, 'the hits one rock takes are part of the shared rules (the server counts rocks with it)');
 });
 
 test('create tolerates hostile saves and serialize round-trips', () => {
