@@ -42,6 +42,7 @@ async function main() {
     await page.evaluate(() => {
       document.getElementById('adv-scene').hidden = true;
       document.getElementById('ck-stage').hidden = false;
+      window.ClickerFX?.onTab?.('mining');
       window.DigSite?.onTab?.('mining');
     });
     // the painted art is part of the screen: wait until every image the hub shows has really loaded
