@@ -661,7 +661,7 @@
          مشهد حقيقي بحجم أكبر من الشاشة: كاميرا تتبع، تصادم، سلالم، مصعد، عروق خام ثابتة،
          عامل، حفارة وسير ناقل ومخزن. الشاشة الكلاسيكية (#ck-stage) تبقى محفوظة وتُفتح من
          زر «النمط الكلاسيكي»؛ الحالة كلها تأتي من StoneMineRules ولا تُعدَّل من العرض. -->
-    <div id="adv-scene" class="adv-scene" data-live="0" data-quality="high" hidden>
+    <div id="adv-scene" class="adv-scene" data-live="0" data-quality="high">
       <canvas id="adv-canvas" tabindex="0"
         aria-label="عالم منجم الحجر: تحرّك بالأسهم أو عصا التحكم، اقفز بالمسافة، احفر بزر الحفر، وتفاعل مع الآلات والعامل"></canvas>
 
@@ -990,7 +990,7 @@
       </div>
     </div>
 
-    <div id="ck-stage" class="ck-stage" data-boost="0" data-frenzy="0" data-fresh="1">
+    <div id="ck-stage" class="ck-stage" data-boost="0" data-frenzy="0" data-fresh="1" hidden>
       <div class="ck-screen-title">
         <span class="ck-screen-title-icon"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></span>
         <span><b>منجم الأعماق المتقدمة</b><small>استكشف المناجم واجمع الخامات</small></span>
@@ -4108,9 +4108,9 @@
         else if (!sceneEl.hidden && document.getElementById('tab-mining')?.classList.contains('active')) currentWorld().scene?.show();
       });
       window.addEventListener('beforeunload', () => { currentWorld().scene?.flush(); });
-      // The classic view stays the default until the player opens a mine.
-      sceneEl.hidden = true;
-      classicEl.hidden = false;
+      // The advanced mine is the default. The classic clicker stays mounted but hidden.
+      sceneEl.hidden = false;
+      classicEl.hidden = true;
     })();
     // المرشد (عرض فقط): يقرأ state ولا يكتب ذهباً ولا عمليات؛ يبدأ بعد اعتماد حالة الخادم كي لا يبدو اللاعب القديم جديداً
     window.Guide?.init({
