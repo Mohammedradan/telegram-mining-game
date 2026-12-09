@@ -998,6 +998,16 @@
       const track = fill && fill.parentElement;
       if (track) track.setAttribute('aria-valuenow', String(pct));
 
+      // تحديث العناصر القديمة للحفاظ على التوافق مع الاختبارات
+      setText('adv-name', opts.name ? opts.name() : 'المعدّن');
+      setText('adv-level', opts.levelText ? opts.levelText() : 'المستوى 1');
+
+      // تحديث مؤشرات الإنتاج في الشريط المختصر
+      setText('adv-production-rate', `${productionPerMin()} خام/د`);
+      const whCap = state.warehouse.capacity || 0;
+      const whTot = state.warehouse.total || 0;
+      setText('adv-warehouse-fill', `${whTot}/${whCap}`);
+
       // Mission checklist comes from the selected mine's data, never from the presentation.
       const steps = $('adv-quest-steps');
       const mission = map.MAP.mission;

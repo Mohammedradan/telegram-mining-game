@@ -159,6 +159,13 @@
 .adv-chip--copper .adv-icon { color: #e8a87c; }
 .adv-chip--iron { color: #c9b8b8; }
 .adv-chip--iron .adv-icon { color: #c9b8b8; }
+.adv-production-bar {
+  justify-content: flex-start;
+}
+.adv-chip--production { color: #94e8b8; }
+.adv-chip--production .adv-icon { color: #94e8b8; }
+.adv-chip--warehouse { color: #b8a8e8; }
+.adv-chip--warehouse .adv-icon { color: #b8a8e8; }
 .adv-identity {
   display: flex;
   align-items: center;

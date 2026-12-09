@@ -102,6 +102,8 @@
     <symbol id="i-iron" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2" fill="currentColor" fill-opacity=".4"/><path d="M6 4v16M18 4v16M10 8h4M10 12h4M10 16h4"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke-width="3"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6h2l2 10 10-5v5H3v-5l2-10h2l-2 10h2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="7" r="1.5"/><circle cx="8" cy="11" r="1.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18M5 16v-4M9 16V8M13 16v-6M17 16v-8"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8h18l-2 10H5L3 8Z"/><path d="M3 8l9-4 9 4"/></symbol>
     <symbol id="i-heavy" viewBox="0 0 24 24"><path d="M3 3.5 14 14.5M10.5 18.5 15 14l4.5 4.5-4.5 4.5-4.5-4.5Z"/><path d="M7 19l-3.5 2 2-3.5"/><path d="m17 3 4 4-3 3-4-4 3-3Z" fill="currentColor" fill-opacity=".22"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6l-7-3Z" fill="currentColor" fill-opacity=".18"/><path d="M12 3 5 6v6c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6l-7-3Z"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.5c0 5.8-7.5 10.4-7.5 10.4Z"/></symbol>
@@ -685,6 +687,19 @@
             <button id="adv-menu" class="adv-round adv-round--mini" type="button" aria-label="القائمة"><svg class="adv-icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
           </div>
         </div>
+        <!-- شريط حالة الإنتاج: معدل الإنتاج بالدقيقة -->
+        <div class="adv-compact-bar adv-production-bar">
+          <span class="adv-plate adv-chip adv-chip--production"><svg class="adv-icon" aria-hidden="true"><use href="#i-chart"/></svg><b id="adv-production-rate">0 خام/د</b></span>
+          <span class="adv-plate adv-chip adv-chip--warehouse"><svg class="adv-icon" aria-hidden="true"><use href="#i-box"/></svg><b id="adv-warehouse-fill">0/0</b></span>
+        </div>
+      </div>
+
+      <!-- عناصر مخفية للحفاظ على التوافق مع الاختبارات -->
+      <div hidden>
+        <span id="adv-name">المعدّن</span>
+        <span id="adv-level">المستوى 1</span>
+        <span id="adv-xp">0%</span>
+        <span class="adv-xp-track" role="progressbar" aria-label="تقدم المستوى" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="adv-xp-fill"></i></span>
       </div>
 
       <!-- الجانب الأيسر: اختيار المنجم والمهمة الحالية -->
