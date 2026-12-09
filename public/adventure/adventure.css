@@ -1020,6 +1020,10 @@
     max-height: none;
     overflow: visible;
   }
+  /* اللوحات كانت تُلصق بالحافة السفلية فتختلط بشريط التحكم (لقطة 390×844 أظهرت لوحة
+     المهمة ملتصقة بالأزرار). الآن تُوسَّط رأسياً على مساحة المشهد مع زر إغلاقها. */
+  .adv-sheet { align-items: center; }
+  .adv-sheet-card { margin-block: auto; }
   .adv-status {
     inset-block-start: auto;
     inset-block-end: calc(var(--adv-bottom) + 150px);
