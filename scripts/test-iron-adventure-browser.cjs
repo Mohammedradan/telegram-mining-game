@@ -71,7 +71,8 @@ async function main() {
     assert.match(await page.locator('#adv-world-iron-status').innerText(), /الطبقة الثانية/);
 
     await page.evaluate(() => switchTab('mining'));
-    await page.locator('#adv-open').click();
+    await page.waitForFunction(() => !document.getElementById('adv-scene').hidden && document.getElementById('ck-stage').hidden);
+    await page.locator('#adv-start').click();
     await page.waitForFunction(() => window.AdvMine.currentMine === 'stone' && window.AdvMine.session);
     assert.equal(await page.evaluate(() => window.AdvMine.scene.state.mapId), 'stone-mine');
 
