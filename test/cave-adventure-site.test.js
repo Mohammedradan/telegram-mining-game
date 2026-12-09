@@ -105,7 +105,8 @@ test('the adventure layer is opt-in: nothing exists before enableCaveAdventure, 
     assert.deepEqual(info.map.map((m) => m.at), ['here', 'locked', 'locked', 'locked', 'locked', 'locked']);
     const hud = view.children.find((c) => c.className === 'ck-cave-hud');
     const hearts = hud.children.find((c) => c.className === 'ck-cave-hearts');
-    assert.equal(hearts.textContent, '♥♥♥');
+    assert.ok(!hearts.textContent, 'the hearts are drawn shapes, not pictographic text');
+    assert.deepEqual(hearts.children.map((c) => c.dataset.on), ['true', 'true', 'true']);
     assert.equal(hud.children.find((c) => c.className === 'ck-cave-quest').children[0].textContent, 'أول كنز');
     assert.deepEqual([chest(env, 'u').hidden, chest(env, 'l').hidden, chest(env, 's').hidden], [false, false, true], 'the hidden chest stays hidden until it is revealed');
     assert.deepEqual([chest(env, 'u').dataset.opened, chest(env, 'l').dataset.locked], ['false', 'false']);
@@ -336,7 +337,8 @@ const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 
 test('styles and page wiring: the layer is styled, motion-safe, loaded before the dig site, and still economy-isolated', () => {
   const css = read('public', 'clicker.css'), html = read('public', 'index.html');
-  for (const cls of ['.ck-cave-adventure', '.ck-chest', '.ck-guardian', '.ck-rockfall', '.ck-cave-hud', '.ck-cave-hearts', '.ck-cave-quest', '.ck-cave-map', '.ck-cave-travel']) assert.ok(css.includes(cls), cls);
+  for (const cls of ['.ck-cave-adventure', '.ck-chest', '.ck-guardian', '.ck-rockfall', '.ck-cave-hud', '.ck-cave-hearts', '.ck-cave-heart', '.ck-cave-quest', '.ck-cave-map', '.ck-cave-travel']) assert.ok(css.includes(cls), cls);
+  for (const file of ['dig-site.js', 'cave-adventure.js', 'clicker.css']) assert.equal(/\p{Extended_Pictographic}/u.test(read('public', file)), false, `${file} adds no pictographic character to the mining screen`);
   for (const kf of ['@keyframes ck-chest-glow', '@keyframes ck-guardian-idle', '@keyframes ck-boulder-fall', '@keyframes ck-shadow-warn']) assert.ok(css.includes(kf), kf);
   const reduced = css.slice(css.lastIndexOf('@media(prefers-reduced-motion:reduce)'));
   assert.ok(reduced.includes('.ck-guardian') && reduced.includes('.ck-rockfall') && reduced.includes('.ck-chest'), 'the new motion stops for reduced-motion users');

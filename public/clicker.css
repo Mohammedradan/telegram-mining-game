@@ -1402,7 +1402,9 @@ body.ck-cave .ck-sound { display: grid; }
 @keyframes ck-boulder-impact{from{opacity:.9;scale:.9;translate:0 0}to{opacity:0;scale:1.5;translate:0 6px}}
 
 .ck-cave-hud{position:absolute;left:4%;top:16%;z-index:110;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:48%;pointer-events:none}
-.ck-cave-hearts{font-size:clamp(12px,3.6vw,16px);line-height:1;letter-spacing:1px;color:#ff5d73;text-shadow:0 1px 3px #000,0 0 6px #ff5d7355}
+.ck-cave-hearts{display:flex;gap:2px;filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 4px #ff5d7355)}
+.ck-cave-heart{width:clamp(12px,3.6vw,16px);height:clamp(12px,3.6vw,16px);background:#ff5d73;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20 4 11A5 5 0 0 1 12 6 5 5 0 0 1 20 11Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20 4 11A5 5 0 0 1 12 6 5 5 0 0 1 20 11Z'/%3E%3C/svg%3E") center/contain no-repeat}
+.ck-cave-heart[data-on="false"]{background:#5d3340}
 .ck-cave-quest{display:grid;gap:1px;max-width:100%;padding:3px 7px;border:1px solid #d1a45377;border-radius:7px;background:#07101dcc;color:#ffe3a0;text-shadow:0 1px 3px #000}
 .ck-cave-quest b{font-size:9px;line-height:1.25}
 .ck-cave-quest span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;line-height:1.3;color:#a8bdcf}

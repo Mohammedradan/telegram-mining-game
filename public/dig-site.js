@@ -647,6 +647,9 @@
     const hud = mk('div', 'ck-cave-hud', layer);
     const hearts = mk('div', 'ck-cave-hearts', hud);
     hearts.setAttribute('role', 'img');
+    // القلوب أشكال CSS لا محارف: تبقى الشاشة خالية من الرموز التعبيرية وتظهر alike على كل خط
+    const heartPips = [];
+    for (let i = 0; i < (CaveAdventure ? CaveAdventure.CFG.HEARTS : 3); i++) heartPips.push(mk('i', 'ck-cave-heart', hearts));
     const quest = mk('div', 'ck-cave-quest', hud);
     quest.setAttribute('aria-live', 'polite');
     const questTitle = mk('b', '', quest), questText = mk('span', '', quest);
@@ -664,7 +667,7 @@
       if (!b || b.disabled) return;
       travelMine(Number(b.dataset.caveTravel));
     }));
-    caveEls = { layer, chests, shadow, guardian, guardName, guardHp, hearts, quest, questTitle, questText, map, travel };
+    caveEls = { layer, chests, shadow, guardian, guardName, guardHp, hearts, heartPips, quest, questTitle, questText, map, travel };
   }
 
   function renderCave() {
@@ -703,10 +706,13 @@
         if (view.shadow.dataset.phase !== h.phase) view.shadow.dataset.phase = h.phase;
       }
     }
-    const heartsText = '♥'.repeat(cave.hearts) + '♡'.repeat(Math.max(0, CaveAdventure.CFG.HEARTS - cave.hearts));
-    if (caveSig.hearts !== heartsText) {
-      caveSig.hearts = heartsText;
-      if (view) { view.hearts.textContent = heartsText; view.hearts.setAttribute('aria-label', 'القلوب: ' + cave.hearts + ' من ' + CaveAdventure.CFG.HEARTS); }
+    const heartsKey = String(cave.hearts);
+    if (caveSig.hearts !== heartsKey) {
+      caveSig.hearts = heartsKey;
+      if (view) {
+        view.hearts.setAttribute('aria-label', 'القلوب: ' + cave.hearts + ' من ' + CaveAdventure.CFG.HEARTS);
+        for (let i = 0; i < view.heartPips.length; i++) view.heartPips[i].dataset.on = i < cave.hearts ? 'true' : 'false';
+      }
     }
     const q = CaveAdventure.currentQuest(cave);
     const questText = q ? q.title + ' · ' + q.text + ' · ' + q.progress + '/' + q.target : 'كل المهام مكتملة';
