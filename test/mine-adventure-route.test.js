@@ -7,6 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const digSite = fs.readFileSync(path.join(root, 'public/dig-site.js'), 'utf8');
 const styles = fs.readFileSync(path.join(root, 'public/clicker.css'), 'utf8');
+const expeditionStyles = fs.readFileSync(path.join(root, 'public/mine-expedition.css'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 
 test('the advanced mine is the default and the classic clicker stays available as a hidden fallback', () => {
@@ -14,6 +15,8 @@ test('the advanced mine is the default and the classic clicker stays available a
   assert.doesNotMatch(page.match(/<div id="adv-scene"[^>]*>/)?.[0] || '', /\shidden(?:\s|>)/);
   assert.match(page, /<div id="ck-stage"[^>]*\shidden>/);
   assert.match(page, /sceneEl\.hidden = false;\s*classicEl\.hidden = true;/);
+  assert.match(expeditionStyles, /#tab-mining > #ck-stage\[hidden\][\s\S]*display: none !important;/,
+    'the classic stage remains truly hidden despite its own display rules');
   assert.match(page, /sceneEl\.hidden = true;\s*classicEl\.hidden = false;/);
   const adventureEntry = page.match(/<button id="adv-open"[^>]*>([\s\S]*?)<\/button>/);
   assert.ok(adventureEntry, 'the adventure entry is a real button');
