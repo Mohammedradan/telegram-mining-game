@@ -3298,7 +3298,7 @@
       window.MiningExpedition?.onTab?.(tabId); // M4: توقف حلقة الـ2Hz عند مغادرة تبويب المنجم
       // لا نشغّل العالم حين تكون الشاشة الكلاسيكية هي الظاهرة؛ المشهد يملك مستمع لوحة مفاتيح عاماً.
       const adventureVisible = document.getElementById('adv-scene')?.hidden === false;
-      if (tabId === 'mining' && adventureVisible) window.AdvMine?.scene?.show?.();
+      if (tabId === 'mining' && adventureVisible) void window.AdvMine?.openMine?.();
       else window.AdvMine?.scene?.hide?.();
       if (tabId !== 'play') window.PlatformGame?.pause();
       if (tabId !== 'play' && adv.running && !adv.paused) setAdventurePaused(true);
