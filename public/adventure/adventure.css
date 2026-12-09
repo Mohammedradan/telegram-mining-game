@@ -9,6 +9,10 @@
    ========================================================================== */
 
 .adv-scene {
+  /* ارتفاع الشريط العلوي (مقاس فعلي بالبكسل): صفّان في الهاتف، صف في العرض الأوسع.
+     كل ما يجلس تحته (المهمة، الأوامر السياقية) يقرأها بدل رقم ثابت. */
+  --adv-topbar-h: 92px;
+  --adv-side-cap: min(46vw, 176px);
   --adv-top: max(8px, env(safe-area-inset-top, 0px));
   --adv-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   --adv-left: max(8px, env(safe-area-inset-left, 0px));
@@ -215,7 +219,7 @@
 
 /* الجانب الأيسر: المهمة */
 .adv-hud--left {
-  inset-block-start: calc(var(--adv-top) + 52px);
+  inset-block-start: calc(var(--adv-top) + var(--adv-topbar-h));
   inset-inline-start: var(--adv-right);
   flex-direction: column;
   width: min(216px, 42vw);
@@ -287,7 +291,7 @@
 
 /* الجانب الأيمن: أزرار سياقية */
 .adv-hud--right {
-  inset-block-start: calc(var(--adv-top) + 52px);
+  inset-block-start: calc(var(--adv-top) + var(--adv-topbar-h));
   inset-inline-end: var(--adv-left);
 }
 .adv-stack { display: flex; flex-direction: column; gap: 6px; }
@@ -1012,49 +1016,13 @@
 
 /* ---------- مشهد ضيق: صف علوي من سطرين حتى لا تتزاحم الحواف ---------- */
 @media (max-width: 460px) {
-  .adv-hud--top {
-    flex-wrap: wrap;
-    row-gap: 5px;
-  }
-  .adv-identity {
-    order: 1;
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: calc(100% - 148px);
-    min-height: 40px;
-    padding: 4px 8px 4px 5px;
-    gap: 6px;
-  }
-  .adv-portrait { width: 30px; height: 30px; }
-  .adv-identity-text { max-width: none; flex: 1 1 auto; }
-  .adv-identity-text small { display: none; }
-  .adv-top-actions { order: 2; flex: 0 0 auto; gap: 4px; }
-  .adv-economy {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: center;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: 100%;
-    scrollbar-width: none;
-    gap: 4px;
-  }
-  .adv-economy::-webkit-scrollbar { display: none; }
-  .adv-economy .adv-chip { padding: 0 6px; font-size: 11px; min-height: 28px; flex: 0 0 auto; }
   .adv-hud--left {
-    inset-block-start: calc(var(--adv-top) + 92px);
-    width: min(190px, 52vw);
-    max-height: calc(100dvh - var(--adv-top) - var(--adv-bottom) - 180px);
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-  .adv-hud--left::-webkit-scrollbar { display: none; }
-  .adv-hud--right {
-    inset-block-start: calc(var(--adv-top) + 92px);
+    max-height: none;
+    overflow: visible;
   }
   .adv-status {
     inset-block-start: auto;
-    inset-block-end: calc(var(--adv-bottom) + 144px);
+    inset-block-end: calc(var(--adv-bottom) + 150px);
     max-width: min(300px, calc(100vw - 24px));
     text-align: center;
   }
@@ -1062,27 +1030,18 @@
 }
 @media (max-width: 520px) and (max-height: 700px) {
   .adv-stack {
-    display: grid;
-    grid-template-columns: repeat(2, 44px);
-    gap: 5px;
-    max-height: calc(100dvh - var(--adv-top) - var(--adv-bottom) - 185px);
-    overflow-y: auto;
-    scrollbar-width: none;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-height: none;
+    overflow: visible;
   }
-  .adv-stack::-webkit-scrollbar { display: none; }
-  .adv-round { width: 44px; height: 44px; }
 }
 @media (max-width: 360px) {
-  .adv-identity { max-width: calc(100% - 138px); }
   .adv-chip { padding: 0 6px; font-size: 11px; min-height: 30px; }
   .adv-chip .adv-icon { width: 15px; height: 15px; }
-  .adv-portrait { width: 28px; height: 28px; }
-  .adv-hud--left { width: min(156px, 48vw); }
   .adv-quest { padding: 6px 8px; }
-  .adv-pad { width: 118px; height: 50px; }
-  .adv-action { width: 52px; height: 52px; }
-  .adv-action--dig { width: 66px; height: 66px; }
-  .adv-minebar { inset-block-end: calc(var(--adv-bottom) + 96px); }
+  .adv-minebar { inset-block-end: calc(var(--adv-bottom) + 148px); }
   .adv-ctrl-grid { grid-template-columns: minmax(0, 1fr); }
   .adv-silo-ores { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1097,31 +1056,8 @@
   .adv-top-actions { order: 0; }
   .adv-economy { order: 0; flex: 0 1 auto; }
   .adv-chip { min-height: 30px; font-size: 11px; padding: 0 7px; }
-  .adv-hud--left {
-    inset-block-start: calc(var(--adv-top) + 46px);
-    width: min(188px, 28vw);
-    max-height: calc(100dvh - var(--adv-top) - var(--adv-bottom) - 122px);
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-  .adv-hud--left::-webkit-scrollbar { display: none; }
-  .adv-quest { padding: 6px 8px; }
-  .adv-quest-steps li { font-size: 9.5px; }
-  .adv-quest > p { margin-bottom: 3px; font-size: 11px; }
+  .adv-hud--left { inset-block-start: calc(var(--adv-top) + 46px); }
   .adv-hud--right { inset-block-start: calc(var(--adv-top) + 46px); }
-  .adv-stack {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 152px;
-    gap: 5px;
-    max-height: calc(100dvh - var(--adv-top) - var(--adv-bottom) - 122px);
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-  .adv-stack::-webkit-scrollbar { display: none; }
-  .adv-round { width: 44px; height: 44px; }
   .adv-hud--bottom { gap: 6px; }
   .adv-pad { width: 128px; height: 50px; }
   .adv-pad-btn { width: 44px; height: 44px; }
@@ -1254,4 +1190,467 @@
   .adv-world-chip-label small { font-size: 10px; }
   .adv-world-option { gap: 8px; padding: 7px; }
   .adv-world-option-icon { flex-basis: 38px; width: 38px; height: 38px; }
+}
+
+/* ==========================================================================
+   HUD v2 — «الشاشة النظيفة»
+   ما غيّرناه ولماذا (لقطات حقيقية 390×844 و844×390 و1365×768):
+   1) كانت بطاقة المهمة الكاملة (٤ خطوات + «المنجم الحالي») تطفو فوق يمين المشهد
+      وتحجب الطابق العلوي — صارت لوحة تُفتح من زر «المهمة» المدمج في الشريط العلوي.
+   2) كان 13 زر حفظ/إدارة دائرياً يتكدّس في عمود على الحافة اليسرى طوله 580px —
+      صار الشريط «فعّال الآن» يعرض فقط ما يمكنك فعله من موضعك (٤ أزرار بحد أقصى،
+      مع تسمية نصية)، وبقية الأزرار انتقلت إلى لوحة «إدارة المنجم».
+   3) الشريط العلوي صار صفاً واحداً مدمجاً في الهاتف (هوية + موارد + أدوات) بدل صفين.
+   كل المعرّفات والسلوك بقيت كما هي: الأزرار تُفتح وتُغلق بنفس المستمعات المختبَرة.
+   ========================================================================== */
+
+/* ---------- حبيبة المهمة في الشريط العلوي ---------- */
+.adv-hud--left { inset-block-start: calc(var(--adv-top) + var(--adv-topbar-h)); }
+.adv-task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 2px solid var(--adv-edge);
+  background: var(--adv-panel);
+  color: var(--adv-ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+}
+.adv-task-chip:active { transform: translateY(1px); }
+.adv-task-chip:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+.adv-task-chip > .adv-icon { width: 18px; height: 18px; color: #ffe98a; flex: 0 0 auto; }
+.adv-task-chip-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.adv-task-chip-copy > b {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe98a;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adv-task-chip-copy > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #d6c49a;
+}
+.adv-task-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f4c152;
+  box-shadow: 0 0 8px rgba(244, 193, 82, .9);
+}
+.adv-task-chip[data-done="true"] .adv-task-dot { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, .9); }
+
+/* ---------- الشريط العلوي: صف واحد مدمج ---------- */
+.adv-hud--top { gap: 6px; }
+.adv-economy { gap: 4px; }
+.adv-economy .adv-chip { min-height: 34px; padding: 0 8px; }
+.adv-top-actions { gap: 4px; }
+.adv-top-actions .adv-round { width: 38px; height: 38px; }
+
+/* الهاتف: صفّان قصيران بدل صف طويل مزدحم —
+   الصف الأول: الهوية (صورة + اسم + مستوى)، والثاني: الموارد + أدوات العنوان.
+   قياس فعلي على 390×844: كل شيء داخل 390px بلا قصّ، وارتفاع الشريطين 82px. */
+@media (max-width: 640px) {
+  .adv-hud--top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity actions"
+      "economy  economy";
+    row-gap: 5px;
+    column-gap: 6px;
+    align-items: center;
+  }
+  .adv-identity {
+    grid-area: identity;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    min-height: 38px;
+    padding: 3px 9px 3px 5px;
+  }
+  .adv-portrait { width: 30px; height: 30px; }
+  .adv-identity-text { max-width: none; }
+  .adv-identity-text b { font-size: 11.5px; }
+  .adv-identity-text small { font-size: 9.5px; }
+  .adv-top-actions { grid-area: actions; gap: 4px; flex: 0 0 auto; }
+  .adv-top-actions .adv-round { width: 34px; height: 34px; border-radius: 9px; min-width: 34px; min-height: 34px; }
+  .adv-top-actions .adv-round .adv-icon { width: 17px; height: 17px; }
+  .adv-economy {
+    grid-area: economy;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .adv-economy .adv-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 7px;
+    font-size: 11px;
+    min-height: 30px;
+    gap: 4px;
+  }
+  .adv-economy .adv-icon { width: 14px; height: 14px; }
+  /* زر المهمة تحت الهوية مباشرة — لا يغطي المشهد ولا يتداخل مع الشريط */
+  .adv-hud--left {
+    inset-block-start: calc(var(--adv-top) + var(--adv-topbar-h));
+    width: auto;
+    max-width: var(--adv-side-cap);
+    gap: 6px;
+  }
+  .adv-task-chip { min-height: 34px; padding: 3px 8px; }
+  .adv-task-chip-copy > b { max-width: 128px; font-size: 10.5px; }
+}
+@media (max-width: 360px) {
+  .adv-portrait { width: 26px; height: 26px; }
+  .adv-identity-text b { font-size: 10.5px; }
+  .adv-identity-text small { display: none; }
+  .adv-economy .adv-chip { font-size: 10px; padding: 0 5px; }
+  .adv-top-actions .adv-round { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+  .adv-hud--left { inset-block-start: calc(var(--adv-top) + 78px); }
+}
+
+/* ---------- «فعّال الآن»: الشريط السياقي ---------- */
+.adv-hud--right {
+  inset-block-start: calc(var(--adv-top) + var(--adv-topbar-h));
+  inset-inline-end: var(--adv-right);
+}
+.adv-stack {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 4px;
+  max-width: var(--adv-side-cap);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(244, 181, 42, .26);
+  background: rgba(10, 7, 20, .5);
+  backdrop-filter: blur(2px);
+}
+.adv-hud--right .adv-round {
+  width: 50px;
+  min-width: 44px;
+  height: 44px;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 3px;
+  border-radius: 10px;
+}
+.adv-hud--right .adv-round > b {
+  display: block;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  color: #f6e9c9;
+  letter-spacing: 0;
+}
+.adv-hud--right .adv-round .adv-icon { width: 18px; height: 18px; }
+.adv-hud--right .adv-badge { inset-block-start: -3px; inset-inline-end: -3px; }
+/* أفقي قصير: الأزرار تصطف في عمود ضيق على الحافة (صف أفقي يغطي الطابق) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .adv-scene { --adv-topbar-h: 52px; --adv-side-cap: min(30vw, 190px); }
+  .adv-hud--right { inset-block-start: calc(var(--adv-top) + 52px); }
+  .adv-stack {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    max-width: none;
+    max-height: calc(100dvh - 150px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .adv-stack::-webkit-scrollbar { display: none; }
+}
+
+/* ---------- لوحة «إدارة المنجم» ---------- */
+.adv-round--manage { color: #ffdd8a; border-color: rgba(244, 181, 42, .5); }
+.adv-round--manage .adv-icon { color: #ffe08a; }
+.adv-quest-name { margin: 0 0 4px; font-size: 12px; font-weight: 900; color: #ffe98a; }
+.adv-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.adv-manage-btn {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 1px;
+  min-height: 58px;
+  padding: 8px 10px;
+  text-align: start;
+  border-radius: 12px;
+  border: 1.5px solid rgba(244, 181, 42, .38);
+  background: linear-gradient(180deg, rgba(38, 26, 58, .96), rgba(14, 9, 26, .96));
+  color: var(--adv-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.adv-manage-btn:active { transform: translateY(1px); }
+.adv-manage-btn:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+.adv-manage-btn .adv-icon {
+  grid-row: 1 / span 2;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 9px;
+  background: rgba(244, 181, 42, .12);
+  border: 1px solid rgba(244, 181, 42, .3);
+  color: #ffe98a;
+}
+.adv-manage-btn > span:not(.adv-badge) { font-size: 12px; font-weight: 800; }
+.adv-manage-btn > small { font-size: 10px; color: #b9a985; }
+.adv-manage-btn .adv-badge { inset-block-start: 6px; inset-inline-end: 6px; }
+.adv-manage-world { display: flex; flex-direction: column; gap: 6px; }
+.adv-manage-world .adv-world-chip { width: 100%; }
+
+/* شريط الحالة: أعلى الوسط، لا يغطي هوية اللاعب ولا الموارد */
+@media (max-width: 460px) {
+  .adv-status {
+    max-width: min(300px, calc(100vw - 24px));
+    font-size: 11px;
+    padding: 5px 12px;
+  }
+}
+
+/* ==========================================================================
+   HUD v2 — تكامل مع شريط الأدوات العام (الذهب/الصوت/ملء الشاشة) فوق المشهد
+   اللقطات الحقيقية على 390×844 أظهرت الشريطين فوق بعضهما: شريط الأدوات العام
+   (.ck-hud) عند y=6..42 وشريط المشهد (.adv-hud--top) عند y=9..53. الحل:
+   • على الهاتف: المشهد يحجز «صف الأدوات» فوقه (ينزل بأمان من الحافة العليا)،
+     ويُعاد ترتيب الأدوات في صف واحد رفيع [الذهب][الصوت][ملء الشاشة] — بلا شارة
+     اسم اللاعب/المستوى، لأن بطاقة هوية المشهد تحملها فعلاً.
+   • شريط الطاقة (#energy-container) الكامل العرض كان يقطع المشهد؛ في المشهد
+     يُدمج داخل بطاقة الهوية كصغيرة، ويبقى في التبويبات الأخرى كما هو.
+   ========================================================================== */
+
+/* المشهد المفتوح يملك الشاشة على كل المقاسات: تُخفى أشرطة الهيكل العامة (الهيدر،
+   شارة الذهب العامة، شريط الطاقة، شريط التنقل السفلي) لأن بطاقة هوية المشهد تحمل
+   الاسم والمستوى والذهب والطاقة، ولوحة «إدارة المنجم» و«المهمة» تحملان بقية الأزرار.
+   التنقل يبقى من زر «النمط الكلاسيكي» (#adv-classic) في شريط المشهد. */
+@media (min-width: 641px) {
+  body.ck-cave:has(#adv-scene:not([hidden])) header.app-header { display: none !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) #energy-container { display: none !important; }
+  /* المشهد يحجز 8px أعلى و62px أسفل لشريط التنقل، فلا يغطي التنقل أي طابق */
+  body.ck-cave:has(#adv-scene:not([hidden])) #tab-mining { padding-top: 8px !important; padding-bottom: 62px !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) #tab-mining > #adv-scene { margin: 0 !important; }
+
+  /* التنقل السفلي: على سطح المكتب كان مثبّتاً أعلى اليمين (تخطيط الكهف القديم) فوق
+     بطاقة الهوية؛ هنا يعود إلى أسفل الشاشة كما في الهاتف، فيبقى الوصول إلى بقية
+     التبويبات متاحاً بلا شريط مزدوج فوق المشهد. */
+  body.ck-cave:has(#adv-scene:not([hidden])) .bottom-nav {
+    top: auto !important;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+    right: auto !important;
+    left: 50% !important;
+    transform: translateX(-50%);
+    width: min(560px, calc(100vw - 32px)) !important;
+    height: 48px !important;
+    z-index: 45;
+  }
+  body.ck-cave:has(#adv-scene:not([hidden])) .bottom-nav button span {
+    display: inline !important;
+    font-size: 10px;
+  }
+
+  /* شريط الأدوات العام: عدّاد الذهب مكرّر (بطاقة المشهد تحمله)، وزر الصوت مكرّر
+     (#adv-sound) — يبقى زر ملء الشاشة وحده، لأنه لا بديل له داخل المشهد. */
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud {
+    display: flex !important;
+    position: fixed !important;
+    z-index: 46 !important;
+    top: auto !important;
+    inset-block-end: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+    inset-inline-start: max(14px, env(safe-area-inset-left, 0px)) !important;
+    inset-inline-end: auto !important;
+    left: auto !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    pointer-events: none;
+  }
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .balance-strip,
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .ck-sound { display: none !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .ck-fullscreen-toggle { pointer-events: auto; }
+  /* التحكم السفلي يرتفع فوق شريط التنقل الجديد */
+  body.ck-cave:has(#adv-scene:not([hidden])) .adv-hud--bottom { inset-block-end: calc(var(--adv-bottom) + 58px); }
+}
+
+/* أفقي قصير (هاتف بالعرض): شريط تنقل أنحف وحجز أقل كي لا يخسر المشهد ارتفاعاً */
+@media (min-width: 641px) and (orientation: landscape) and (max-height: 560px) {
+  body.ck-cave:has(#adv-scene:not([hidden])) #tab-mining { padding-top: 4px !important; padding-bottom: 44px !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .bottom-nav {
+    height: 40px !important;
+    bottom: 4px !important;
+    width: min(460px, calc(100vw - 24px)) !important;
+  }
+  body.ck-cave:has(#adv-scene:not([hidden])) .bottom-nav button span { display: none !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .adv-hud--bottom { inset-block-end: calc(var(--adv-bottom) + 42px); }
+}
+
+/* صفّ أدوات بلا شارة الهوية (بطاقة المشهد تكفي) */
+@media (max-width: 640px), (max-height: 560px) and (orientation: landscape) {
+  body.ck-cave:has(#adv-scene:not([hidden])) header.app-header { display: none !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .bottom-nav button span { display: none; }
+
+  /* صف الأدوات العام: زرّ واحد فقط (ملء الشاشة) في ركن البداية. عدّاد الذهب وزر الصوت
+     لهما بديل داخل شريط المشهد (#adv-gold و #adv-sound)، وتكرارهما كان يجعل الشريط
+     العلوي ثلاثة صفوف على الهاتف. */
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud {
+    position: fixed !important;
+    z-index: 46 !important;
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    inset-block-end: auto !important;
+    bottom: auto !important;
+    inset-inline-start: max(8px, env(safe-area-inset-left, 0px)) !important;
+    inset-inline-end: auto !important;
+    left: auto !important;
+    right: auto !important;
+    align-self: auto !important;
+    display: flex !important;
+    align-items: center;
+    gap: 4px;
+    width: max-content !important;
+    max-width: calc(100vw - 16px);
+    margin: 0 !important;
+    padding: 0 !important;
+    pointer-events: none;
+  }
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .balance-strip,
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .ck-sound { display: none !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .ck-fullscreen-toggle {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    flex: 0 0 auto;
+    pointer-events: auto;
+  }
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .ck-fullscreen-toggle .ui-icon { width: 17px; height: 17px; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .ck-hud .ck-fullscreen-toggle span { display: none !important; }
+
+  /* شريط المشهد يبدأ تحت صف الأدوات، والواجهة تأخذ بقية الشاشة */
+  body.ck-cave:has(#adv-scene:not([hidden])) #tab-mining { padding-top: 46px !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) #tab-mining > #adv-scene { margin-top: 0; }
+
+  /* الطاقة: صغيرة بجوار الهوية داخل المشهد، لا شريطاً فوقه */
+  body.ck-cave:has(#adv-scene:not([hidden])) #energy-container {
+    position: absolute !important;
+    z-index: 4 !important;
+    top: auto !important;
+    inset-block-start: auto !important;
+    inset-block-end: auto !important;
+    left: auto !important;
+    right: auto !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
+
+/* أفقي قصير: صف الأدوات فوق الهوية، والمشهد يبدأ تحته */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.ck-cave:has(#adv-scene:not([hidden])) #tab-mining { padding-top: 42px !important; }
+  body.ck-cave:has(#adv-scene:not([hidden])) .adv-hud--top { inset-block-start: calc(var(--adv-top) + 4px); }
+}
+
+/* --------------------------------------------------------------------------
+   التحكم السفلي: عصا + [قفز][احفر][تفاعل] في شريط واحد على حافة المشهد،
+   فوق شريط التنقل العائم (44px) وليس تحته. كان الشريط كاملاً العرض فيلتصق
+   بالتنقل؛ الآن عمود واحد يجمع العصا والأزرار بحجم إبهام مريح.
+   -------------------------------------------------------------------------- */
+.adv-hud--bottom {
+  inset-block-end: calc(var(--adv-bottom) + 54px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 7px;
+  max-width: calc(100vw - 10px);
+  border-radius: 16px;
+  background: rgba(9, 6, 18, .42);
+  border: 1px solid rgba(244, 181, 42, .18);
+  backdrop-filter: blur(3px);
+}
+.adv-actions { gap: 6px; }
+.adv-action { width: 56px; height: 56px; }
+.adv-action--dig { width: 72px; height: 72px; }
+@media (max-width: 360px) {
+  .adv-hud--bottom { gap: 4px; padding: 4px; inset-block-end: calc(var(--adv-bottom) + 50px); }
+  .adv-pad { width: 104px; height: 46px; }
+  .adv-pad-btn { width: 32px; height: 32px; }
+  .adv-action { width: 46px; height: 46px; }
+  .adv-action--dig { width: 56px; height: 56px; }
+  .adv-action > b { font-size: 8px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .adv-hud--bottom { inset-block-end: calc(var(--adv-bottom) + 50px); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .adv-hud--bottom { gap: 5px; padding: 4px 5px; }
+  .adv-action { width: 46px; height: 46px; }
+  .adv-action--dig { width: 58px; height: 58px; }
+}
+
+
+/* سطح المكتب: أعمدة أوسع وشريط أعلى بالحجم الكامل (لا ازدحام هناك) */
+/* العرض الواسع: بطاقة المهمة تأخذ عرضاً محترماً، لكن في الأفق القصير (هاتف بالعرض)
+   تبقى بعرض محتواها حتى لا تصير صندوقاً فارغاً فوق المشهد. */
+@media (min-width: 601px) and (min-height: 520px) {
+  .adv-hud--left { width: 210px; max-width: 210px; }
+  .adv-task-chip-copy > b { max-width: none; }
+}
+@media (min-width: 1024px) {
+  .adv-hud--left { width: 236px; max-width: 236px; }
+}
+/* في الأفق القصير يعود عرض البطاقة إلى محتواها (لا صندوق فارغ فوق الطوابق) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .adv-hud--left { width: auto !important; max-width: var(--adv-side-cap) !important; }
+}
+@media (min-width: 900px) {
+  .adv-scene { --adv-topbar-h: 58px; --adv-side-cap: 240px; }
+  .adv-hud--top { gap: 10px; }
+  .adv-identity { min-height: 46px; padding: 5px 12px 5px 6px; }
+  .adv-portrait { width: 36px; height: 36px; }
+  .adv-identity-text b { font-size: 13px; }
+  .adv-economy .adv-chip { min-height: 40px; padding: 0 12px; font-size: 13px; }
+  .adv-top-actions .adv-round { width: 44px; height: 44px; }
+  .adv-hud--right .adv-round { width: 58px; height: 50px; }
+  .adv-hud--right .adv-round > b { font-size: 9px; }
+  .adv-hud--right .adv-round .adv-icon { width: 20px; height: 20px; }
+  .adv-task-chip { min-height: 44px; }
+  .adv-task-chip-copy > b { font-size: 12px; max-width: 168px; }
+}
+
+
+/* سطح المكتب: الشريط العام العلوي يُخفى أيضاً أثناء اللعب داخل العالم (بطاقة الهوية في
+   المشهد تحمل الاسم والمستوى والموارد، والتنقل السفلي يبقى ظاهراً). كان يظهر شريطَين
+   مزدوجين فوق المشهد. */
+@media (min-width: 641px) and (min-height: 561px) {
+  body.ck-cave:has(#adv-scene:not([hidden])) header.app-header { display: none !important; }
 }

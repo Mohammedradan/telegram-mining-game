@@ -22,19 +22,41 @@ test('every <use href="#..."> in the page resolves to a real <symbol>', () => {
   assert.deepEqual(missing, [], `dead <use> references render as invisible holes: ${missing.join(', ')}`);
 });
 
-test('the adventure context buttons stay a slim edge rail, never a panel over the scene', () => {
-  // الصيغة القديمة: شبكة ثلاثية في كبسولة عريضة — هي التي غطّت المشهد.
+test('the adventure context rail stays a slim edge strip, never a panel over the scene', () => {
+  // الصيغة القديمة: شبكة ثلاثية/كبسولة عريضة — هي التي غطّت المشهد.
   assert.ok(!/grid-template-columns:\s*repeat\(3,\s*42px\)/.test(css),
     'the 3-column context capsule must not come back');
-  // الشريط الحالي: عمود واحد بعرض 40px وأزرار 32px.
-  assert.match(css, /#adv-scene \.adv-stack\s*\{[^}]*flex-direction:\s*column/);
-  assert.match(css, /#adv-scene \.adv-stack\s*\{[^}]*width:\s*40px/);
-  assert.match(css, /#adv-scene \.adv-round\s*\{\s*width:\s*32px/);
-  // ويبقى قابلاً للتمرير حتى لا يصير زرّ لا يُوصل إليه.
-  assert.match(css, /#adv-scene \.adv-stack\s*\{[^}]*overflow-y:\s*auto/);
+  // القاعدة الحالية في adventure.css: الشريط محصور بسقف عرض متغيّر، وملتصق بالحافة.
+  const adv = fs.readFileSync(path.join(root, 'public', 'adventure', 'adventure.css'), 'utf8');
+  assert.match(adv, /\.adv-stack\s*\{[^}]*max-width:\s*var\(--adv-side-cap\)/s,
+    'the strip is capped by the shared side cap instead of a fixed pixel panel');
+  assert.match(adv, /\.adv-scene\s*\{[^}]*--adv-side-cap:\s*min\(46vw,\s*176px\)/s,
+    'the cap itself stays phone-sized');
+  assert.match(adv, /\.adv-hud--right\s*\{[^}]*inset-inline-end:\s*var\(--adv-right\)/s,
+    'the rail hugs the inline-end edge');
+  // ولا ورقة أخرى تفرض على الشريط مقاساً متعارضاً بـ !important (عطل وقع فعلاً: ظهر
+  // الشريط على الحافة الأخرى في RTL بنفس محاذاة زر المهمة).
+  assert.ok(!/#adv-scene \.adv-stack\s*\{[^}]*!important/.test(css),
+    'no other stylesheet pins the rail with !important');
 });
 
-test('the rail is anchored to the edge, so it cannot sit on the middle of the floor', () => {
-  assert.match(css, /#adv-scene \.adv-hud--right\s*\{[^}]*inset-inline-end:\s*var\(--adv-right/,
-    'the rail hugs the inline-end edge');
+test('the rail only shows commands the player can use right now; the rest live in the manage sheet', () => {
+  const scene = fs.readFileSync(path.join(root, 'public', 'adventure', 'adventure-scene.js'), 'utf8');
+  assert.match(scene, /const rail = \{[^}]*'adv-btn-machine':\s*Boolean\(ctx\.machine\)/s);
+  assert.match(scene, /'adv-btn-lift':\s*Boolean\(ctx\.atLift\)/);
+  assert.match(scene, /'adv-btn-inspect':\s*Boolean\(ctx\.secret\)/);
+  assert.match(scene, /el\.style\.display = want/, 'inactive commands are hidden, not merely greyed');
+  // كل زر إداري قديم باقٍ بنفس المعرّف داخل لوحة «إدارة المنجم».
+  const manageIdx = html.indexOf('id="adv-manage-sheet"');
+  const manageEnd = html.indexOf('id="adv-missions-sheet"');
+  assert.ok(manageIdx > 0 && manageEnd > manageIdx, 'the manage sheet exists before the missions sheet');
+  const manage = html.slice(manageIdx, manageEnd);
+  for (const id of ['adv-btn-control', 'adv-btn-assign', 'adv-btn-crew', 'adv-btn-yard', 'adv-btn-chain', 'adv-btn-map', 'adv-worlds', 'adv-world-current']) {
+    assert.ok(manage.includes(`id="${id}"`), `${id} stays reachable in the manage sheet`);
+  }
+  // ولا تكرار لمعرّف واحد في الصفحة (يبقى JS يشير إليه بـ getElementById).
+  for (const id of ['adv-btn-control', 'adv-btn-crew', 'adv-manage', 'adv-missions']) {
+    const count = html.split(`id="${id}"`).length - 1;
+    assert.equal(count, 1, `${id} must be unique (found ${count})`);
+  }
 });

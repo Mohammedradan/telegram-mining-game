@@ -28,8 +28,8 @@
     "hash": "9bd960b6ac5cccdb"
   },
   "/adventure/adventure.css": {
-    "v": 6,
-    "hash": "10493e7d14c12059"
+    "v": 7,
+    "hash": "682a82e973e29fda"
   },
   "/mining-layout.css": {
     "v": 2,
@@ -80,8 +80,8 @@
     "hash": "24aca23c13d1727d"
   },
   "/tabs-redesign.css": {
-    "v": 4,
-    "hash": "ace3158e0d44b2b6"
+    "v": 5,
+    "hash": "e9e4a9dbde9df380"
   },
   "/play-lobby-redesign.css": {
     "v": 1,
@@ -240,8 +240,8 @@
     "hash": "8e8feb4bb34f000b"
   },
   "/adventure/adventure-scene.js": {
-    "v": 6,
-    "hash": "ffe58a454f99cc20"
+    "v": 7,
+    "hash": "d1cd85f37d8295d4"
   },
   "/mine-world.js": {
     "v": 5,

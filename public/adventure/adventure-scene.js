@@ -433,7 +433,7 @@
     }
 
     // ------------------------------------------------------------------ operational sheets
-    const SHEET_IDS = ['adv-world-sheet', 'adv-crew-sheet', 'adv-control-sheet', 'adv-repair-sheet', 'adv-warehouse-sheet'];
+    const SHEET_IDS = ['adv-world-sheet', 'adv-crew-sheet', 'adv-control-sheet', 'adv-repair-sheet', 'adv-warehouse-sheet', 'adv-manage-sheet', 'adv-missions-sheet'];
     let selectedWorker = null;
     let selectedRobot = null;
     let selectedRepairMachineId = (machineSpecOfKind('drill') || map.MAP.machines[0] || {}).id || '';
@@ -445,6 +445,8 @@
         if (el && !el.hidden) {
           el.hidden = true;
           if (id === 'adv-world-sheet') $('adv-worlds')?.setAttribute('aria-expanded', 'false');
+          if (id === 'adv-manage-sheet') $('adv-manage')?.setAttribute('aria-expanded', 'false');
+          if (id === 'adv-missions-sheet') $('adv-missions')?.setAttribute('aria-expanded', 'false');
           closedAny = true;
         }
       }
@@ -470,6 +472,26 @@
     function openWorldSheet() {
       openSheetById('adv-world-sheet', opts.renderWorldPicker, 'adv-world-close');
       if (opts.onWorldPickerOpen) opts.onWorldPickerOpen();
+    }
+
+    // HUD v2: the management hub and the mission sheet. Both are pure re-housings of the
+    // old always-on HUD (same buttons, same handlers); the sheet only controls when they
+    // are on screen, never what they do.
+    function openManageSheet() {
+      const trigger = $('adv-manage');
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      openSheetById('adv-manage-sheet', null, 'adv-manage-close');
+    }
+    function closeManageSheet() {
+      closeAllSheets(false);
+    }
+    function openMissionsSheet() {
+      const trigger = $('adv-missions');
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      openSheetById('adv-missions-sheet', null, 'adv-missions-close');
+    }
+    function closeMissionsSheet() {
+      closeAllSheets(false);
     }
     function closeWorldSheet() {
       closeAllSheets(false);
@@ -1017,6 +1039,44 @@
       }
       setText('adv-quest-name', state.mission.completed ? 'اكتملت المهمة ✓' : mission.title || 'مهمة المنجم');
 
+      // HUD v2 mission chip: the same numbers the sheet shows, compressed into one line so
+      // the player can read progress without opening anything.
+      const stepCount = (mission.steps || []).length;
+      const doneCount = (mission.steps || []).filter((step) => (Number(counters[step.counter]) || 0) >= (Number(step.target) || 0)).length;
+      const taskTitle = $('adv-task-title');
+      if (taskTitle) setText('adv-task-title', state.mission.completed ? 'اكتملت المهمة' : (mission.title || 'مهمة المنجم'));
+      setText('adv-task-count', `${doneCount}/${stepCount}`);
+      const taskChip = $('adv-missions');
+      if (taskChip && taskChip.dataset.done !== String(Boolean(state.mission.completed))) {
+        taskChip.dataset.done = String(Boolean(state.mission.completed));
+      }
+
+      // Context rail v2: only the commands that are possible from where the player stands.
+      // A greyed button the player cannot use is noise over the scene; the management
+      // sheet keeps every tab reachable, so nothing is lost by hiding the inactive ones.
+      const ctx = contextOf();
+      const rail = {
+        'adv-btn-machine': Boolean(ctx.machine),
+        'adv-btn-lift': Boolean(ctx.atLift),
+        'adv-btn-cart': Boolean(ctx.atCart),
+        'adv-btn-unload': Boolean(ctx.atWarehouse && rules.bagTotal(state) > 0),
+        'adv-btn-warehouse': state.warehouse.total > 0,
+        'adv-btn-collect': state.warehouse.total > 0,
+        'adv-btn-inspect': Boolean(ctx.secret),
+      };
+      for (const [id, shown] of Object.entries(rail)) {
+        const el = $(id);
+        if (!el) continue;
+        const want = shown ? '' : 'none';
+        if (el.style.display !== want) el.style.display = want;
+      }
+      const stackEl = doc.querySelector && doc.querySelector('.adv-stack');
+      if (stackEl) {
+        const anyShown = Object.values(rail).some(Boolean);
+        const wantStack = anyShown ? '' : 'none';
+        if (stackEl.style.display !== wantStack) stackEl.style.display = wantStack;
+      }
+
       // Context buttons: enabled only where the action is genuinely possible.
       const c = contextOf();
       const btnControl = $('adv-btn-control');
@@ -1371,6 +1431,12 @@
       const result = issue('repair_robot', { robotId: selectedRobot });
       if (result && result.ok) { toast('أُصلح الروبوت ✓', 'ok'); renderCrewSheet(); }
     });
+    bind('adv-manage', 'click', openManageSheet);
+    bind('adv-manage-close', 'click', closeManageSheet);
+    bind('adv-manage-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-manage-sheet') closeManageSheet(); });
+    bind('adv-missions', 'click', openMissionsSheet);
+    bind('adv-missions-close', 'click', closeMissionsSheet);
+    bind('adv-missions-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-missions-sheet') closeMissionsSheet(); });
     bind('adv-worlds', 'click', openWorldSheet);
     bind('adv-overlay-worlds', 'click', openWorldSheet);
     bind('adv-world-close', 'click', closeWorldSheet);
