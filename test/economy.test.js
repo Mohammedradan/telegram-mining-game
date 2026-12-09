@@ -713,6 +713,72 @@ test('missions: progress comes only from verified operations and rewards are pai
   assert.equal(body.state.totalEarned >= before.totalEarned + 150 + 100 + 150 + 300, true);
 });
 
+test('missions: breaking cave rocks counts verified mining clicks only (one rock per ROCK_HP hits), daily and weekly', async () => {
+  const id = uid('caverocks');
+  await me(id);
+  await setMissions(id, ['cave_rocks', 'boost', 'buy']);
+  await setWeeklyMissions(id, ['cave_rocks', 'boost', 'buy']);
+  const HP = CaveAdventure.CFG.ROCK_HP;
+  const by = (res) => Object.fromEntries(res.missions.items.map((i) => [i.key, i]));
+  const byWeek = (res) => Object.fromEntries(res.weeklyMissions.items.map((i) => [i.key, i]));
+  const ready = () => patchUser(`guest_${id}`, (u) => { u.sync.energyAt = Date.now() - 100_500; u.state.energy = 1000; });
+  // 11 ضربة: لا صخرة بعد؛ الضربة الثانية عشرة تُكمل صخرة واحدة في اليوم والأسبوع معاً
+  await ready();
+  let { body } = await sendOps(id, [{ type: 'mine', clicks: HP - 1 }]);
+  assert.equal(body.results[0].status, 'ok');
+  assert.equal(body.results[0].clicks, HP - 1);
+  assert.deepEqual([by(body).cave_rocks.progress, by(body).cave_rocks.done], [0, false]);
+  await ready();
+  ({ body } = await sendOps(id, [{ type: 'mine', clicks: 1 }], { from: 2 }));
+  assert.deepEqual([by(body).cave_rocks.progress, byWeek(body).cave_rocks.progress], [1, 1]);
+  // النقرات المرفوضة (بلا طاقة) لا تُحتسب: الخادم يقبل صفراً فلا تتقدم الصخور
+  await patchUser(`guest_${id}`, (u) => { u.sync.energyAt = Date.now(); u.state.energy = 0; });
+  ({ body } = await sendOps(id, [{ type: 'mine', clicks: HP * 3 }], { from: 3 }));
+  assert.equal(body.results[0].clicks, 0);
+  assert.equal(by(body).cave_rocks.progress, 1, 'refused clicks break nothing');
+  // الباقي محفوظ: 5 ضربات ثم 7 تُكمل صخرة، ثم الباقي في الدفعة التالية
+  await ready();
+  ({ body } = await sendOps(id, [{ type: 'mine', clicks: 5 }], { from: 4 }));
+  assert.equal(by(body).cave_rocks.progress, 1);
+  await ready();
+  ({ body } = await sendOps(id, [{ type: 'mine', clicks: HP - 5 }], { from: 5 }));
+  assert.equal(by(body).cave_rocks.progress, 2, 'the saved remainder completes the next rock');
+  // 13 صخرة أخرى تُكمل مهمة اليوم (15)؛ الاستلام يُدفع مرة واحدة، والمهمة الأسبوعية (100) لم تكتمل بعد
+  await ready();
+  ({ body } = await sendOps(id, [{ type: 'mine', clicks: HP * 13 }], { from: 6 }));
+  const daily = by(body).cave_rocks;
+  assert.deepEqual([daily.progress, daily.target, daily.done, daily.gold, daily.xp], [15, 15, true, 200, 50]);
+  assert.equal(daily.title, 'اكسر 15 صخرة في الكهف');
+  assert.deepEqual([byWeek(body).cave_rocks.progress, byWeek(body).cave_rocks.done], [15, false]);
+  const goldBefore = body.state.gold;
+  ({ body } = await sendOps(id, [{ type: 'mission', key: 'cave_rocks' }, { type: 'mission', key: 'cave_rocks' }], { from: 7 }));
+  assert.deepEqual(body.results.map((r) => [r.status, r.reason]), [['ok', undefined], ['rejected', 'claimed']]);
+  assert.equal(body.state.gold - goldBefore, 200);
+  // 85 صخرة أخرى تُكمل مهمة الأسبوع (100)
+  await ready();
+  ({ body } = await sendOps(id, [{ type: 'mine', clicks: HP * 85 }], { from: 9 }));
+  const weekly = byWeek(body).cave_rocks;
+  assert.deepEqual([weekly.progress, weekly.target, weekly.done, weekly.gold, weekly.xp], [100, 100, true, 600, 150]);
+  assert.equal(weekly.title, 'اكسر 100 صخرة في الكهف هذا الأسبوع');
+  assert.equal(by(body).cave_rocks.progress, 15, 'the daily mission stays capped at its target');
+});
+
+test('missions: a saved list that still holds the retired adventure-time mission is migrated in place', async () => {
+  const id = uid('cavelegacy');
+  await me(id);
+  await setMissions(id, ['play_time', 'boost', 'buy']);
+  await setWeeklyMissions(id, ['play_time', 'boost', 'buy']);
+  await patchUser(`guest_${id}`, (u) => { for (const it of u.sync.missions.items) if (it.key === 'boost') it.progress = 1; u.sync.weeklyMissions.items[1].progress = 3; });
+  const { body } = await sendOps(id, [{ type: 'mine', clicks: CaveAdventure.CFG.ROCK_HP }]);
+  assert.deepEqual(body.missions.items.map((i) => i.key).sort(), ['boost', 'buy', 'cave_rocks'], 'the retired mission becomes the cave one, the rest of the day is kept');
+  const daily = Object.fromEntries(body.missions.items.map((i) => [i.key, i]));
+  assert.deepEqual([daily.cave_rocks.progress, daily.boost.progress], [1, 1], 'the new mission starts from the rocks already broken; the others keep their progress');
+  assert.deepEqual(body.weeklyMissions.items.map((i) => i.key).sort(), ['boost', 'buy', 'cave_rocks']);
+  assert.equal(Object.fromEntries(body.weeklyMissions.items.map((i) => [i.key, i])).boost.progress, 3);
+  const again = await me(id);
+  assert.deepEqual(again.missions.items.map((i) => i.key).sort(), ['boost', 'buy', 'cave_rocks'], 'and the migration sticks across reloads');
+});
+
 test('missions: adventure runs feed run/gem/score/boss/survival missions; a claimed mission stops counting', async () => {
   const id = uid('missionrun');
   await me(id);

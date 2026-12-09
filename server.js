@@ -26,6 +26,7 @@ const { createMultiplayer } = require('./multiplayer');
 const Quests = require('./quests');
 // مغامرة الكهف: جدول المكافآت (REWARDS) يُقرأ من القواعد المشتركة — لا يقبل الخادم مبلغاً من العميل
 const CaveAdventure = require('./public/cave-adventure');
+const CAVE_ROCK_HP = Math.max(1, Math.floor(Number(CaveAdventure.CFG.ROCK_HP) || 12)); // ضربات الصخرة الواحدة كما في العميل
 const { createProgression } = require('./progression');
 const Prestige = require('./public/prestige-rules');
 // قواعد المنصّة المشتركة: أسعار المعدات ومناجم الفتح تُقرأ منها خادمياً (لا يُرسلها العميل)
@@ -431,7 +432,7 @@ function normalizeMineMachinery(value) {
   if (status === 'stopped' && Number.isFinite(Number(value.stoppedAt))) job.stoppedAt = Number(value.stoppedAt);
   return job;
 }
-const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), caveClaims: {}, platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null, mineMap: null });
+const freshSync = (now = Date.now()) => ({ settledAt: now, energyAt: now, sessions: {}, lastRewardAt: {}, lastRunAt: 0, xpCarry: 0, missions: {}, missionsClaimed: 0, weeklyMissions: {}, weeklyClaimed: 0, achievements: {}, arena: freshArena(), platformDay: '', platformGold: 0, duelDay: '', duelGold: 0, quests: Quests.normalize(), caveClaims: {}, caveHits: 0, platformLogistics: { deliveries: 0, completed: 0, oreStored: 0 }, mineMachinery: null, mineMachineryDay: '', mineMachineryProduced: 0, machineFleet: [], machineDay: '', machineProduced: 0, prod: null, mineMap: null });
 
 // تطبيع ملف لاعب (قديم أو جديد) دون تغيير أرصدته: دفتر مزامنة بقيم افتراضية، وقدرات مشتقة من المشتريات
 function ensureSync(user) {
@@ -463,6 +464,8 @@ function ensureSync(user) {
       for (const id of Object.keys(claims)) { const at = Number(claims[id]); if (CaveAdventure.REWARDS[id] && Number.isFinite(at) && at > 0) out[id] = at; }
       return out;
     })(),
+    // ضربات صخرة الكهف التي لم تُكمل صخرة بعد (0..CAVE_ROCK_HP-1): تُكملها النقرات المقبولة التالية
+    caveHits: Math.min(CAVE_ROCK_HP - 1, Math.max(0, Math.floor(Number(sync.caveHits) || 0))),
     station: obj(sync.station),
     // جلسة منجم الحجر: نقطة الحفظ السلطوية (لقطة + تسلسل + محاسبة الخام اليومية).
     // تُطبَّع هنا لأن ensureSync يُسقط أي مفتاح غير معروف في user.sync.
@@ -632,6 +635,12 @@ function applyOps(user, session, ops, now, ctx = {}) {
         r.xp = grantXp(s, Math.floor(sync.xpCarry / XP_RULES.energyPerXp));
         sync.xpCarry %= XP_RULES.energyPerXp;
         trackMission(user, 'mine_energy', cost, now); trackMission(user, 'mine_gold', gold, now);
+        // مغامرة الكهف: كل نقرة مقبولة = ضربة على الصخرة (سواء من زر «انقر» أو من ضربة المعدّن)، والصخرة تنكسر بعد CAVE_ROCK_HP ضربة.
+        // الباقي يُحفظ ليكمل الصخرة التالية، فلا يُحتسب من النقرات المرفوضة أو المكررة شيء.
+        const hits = sync.caveHits + accepted;
+        const rocks = Math.floor(hits / CAVE_ROCK_HP);
+        sync.caveHits = hits % CAVE_ROCK_HP;
+        if (rocks > 0) trackMission(user, 'cave_rocks', rocks, now);
         Object.assign(r, { clicks: accepted, boosted, gold });
         if (accepted < clicks || boosted < claimedBoosted) { r.status = 'clamped'; flagged = true; }
         break;

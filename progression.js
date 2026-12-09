@@ -11,7 +11,7 @@ function createProgression({ Quests, Prestige, dayStr, currentWeekKey, levelFrom
     { key: 'boss', icon: '👹', title: 'اهزم زعيماً (الكلاسيكي أو منجم الزعيم)', target: 1, gold: 300, xp: 80, mode: 'sum' },
     { key: 'boost', icon: '🚀', title: 'فعّل التعزيز {n} مرات', target: 2, gold: 100, xp: 30, mode: 'sum' },
     { key: 'buy', icon: '🛒', title: 'اشترِ {n} ترقيات', target: 2, gold: 150, xp: 40, mode: 'sum' },
-    { key: 'play_time', icon: '⏱️', title: 'العب {n} ثانية في المغامرة', target: 180, gold: 200, xp: 50, mode: 'sum' },
+    { key: 'cave_rocks', icon: '🪨', title: 'اكسر {n} صخرة في الكهف', target: 15, gold: 200, xp: 50, mode: 'sum' },
     { key: 'survival', icon: '💀', title: 'حقق {n} نقطة في وضع البقاء الكلاسيكي', target: 250, gold: 250, xp: 60, mode: 'max' },
     { key: 'arena', icon: '⚔️', title: 'افُز بـ{n} مباريات في الساحة', target: 2, gold: 100, xp: 30, mode: 'sum' },
   ];
@@ -21,6 +21,9 @@ function createProgression({ Quests, Prestige, dayStr, currentWeekKey, levelFrom
   // (كانتا تظهران مستحيلتين في ~49% من الأيام وتضيع معهما مكافأة «أنجز الثلاث»)، وعادتا إليه حين ظهر في خريطة المناجم (الدفعة 3أ′).
   const MISSIONS_PER_DAY = 3;
   const MISSION_BONUS = { gold: 300, xp: 100 };
+  // مهمة استُبدلت بأخرى من مغامرة الكهف: قائمة اليوم/الأسبوع المحفوظة للاعب تُرحَّل في مكانها (نفس اليوم، ونفس تقدّم الباقي)
+  const LEGACY_MISSION_KEYS = Object.freeze({ play_time: 'cave_rocks' });
+  const migrateItems = (items) => items.map((it) => (it && LEGACY_MISSION_KEYS[it.key] ? { key: LEGACY_MISSION_KEYS[it.key], progress: 0, claimed: false } : it));
 
   function hash32(str) {
     let h = 2166136261;
@@ -39,6 +42,7 @@ function createProgression({ Quests, Prestige, dayStr, currentWeekKey, levelFrom
   function ensureMissions(user, now) {
     const day = dayStr(new Date(now));
     const m = user.sync.missions;
+    if (m && Array.isArray(m.items)) { const items = migrateItems(m.items); if (items.some((it, i) => it !== m.items[i])) m.items = items; }
     const valid = m && m.day === day && Array.isArray(m.items) && m.items.every((it) => it && MISSION_BY_KEY[it.key]);
     if (!valid) user.sync.missions = { day, items: pickMissions(user.id, day), bonusClaimed: false };
     return user.sync.missions;
@@ -102,7 +106,7 @@ function createProgression({ Quests, Prestige, dayStr, currentWeekKey, levelFrom
     { key: 'boss', icon: '👹', title: 'اهزم زعيماً {n} مرات هذا الأسبوع (الكلاسيكي أو منجم الزعيم)', target: 3, gold: 900, xp: 220, mode: 'sum' },
     { key: 'boost', icon: '🚀', title: 'فعّل التعزيز {n} مرات هذا الأسبوع', target: 8, gold: 400, xp: 100, mode: 'sum' },
     { key: 'buy', icon: '🛒', title: 'اشترِ {n} ترقيات هذا الأسبوع', target: 6, gold: 500, xp: 120, mode: 'sum' },
-    { key: 'play_time', icon: '⏱️', title: 'العب {n} ثانية في المغامرة هذا الأسبوع', target: 900, gold: 600, xp: 150, mode: 'sum' },
+    { key: 'cave_rocks', icon: '🪨', title: 'اكسر {n} صخرة في الكهف هذا الأسبوع', target: 100, gold: 600, xp: 150, mode: 'sum' },
     { key: 'survival', icon: '💀', title: 'حقق {n} نقطة في وضع البقاء الكلاسيكي هذا الأسبوع', target: 400, gold: 700, xp: 180, mode: 'max' },
     { key: 'arena', icon: '⚔️', title: 'افُز بـ{n} مباريات في الساحة هذا الأسبوع', target: 8, gold: 500, xp: 120, mode: 'sum' },
   ];
@@ -121,6 +125,7 @@ function createProgression({ Quests, Prestige, dayStr, currentWeekKey, levelFrom
   function ensureWeeklyMissions(user, now) {
     const week = currentWeekKey(new Date(now));
     const w = user.sync.weeklyMissions;
+    if (w && Array.isArray(w.items)) { const items = migrateItems(w.items); if (items.some((it, i) => it !== w.items[i])) w.items = items; }
     const valid = w && w.week === week && Array.isArray(w.items) && w.items.length > 0 && w.items.every((it) => it && WEEKLY_MISSION_BY_KEY[it.key]);
     if (!valid) user.sync.weeklyMissions = { week, items: pickWeeklyMissions(user.id, week), bonusClaimed: false };
     return user.sync.weeklyMissions;
