@@ -276,6 +276,9 @@
   const AMBIENT_IDLE_MS = 2000;                      // مهلة خمول قبل أن يبدأ المعدّن التجوال
   const ambient = { target: null, dwellUntil: 0, deadline: 0, nextClimbAt: 0 };
   let ambientIdleSince = 0, liveFrame = false, sceneBusy = true;
+  // الصناديق تُفتح باقتراب اللاعب (عصا/مفاتيح/حفر/لمس الصخرة) لا بمجرّد تحميل الشاشة ولا بتجوال الطيّار الآلي:
+  // التجوال عرضٌ حيّ، ومنحُ الذهب بلا فعلٍ من اللاعب يفسد الاقتصاد ويجعل سلوك الشاشة غير حتمي.
+  let playerDriven = false;
   const stats = { swings: 0, taps: 0, breaks: 0, refused: 0 };
   let last = { miner: '', rock: '', pose: '', act: '', stage: -1, hp: -1 };
   // مغامرة الكهف: الحالة تُنشأ في enableCaveAdventure فقط (لا أثر على اللعب الكلاسيكي قبلها)
@@ -806,6 +809,7 @@
     swingMode = 'none';
     miner.moving = false;
     ambient.target = null; ambient.dwellUntil = 0; ambientIdleSince = clock;   // لا هدف قديم عند الاستئناف
+    playerDriven = false;                                                      // ولا مكافأة تُدفع بلا فعلٍ جديد من اللاعب
     if (els) render('idle');
     hubLive(false);
   }
@@ -863,6 +867,7 @@
     if (stunned) { ix = 0; iy = 0; }                       // بعد الإصابة لا يتحرك المعدّن حتى ينتهي الذهول
     const manual = Math.hypot(ix, iy) > 0.05;
     const dig = wantsDig() && !stunned;
+    if (manual || dig || climbHold || clock < approachUntil) playerDriven = true;
     // «مشغول» = اللاعب يتحكم الآن (أو المشهد يعالج ضربة/اقتراباً/احتفالاً): الطيّار الآلي يتنحّى فوراً
     sceneBusy = manual || dig || climbHold || clock < approachUntil || swing.phase !== 'idle' || pendingShow > 0 || clock < cheerUntil || stunned;
     if (sceneBusy) { ambientIdleSince = clock; ambient.target = null; }
@@ -889,6 +894,7 @@
     if (!sceneBusy && liveFrame && hubScene && !reduced && mineWorld && mineWorld.mode === 'mine' && clock - ambientIdleSince > AMBIENT_IDLE_MS) {
       steer = ambientSteer();
       calm = true;
+      playerDriven = false;   // الطيّار الآلي يتسلّم المشهد: لا صندوق يُفتح حتى يعود اللاعب
     }
 
     let moved = 0, transitioned = false;
@@ -947,9 +953,9 @@
       if (e === 'done') swingMode = 'none';
     }
 
-    // مغامرة الكهف: الصناديق تُفتح بالاقتراب، ثم الحارس والانهيارات يتحركان بزمن الإطار
+    // مغامرة الكهف: الصناديق تُفتح باقتراب اللاعب، ثم الحارس والانهيارات يتحركان بزمن الإطار
     if (cave && CaveAdventure) {
-      if (!stunned) {
+      if (!stunned && playerDriven) {
         const spot = CaveAdventure.chestInReach(cave, caveCtx(false));
         if (spot) emitCave(CaveAdventure.openChest(cave, spot));
       }

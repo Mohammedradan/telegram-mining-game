@@ -116,6 +116,40 @@ test('the adventure layer is opt-in: nothing exists before enableCaveAdventure, 
   });
 });
 
+test('the idle miner never collects: a chest at his feet stays shut until the player drives him', () => {
+  withCave({}, ({ ds, swings, events, enable }) => {
+    enable();
+    events.length = 0;
+    // Where a fresh miner stands (0.26, 0.8) is inside the reach of the lower chest of the first mine (0.36, 0.8).
+    ds.debug.place({ x: 0.26, y: 0.8 }, { x: 0.68, y: 0.76 });
+    ds.debug.step(0.05, 60);
+    assert.deepEqual(events.filter((e) => e.type === 'chest' || e.type === 'quest'), [], 'loading the screen or standing there pays nothing');
+    assert.equal(ds.inspect().cave.stats.chests, 0);
+    assert.equal(swings.length, 0);
+    ds.debug.setStick(1, 0);                 // the first thing the player does
+    ds.debug.step(0.05, 2);
+    ds.debug.setStick(0, 0);
+    assert.deepEqual(events.map((e) => [e.type, e.id]), [['chest', 'chest-stone-l'], ['quest', 'q-first-chest']], 'the chest opens on the player\'s first move');
+  });
+});
+
+test('digging counts as driving: a vault that unlocks under the pick opens without another step', () => {
+  withCave({}, ({ ds, events, enable }) => {
+    enable();
+    ds.debug.setMineProgress(2, 0, 2);
+    events.length = 0;
+    ds.debug.place({ x: 0.3, y: 0.8 });
+    ds.debug.setDig(true);
+    let guard = 0;
+    while (ds.inspect().cave.guardian.alive && guard++ < 600) ds.debug.step(0.05);
+    ds.debug.setDig(false);
+    const vault = ds.CaveAdventure.chests(ds.inspect().cave, ds.inspect().rock).find((c) => c.id === 'chest-gold-l');
+    ds.debug.place({ x: vault.x, y: vault.y });
+    ds.debug.step(0.05, 6);
+    assert.ok(events.some((e) => e.type === 'chest' && e.id === 'chest-gold-l'), 'the vault opens once the guardian is down, with no stick input');
+  });
+});
+
 test('walking up to a chest opens it, reports the reward to the page, and never charges a swing', () => {
   withCave({}, ({ env, ds, swings, haptics, events, enable }) => {
     enable();

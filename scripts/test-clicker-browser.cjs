@@ -132,7 +132,20 @@ async function main() {
     assert.match(sheets.ore, /ore-sheet\.webp/);
     report.scene.phone = { picture: 'portrait', images: scene.imgs.length, sheets: true };
 
-    // 1c) keyboard: exercise real server-backed energy before any local-only energy test
+    // 1c) the idle miner is scenery: loading the screen, or his own wandering, never opens a chest and never pays gold.
+    // A fresh miner stands inside the reach of the first mine's lower chest, and the ambient wander starts after 2 s.
+    const idleBefore = await page.evaluate(() => state.gold);
+    await wait(3500);
+    const idle = await page.evaluate(() => { const i = DigSite.inspect(); return { gold: state.gold, chests: i.cave ? i.cave.stats.chests : -1, x: i.miner.x, y: i.miner.y }; });
+    assert.equal(idle.chests, 0, `the idle miner opens no chest (${JSON.stringify(idle)})`);
+    assert.equal(idle.gold, idleBefore, `and earns no gold (${JSON.stringify(idle)})`);
+    report.scene.idle = { chests: 0, gold: 0 };
+
+    // 1d) keyboard: exercise real server-backed energy before any local-only energy test
+    // The first tap sends the miner to the rock, and a chest on the way is opened and paid like any approach. Put him on the
+    // lower floor at that chest and tap once, so it is paid before the keys are measured: nothing can pay gold by itself after this.
+    await page.evaluate(`(() => { DigSite.debug.setMineProgress(0, 0, 0); DigSite.debug.place({ x: 0.36, y: 0.8 }); const tap = ${TAP}; tap({}); })()`);
+    await page.waitForFunction(() => { const i = DigSite.inspect(); return i.cave && i.cave.stats.chests >= 1 && !i.miner.moving && !i.approaching; }, null, { timeout: 20000, polling: 100 });
     await settle(page);
     await page.focus('#mine-btn');
     const keyboardReady = await page.evaluate(() => ({
@@ -216,6 +229,9 @@ async function main() {
     const heroBox = await page.locator('#ck-hero').boundingBox();
     const g1 = await page.evaluate(() => state.gold);
     for (let i = 0; i < 4; i++) { await page.touchscreen.tap(oreBox.x + oreBox.width * (0.35 + i * 0.1), oreBox.y + oreBox.height * 0.5); await wait(30); }
+    // the first tap is the player's move, so the chest at his feet opens and is paid: let that finish before comparing gold
+    await page.waitForFunction(() => DigSite.inspect().cave && DigSite.inspect().cave.stats.chests >= 1, null, { timeout: 5000, polling: 50 });
+    await settle(page);
     const g2 = await page.evaluate(() => state.gold);
     assert.ok(g2 - g1 >= 3.99, 'real touch taps on the rock credit gold');
     await page.touchscreen.tap(heroBox.x + heroBox.width * 0.3, heroBox.y + heroBox.height * 0.6);
