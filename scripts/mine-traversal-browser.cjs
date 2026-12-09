@@ -25,7 +25,13 @@ module.exports = async function verifyTraversal(page, tag) {
   } finally { await page.keyboard.up('ArrowUp'); }
   assert.equal(await page.evaluate(() => DigSite.inspect().keys.u), false);
 
+  // مغامرة الكهف: المشي في الكهف قد يفتح صندوقاً أو يُنهي مهمة، وكل ذهبه من جدول القواعد (REWARDS) لا من فعل المشي نفسه.
+  const caveLedger = () => page.evaluate(() => {
+    const cave = DigSite.inspect().cave;
+    return cave ? [...Object.keys(cave.chests), ...Object.keys(cave.guardians), ...Object.keys(cave.quests)].filter((id) => window.CaveAdventure.REWARDS[id]).sort() : [];
+  });
   const baseline = await page.evaluate(() => ({gold:state.gold, stats:DigSite.inspect().stats, passive:state.passiveIncome}));
+  const ledgerBefore = await caveLedger();
   // Even with three rocks broken and the upper exit cleared, pushing through it keeps the miner in his cave.
   await page.evaluate(() => {
     for (let n=0;n<3;n++) { DigSite.debug.setRock({x:.5,y:.8},1); DigSite.onTap({}); }
@@ -54,9 +60,11 @@ module.exports = async function verifyTraversal(page, tag) {
   });
   assert.equal(routeModel.count, 2, `${tag}: the shared route model still describes two obstacles (${JSON.stringify(routeModel)})`);
   const economy = await page.evaluate(() => ({gold:state.gold, stats:DigSite.inspect().stats, passive:state.passiveIncome}));
-  assert.equal(economy.gold,baseline.gold,`${tag}: traversal and visual setup mint no gold ${JSON.stringify({baseline,economy})}`);
+  const fresh = (await caveLedger()).filter((id) => !ledgerBefore.includes(id));
+  const table = await page.evaluate((ids) => ids.reduce((sum, id) => sum + window.CaveAdventure.REWARDS[id].gold, 0), fresh);
+  assert.equal(economy.gold,baseline.gold + table,`${tag}: traversal and visual setup mint no gold beyond the cave adventure's table rewards ${JSON.stringify({baseline,economy,fresh,table})}`);
   const exitText = await page.locator('.ck-exit-gate').textContent();
-  assert.ok(['آخر منجم · العودة يساراً', 'انهيار صخري · اكسر 3 صخور', 'الممر مفتوح · تابع في عالم المنجم', 'اصعد إلى الممر العلوي'].includes(exitText), `${tag}: the cave advertises its real exit/blocked route (${exitText})`);
+  assert.ok(['آخر منجم · العودة يساراً', 'انهيار صخري · اكسر 3 صخور', 'الممر مفتوح · تابع في عالم المنجم', 'الممر مفتوح · انزل بالمصعد من الخريطة', 'اصعد إلى الممر العلوي'].includes(exitText), `${tag}: the cave advertises its real exit/blocked route (${exitText})`);
   // المشي بين المناجم لم يبقَ داخل شاشة النقر: بعد كل هذا التنقّل يظل المشهد في الكهف نفسه
   assert.equal(await page.evaluate(() => DigSite.inspect().mine.mode), 'mine', `${tag}: the clicker stage never leaves the cave`);
   assert.equal(await page.locator('.ck-overland-world').count(), 0, `${tag}: no mini overland landscape is built`);

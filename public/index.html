@@ -22,7 +22,7 @@
   <!-- تبويب التعدين التفاعلي (النقر السريع): أنماط ذاتية، عرض فقط -->
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="/clicker.css?v=28">
+  <link rel="stylesheet" href="/clicker.css?v=34">
   <link rel="stylesheet" href="/mine-hub-scene.css?v=2">
   <link rel="stylesheet" href="/adventure/adventure.css?v=6">
   <link rel="stylesheet" href="/mining-layout.css?v=2" media="print" onload="this.media='all'">
@@ -1809,8 +1809,10 @@
   <!-- عالم المنجم الحي (المرحلة 1): بنية المستويات + طبقة العرض الحية خلف موقع الحفر. عرض فقط — لا اقتصاد -->
   <script src="/mine-hub-world.js?v=2"></script>
   <script src="/mine-hub-scene.js?v=2"></script>
+  <!-- مغامرة الكهف: قواعد صافية (صناديق/حرّاس/انهيارات/مهام) يقرأها الخادم والواجهة معاً -->
+  <script src="/cave-adventure.js?v=3"></script>
   <!-- موقع الحفر: المعدّن يمشي ويحفر بعصا التحكم؛ كل ضربة = handleMine واحد (الاقتصاد لم يتغير) -->
-  <script src="/dig-site.js?v=27"></script>
+  <script src="/dig-site.js?v=29"></script>
   <!-- الحفر العميق: بئر عمودي بعصا التحكم. نموذج حتمي + مُرسِم Canvas + صوت مولَّد + واجهة؛ عميل فقط (لا ذهب ولا خادم) -->
   <script src="/deep-dig.js?v=2"></script>
   <script src="/cave-sound.js?v=1"></script>
@@ -2093,7 +2095,7 @@
         if (now < (s.boostUntil || 0) || now < (s.boostCooldownUntil || 0)) return;
         s.boostUntil = now + 30_000;
         s.boostCooldownUntil = now + 5 * 60_000;
-      } else if (op.type === 'reward' || op.type === 'run' || op.type === 'mission' || op.type === 'weekly_mission' || op.type === 'achievement' || op.type === 'quest' || op.type === 'arena') {
+      } else if (op.type === 'reward' || op.type === 'run' || op.type === 'mission' || op.type === 'weekly_mission' || op.type === 'achievement' || op.type === 'quest' || op.type === 'arena' || op.type === 'cave_claim') {
         const g = Math.max(0, Math.floor(op.expected || 0));
         s.gold += g; s.totalEarned += g;
       } else if (op.type === 'sell_ore') {
@@ -2142,6 +2144,8 @@
         if (data.quests && Array.isArray(data.quests.items)) profile.quests = data.quests;
         if (data.arena && typeof data.arena === 'object') profile.arena = data.arena; // تذكرة المباراة التالية وسجل الساحة المختوم
       }
+      // سجل مكافآت مغامرة الكهف كما يحفظه الخادم: ما استُلم فعلاً لا يُدفع مرة ثانية
+      if (typeof window !== 'undefined' && Array.isArray(data.caveClaims) && typeof window.caveLedger === 'function') window.caveLedger(data.caveClaims);
       if (typeof renderMissions === 'function') renderMissions();
       if (typeof renderWeeklyMissions === 'function') renderWeeklyMissions();
       if (typeof updateArenaUI === 'function') updateArenaUI();
@@ -3416,6 +3420,41 @@
     // موقع الحفر: كل ضربة للمعدّن تمرّ من handleMine نفسه (طاقة + ذهب + عملية mine)؛ يعيد false حين ترفضها قلة الطاقة
     window.DigSite?.init({ swing: (x, y) => handleMine({ clientX: x, clientY: y, dig: true }), haptic });
     window.DigSite?.setRefresh?.(() => bootstrap());
+    // مغامرة الكهف: طبقة داخل موقع الحفر (صناديق، حرّاس، انهيارات، مهام، خريطة). القواعد في public/cave-adventure.js،
+    // والمكافأة تُطالب بها الصفحة هنا بعملية cave_claim الموثّقة (المبلغ من جدول القواعد على الخادم لا من العميل).
+    (function mountCaveAdventure() {
+      const KEY = 'minequest.cave-adventure.v1';
+      const claimed = new Set();
+      const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+      const store = (saved) => { try { if (saved) localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} };
+      const label = (e) => (e.type === 'chest' ? 'صندوق كنز' : e.type === 'guardian' ? 'هزمتَ الحارس' : 'مهمة مكتملة');
+      const onEvent = (events) => {
+        let paid = false;
+        for (const e of events) {
+          if (e.type !== 'chest' && e.type !== 'guardian' && e.type !== 'quest') continue;
+          if (claimed.has(e.id)) continue;
+          const reward = window.CaveAdventure?.REWARDS?.[e.id];
+          if (!reward) continue;
+          claimed.add(e.id);
+          if (serverMode) enqueueOp({ type: 'cave_claim', id: e.id, expected: reward.gold });
+          else creditGold(reward.gold);
+          showToast(`🎁 ${label(e)}: +${fmt(reward.gold)} 🪙`);
+          paid = true;
+        }
+        const saved = window.DigSite?.inspect?.()?.cave?.saved;
+        if (saved) store(saved);
+        if (paid) { updateUI(); save(); }
+      };
+      window.caveLedger = (ids) => {
+        if (!Array.isArray(ids)) return;
+        ids.forEach((id) => claimed.add(id));
+        window.DigSite?.adoptCaveClaims?.(ids);
+        const saved = window.DigSite?.inspect?.()?.cave?.saved;
+        if (saved) store(saved);
+      };
+      window.DigSite?.enableCaveAdventure?.({ saved: load(), claimed: [...claimed], onEvent });
+      if (Array.isArray(profile?.caveClaims)) window.caveLedger(profile.caveClaims);
+    })();
     // ===== عوالم المغامرة (الحجر + الحديد + الذهب + البلور + الحمم + الأسطورة) =====
     // لكل طبقة قواعد وخريطة وجلسة خادمية مستقلّة. التبديل يعيد تركيب المشهد نفسه
     // بالاعتماديات الجديدة، بينما يبقى الخادم مصدر الحقيقة لكل لقطة ومكافأة.

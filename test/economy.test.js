@@ -1766,3 +1766,46 @@ test('sell_all: the daily cap slices the batch exactly like sell_ore', async () 
   assert.equal(blocked.body.results[0].status, 'rejected');
   assert.equal(blocked.body.results[0].reason, 'daily_cap');
 });
+
+// ---------------------------------------------------------------------------
+// مغامرة الكهف — cave_claim: الصندوق/الحارس/المهمة تُدفع مرة واحدة والمبلغ من جدول القواعد
+// ---------------------------------------------------------------------------
+const CaveAdventure = require('../public/cave-adventure');
+
+test('cave_claim: a chest pays the table amount once, the ledger is returned, and the client cannot choose the amount', async () => {
+  const id = uid('cave-chest');
+  const fresh = await me(id);
+  assert.deepEqual(fresh.caveClaims, [], 'a new player has an empty cave ledger');
+  const before = fresh.state.gold;
+  const chest = CaveAdventure.REWARDS['chest-stone-u'];
+  const paid = await sendOps(id, [{ type: 'cave_claim', id: 'chest-stone-u', count: 999999, clicks: 999999 }]);
+  assert.equal(paid.body.results[0].status, 'ok');
+  assert.equal(paid.body.results[0].gold, chest.gold, 'the amount comes from CaveAdventure.REWARDS, not from the request');
+  assert.equal(paid.body.results[0].xp, chest.xp);
+  assert.equal(paid.body.state.gold - before, chest.gold);
+  assert.deepEqual(paid.body.caveClaims, ['chest-stone-u']);
+  const again = await sendOps(id, [{ type: 'cave_claim', id: 'chest-stone-u' }], { from: 2 });
+  assert.equal(again.body.results[0].status, 'rejected');
+  assert.equal(again.body.results[0].reason, 'claimed');
+  assert.equal(again.body.state.gold - before, chest.gold, 'a second claim pays nothing');
+  const profile = await me(id);
+  assert.deepEqual(profile.caveClaims, ['chest-stone-u'], 'the ledger survives a reload');
+  assert.equal(profile.state.gold - before, chest.gold);
+});
+
+test('cave_claim: unknown ids are invalid, known ids pay in one batch, and a replayed batch is a duplicate', async () => {
+  const id = uid('cave-batch');
+  const fresh = await me(id);
+  const before = fresh.state.gold;
+  const bogus = await sendOps(id, [{ type: 'cave_claim', id: 'chest-nope-u' }, { type: 'cave_claim', id: '' }, { type: 'cave_claim', id: 'q-first-chest' }]);
+  assert.deepEqual(bogus.body.results.map((r) => r.status), ['invalid', 'invalid', 'ok']);
+  const ids = ['chest-stone-l', 'guardian-gold', 'q-three-rocks'];
+  const batch = await sendOps(id, [{ type: 'cave_claim', id: ids[0] }, { type: 'cave_claim', id: ids[1] }, { type: 'cave_claim', id: ids[2] }], { from: 4 });
+  assert.deepEqual(batch.body.results.map((r) => r.status), ['ok', 'ok', 'ok']);
+  const total = ids.reduce((sum, key) => sum + CaveAdventure.REWARDS[key].gold, 0);
+  assert.equal(batch.body.state.gold - before, total + CaveAdventure.REWARDS['q-first-chest'].gold);
+  assert.deepEqual([...batch.body.caveClaims].sort(), ['chest-stone-l', 'guardian-gold', 'q-first-chest', 'q-three-rocks'].sort());
+  const replay = await sendOps(id, [{ type: 'cave_claim', id: ids[0] }, { type: 'cave_claim', id: ids[1] }, { type: 'cave_claim', id: ids[2] }], { from: 4 });
+  assert.deepEqual(replay.body.results.map((r) => r.status), ['duplicate', 'duplicate', 'duplicate']);
+  assert.equal(replay.body.state.gold - before, total + CaveAdventure.REWARDS['q-first-chest'].gold);
+});

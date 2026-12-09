@@ -20,8 +20,8 @@
     "hash": "9451ab02798dff31"
   },
   "/clicker.css": {
-    "v": 28,
-    "hash": "7fa645e8651f9396"
+    "v": 34,
+    "hash": "be3ec58301969e6d"
   },
   "/mine-hub-scene.css": {
     "v": 2,
@@ -259,9 +259,13 @@
     "v": 2,
     "hash": "fec8bd2015cfe616"
   },
+  "/cave-adventure.js": {
+    "v": 3,
+    "hash": "68371835e5243654"
+  },
   "/dig-site.js": {
-    "v": 27,
-    "hash": "6e70186c697617bd"
+    "v": 29,
+    "hash": "27018a7551d755c2"
   },
   "/deep-dig.js": {
     "v": 2,
