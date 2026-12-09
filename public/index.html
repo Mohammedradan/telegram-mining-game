@@ -3291,8 +3291,10 @@
       activeBtn.classList.remove('text-slate-400');
 
       document.getElementById('energy-container').style.display = (tabId === 'mining') ? 'block' : 'none';
-      window.ClickerFX?.onTab?.(tabId); // يُفرغ المؤثرات العالقة عند المغادرة ويُنعش العرض عند الدخول
-      window.DigSite?.onTab?.(tabId);   // يوقف المعدّن عند المغادرة ويعيد قياس الساحة عند الدخول
+      const classicMiningVisible = document.getElementById('ck-stage')?.hidden === false;
+      const miningSurface = tabId === 'mining' && !classicMiningVisible ? 'adventure' : tabId;
+      window.ClickerFX?.onTab?.(miningSurface); // لا تشغّل مؤثرات الكلاسيكي في الخلفية أثناء عرض المغامرة
+      window.DigSite?.onTab?.(miningSurface);   // أوقف حلقة المعدّن/العالم الحي عندما يكون المشهد الكلاسيكي مخفياً
       window.MiningExpedition?.onTab?.(tabId); // M4: توقف حلقة الـ2Hz عند مغادرة تبويب المنجم
       // لا نشغّل العالم حين تكون الشاشة الكلاسيكية هي الظاهرة؛ المشهد يملك مستمع لوحة مفاتيح عاماً.
       const adventureVisible = document.getElementById('adv-scene')?.hidden === false;
@@ -3973,6 +3975,7 @@
             classicEl.hidden = false;
             adv.classic = true;
             world.scene?.hide();
+            window.ClickerFX?.onTab?.('mining');
             window.DigSite?.onTab?.('mining');
             haptic('light');
           },
