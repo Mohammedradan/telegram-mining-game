@@ -42,6 +42,7 @@ async function main() {
     await page.evaluate(() => {
       document.getElementById('adv-scene').hidden = true;
       document.getElementById('ck-stage').hidden = false;
+      window.AdvMine?.scene?.hide?.();
       window.ClickerFX?.onTab?.('mining');
       window.DigSite?.onTab?.('mining');
     });
@@ -1258,7 +1259,15 @@ async function main() {
     await page.locator('#adv-open').tap();
     await page.waitForFunction(() => !document.getElementById('adv-scene').hidden && document.getElementById('ck-stage').hidden, null, { timeout: 8000 });
     await page.locator('#adv-start').tap();
-    await page.locator('#adv-classic').tap();
+    // The product mode switch is Phase 4; restore the retained classic surface directly for this regression check.
+    await page.evaluate(() => {
+      document.getElementById('adv-scene').hidden = true;
+      document.getElementById('ck-stage').hidden = false;
+      window.AdvMine?.scene?.hide?.();
+      window.ClickerFX?.onTab?.('mining');
+      window.DigSite?.onTab?.('mining');
+    });
+    await page.waitForFunction(() => document.getElementById('adv-scene').hidden && !document.getElementById('ck-stage').hidden);
     await page.waitForFunction(() => document.getElementById('adv-scene').hidden && !document.getElementById('ck-stage').hidden, null, { timeout: 8000 });
     const classicAgain = await page.evaluate(() => {
       const boost = document.getElementById('boost-btn').getBoundingClientRect();
