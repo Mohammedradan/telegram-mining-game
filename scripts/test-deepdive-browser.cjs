@@ -34,6 +34,15 @@ async function main() {
     await page.evaluate(() => { try { localStorage.removeItem('mining-deep-dig'); localStorage.removeItem('mining-fx-muted'); localStorage.setItem('mining-fx-hint', '1'); } catch (e) { /* لا شيء */ } });
     await page.locator('#nav-mining').tap();
     await page.waitForFunction(() => document.getElementById('tab-mining').classList.contains('active'));
+    // Deep-dive belongs to the retained classic hub; verify the new default, then expose the hub for this focused E2E.
+    await page.waitForFunction(() => !document.getElementById('adv-scene').hidden && document.getElementById('ck-stage').hidden);
+    await page.evaluate(() => {
+      document.getElementById('adv-scene').hidden = true;
+      document.getElementById('ck-stage').hidden = false;
+      window.AdvMine?.scene?.hide?.();
+      window.ClickerFX?.onTab?.('mining');
+      window.DigSite?.onTab?.('mining');
+    });
     await page.waitForFunction(() => [...document.querySelectorAll('#tab-mining img, #ck-nodes img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 });
     await page.waitForFunction(() => window.DigSite?.inspect?.().layoutReady === true, null, { timeout: 10000 });
     return { ctx, page };

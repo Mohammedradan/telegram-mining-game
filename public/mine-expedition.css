@@ -1202,6 +1202,12 @@ body.ck-cave #tap-hint { display: none !important; }
   }
 }
 
+/* The classic clicker is retained for the later mode switch, but it must not paint
+   over the default adventure scene while hidden. Keep the hidden contract explicit
+   because .ck-stage has its own layout display rules. */
+#tab-mining > #ck-stage[hidden],
+#tab-mining > #adv-scene[hidden] { display: none !important; }
+
 /* The mining tab is a layout shell, not a touch target. Keep hit-testing on the
    visible scene roots so the parent <main> cannot swallow taps on controls after
    Playwright scrolls a control into view. Descendants inherit auto from these roots. */

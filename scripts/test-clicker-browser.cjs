@@ -36,6 +36,16 @@ async function main() {
     await page.waitForFunction(() => window.ClickerFX && window.ClickerFX.active && typeof serverMode !== 'undefined' && serverMode === true, null, { timeout: 20000 });
     await page.locator('#nav-mining').tap();
     await page.waitForFunction(() => document.getElementById('tab-mining').classList.contains('active'));
+    // Verify the new product default before entering the classic-only regression suite.
+    await page.waitForFunction(() => !document.getElementById('adv-scene').hidden && document.getElementById('ck-stage').hidden);
+    // This E2E covers the retained clicker UI, so expose that legacy surface only inside the test.
+    await page.evaluate(() => {
+      document.getElementById('adv-scene').hidden = true;
+      document.getElementById('ck-stage').hidden = false;
+      window.AdvMine?.scene?.hide?.();
+      window.ClickerFX?.onTab?.('mining');
+      window.DigSite?.onTab?.('mining');
+    });
     // the painted art is part of the screen: wait until every image the hub shows has really loaded
     await page.waitForFunction(() => [...document.querySelectorAll('#tab-mining img, #ck-nodes img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 });
     // والشيء نفسه لصور الخلفية التي يرسمها الستايل (المشهد والصخرتان). التأكيد أدناه يقرأ سجلّ performance،
@@ -1249,7 +1259,15 @@ async function main() {
     await page.locator('#adv-open').tap();
     await page.waitForFunction(() => !document.getElementById('adv-scene').hidden && document.getElementById('ck-stage').hidden, null, { timeout: 8000 });
     await page.locator('#adv-start').tap();
-    await page.locator('#adv-classic').tap();
+    // The product mode switch is Phase 4; restore the retained classic surface directly for this regression check.
+    await page.evaluate(() => {
+      document.getElementById('adv-scene').hidden = true;
+      document.getElementById('ck-stage').hidden = false;
+      window.AdvMine?.scene?.hide?.();
+      window.ClickerFX?.onTab?.('mining');
+      window.DigSite?.onTab?.('mining');
+    });
+    await page.waitForFunction(() => document.getElementById('adv-scene').hidden && !document.getElementById('ck-stage').hidden);
     await page.waitForFunction(() => document.getElementById('adv-scene').hidden && !document.getElementById('ck-stage').hidden, null, { timeout: 8000 });
     const classicAgain = await page.evaluate(() => {
       const boost = document.getElementById('boost-btn').getBoundingClientRect();
