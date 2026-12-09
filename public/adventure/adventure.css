@@ -1331,7 +1331,7 @@
 .adv-stack {
   flex-direction: row;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: stretch;
   gap: 4px;
   max-width: var(--adv-side-cap);
@@ -1340,6 +1340,11 @@
   border: 1px solid rgba(244, 181, 42, .26);
   background: rgba(10, 7, 20, .5);
   backdrop-filter: blur(2px);
+}
+/* زر سياقي واحد: بلا صندوق فارغ حوله */
+.adv-stack:has(.adv-round:only-child) {
+  padding: 2px;
+  background: rgba(10, 7, 20, .34);
 }
 .adv-hud--right .adv-round {
   width: 50px;
@@ -1357,6 +1362,8 @@
   line-height: 1;
   color: #f6e9c9;
   letter-spacing: 0;
+  /* «الآلة» كانت تنكسر إلى سطرين داخل مربّع 50px فتبدو مشوّهة */
+  white-space: nowrap;
 }
 .adv-hud--right .adv-round .adv-icon { width: 18px; height: 18px; }
 .adv-hud--right .adv-badge { inset-block-start: -3px; inset-inline-end: -3px; }
