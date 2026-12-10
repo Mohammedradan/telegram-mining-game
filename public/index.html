@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/station.css?v=6" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/clicker.css?v=34">
   <link rel="stylesheet" href="/mine-hub-scene.css?v=2">
-  <link rel="stylesheet" href="/adventure/adventure.css?v=7">
+  <link rel="stylesheet" href="/adventure/adventure.css?v=12">
   <link rel="stylesheet" href="/mining-layout.css?v=2" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/deep-dig.css?v=5">
   <link rel="stylesheet" href="/guide.css?v=2" media="print" onload="this.media='all'">
@@ -115,7 +115,6 @@
     <!-- رموز الآلات (المرحلة 4): ساحة الآلات — ثمانية أنواع، كل نوع بأيقونته -->
     <symbol id="i-excavator" viewBox="0 0 24 24"><path d="M3.5 19.5h11a2.5 2.5 0 0 0 0-5h-11a2.5 2.5 0 0 0 0 5Z"/><path d="M7 14.5V9h4"/><path d="m11 9 5.5 2.5-1.5 3.5"/><path d="M15 15h5v-3.5"/></symbol>
     <symbol id="i-rig" viewBox="0 0 24 24"><path d="M12 3v18M12 3 5 21M12 3l7 18M8.6 12h6.8M7 16.5h10"/></symbol>
-    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
     <symbol id="i-crusher" viewBox="0 0 24 24"><path d="M4.5 3.5h15l-2.5 6h-10l-2.5-6Z"/><path d="M7 9.5v3.2l2.4 1.8L12 11.5l2.6 3 2.4-1.8V9.5"/><path d="M5.5 20.5h13"/></symbol>
     <symbol id="i-conveyor" viewBox="0 0 24 24"><rect x="2.5" y="11" width="19" height="6.5" rx="3.25"/><circle cx="7" cy="14.2" r="1.3"/><circle cx="12" cy="14.2" r="1.3"/><circle cx="17" cy="14.2" r="1.3"/><path d="m9.5 7.5 2-2.5 2.5 2.5"/></symbol>
     <symbol id="i-elevator" viewBox="0 0 24 24"><path d="M12 2.5v5M8.5 2.5h7"/><rect x="5.5" y="7.5" width="13" height="12" rx="2"/><path d="M5.5 13.5h13M12 7.5v12"/></symbol>
@@ -684,7 +683,12 @@
           </div>
           <div class="adv-top-actions-mini">
             <button id="adv-sound" class="adv-round adv-round--mini" type="button" aria-pressed="false" aria-label="كتم الصوت"><svg class="adv-icon adv-ico-on" aria-hidden="true"><use href="#i-sound"/></svg><svg class="adv-icon adv-ico-off" aria-hidden="true"><use href="#i-muted"/></svg></button>
-            <button id="adv-menu" class="adv-round adv-round--mini" type="button" aria-label="القائمة"><svg class="adv-icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            <!-- «النمط الكلاسيكي»: الرجوع إلى شاشة الكهف (#ck-stage). كان في الشريط القديم
+                 وحذفه شريطُ main المختصر، فبقي مستمع adv-classic في المشهد بلا زر. -->
+            <button id="adv-classic" class="adv-round adv-round--mini" type="button" aria-label="النمط الكلاسيكي"><svg class="adv-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></button>
+            <button id="adv-help" class="adv-round adv-round--mini" type="button" aria-haspopup="dialog" aria-controls="adv-overlay" aria-label="كيف ألعب"><svg class="adv-icon" aria-hidden="true"><use href="#i-book"/></svg></button>
+            <button id="adv-manage" class="adv-round adv-round--mini adv-round--manage" type="button" aria-haspopup="dialog" aria-controls="adv-manage-sheet" aria-expanded="false" aria-label="إدارة المنجم — الطاقم والآلات والخريطة"><svg class="adv-icon" aria-hidden="true"><use href="#i-helm"/></svg></button>
+            <button id="adv-menu" class="adv-round adv-round--mini" type="button" aria-haspopup="dialog" aria-controls="adv-manage-sheet" aria-expanded="false" aria-label="إدارة المنجم"><svg class="adv-icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
           </div>
         </div>
         <!-- شريط حالة الإنتاج: معدل الإنتاج بالدقيقة -->
@@ -703,12 +707,14 @@
       </div>
 
       <!-- الجانب الأيسر: اختيار المنجم والمهمة الحالية -->
-      <div class="adv-hud adv-hud--left">
-        <button id="adv-worlds" class="adv-world-chip" type="button" aria-haspopup="dialog" aria-controls="adv-world-sheet" aria-expanded="false">
-          <svg class="adv-icon" aria-hidden="true"><use href="#i-dash"/></svg>
-          <span class="adv-world-chip-label"><b>المنجم الحالي</b><small id="adv-world-current">منجم الحجر</small></span>
-          <small class="adv-world-chip-action">تغيير</small>
+      <div class="adv-hud adv-hud--left" data-ms-missions-home>
+        <!-- زر المهمة: يحمل تقدّم الخطوات الحقيقي (paintHud يكتبه) ويفتح لوحة التفاصيل.
+             كان الشريط المختصر القديم قد أبقى اللوحة بلا زر يفتحها. -->
+        <button id="adv-missions" class="adv-task-chip" type="button" aria-haspopup="dialog" aria-controls="adv-missions-sheet" aria-expanded="false" aria-label="المهمة الحالية — افتح التفاصيل">
+          <svg class="adv-icon" aria-hidden="true"><use href="#i-check"/></svg>
+          <span class="adv-task-chip-copy"><b id="adv-task-title">المهمة</b><small><span class="adv-task-dot" aria-hidden="true"></span><span id="adv-task-count">0/4</span></small></span>
         </button>
+        <!-- اختيار المنجم داخل لوحة «إدارة المنجم» (معرّف واحد فقط في الصفحة). -->
         <section class="adv-plate adv-event" id="adv-event" hidden aria-live="polite">
           <svg class="adv-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>
           <span><b id="adv-event-title"></b><small id="adv-event-text"></small></span>
@@ -916,46 +922,6 @@
       </div>
 
       <!-- شيت القائمة الشاملة — يجمع كل الأزرار المبعثرة في مكان واحد (مثل الصورة المرجعية) -->
-      <div id="adv-menu-sheet" class="adv-sheet" hidden>
-        <div class="adv-sheet-card adv-royal-card cv-frame" role="dialog" aria-modal="true" aria-labelledby="adv-menu-title">
-          <header class="adv-sheet-head">
-            <h3 id="adv-menu-title">إدارة المنجم</h3>
-            <button id="adv-menu-close" class="adv-sheet-x" type="button" aria-label="إغلاق"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-          </header>
-          <div class="adv-menu-grid">
-            <button id="adv-menu-control" class="adv-menu-card-btn" type="button">
-              <svg class="adv-icon" aria-hidden="true"><use href="#i-gear"/></svg>
-              <span>غرفة التحكم</span>
-              <small>آلات، طاقة، تنبيهات</small>
-            </button>
-            <button id="adv-menu-crew" class="adv-menu-card-btn" type="button">
-              <svg class="adv-icon" aria-hidden="true"><use href="#i-users"/></svg>
-              <span>طاقم المنجم</span>
-              <small>عمال، روبوتات، مهام</small>
-            </button>
-            <button id="adv-menu-yard" class="adv-menu-card-btn" type="button">
-              <svg class="adv-icon" aria-hidden="true"><use href="#i-rig"/></svg>
-              <span>ساحة الآلات</span>
-              <small>شراء، ترقية، صيانة</small>
-            </button>
-            <button id="adv-menu-warehouse" class="adv-menu-card-btn" type="button">
-              <svg class="adv-icon" aria-hidden="true"><use href="#i-chest"/></svg>
-              <span>المخزن</span>
-              <small>موارد، شحن، سعة</small>
-            </button>
-            <button id="adv-menu-chain" class="adv-menu-card-btn" type="button">
-              <svg class="adv-icon" aria-hidden="true"><use href="#i-flame"/></svg>
-              <span>خط الإنتاج</span>
-              <small>سبائك، تسليم، بيع</small>
-            </button>
-            <button id="adv-menu-map" class="adv-menu-card-btn" type="button">
-              <svg class="adv-icon" aria-hidden="true"><use href="#i-map"/></svg>
-              <span>خريطة المناجم</span>
-              <small>قوافل، سفر بين المناجم</small>
-            </button>
-          </div>
-        </div>
-      </div>
 
       <!-- اختيار منطقة: الفتح يقرره الخادم، ولا تُقرأ أي حالة فتح من localStorage -->
       <div id="adv-world-sheet" class="adv-sheet adv-world-sheet" hidden>
@@ -1897,7 +1863,7 @@
   <script src="/adventure/lava-mine-rules.js?v=1"></script>
   <script src="/adventure/legendary-mine-rules.js?v=1"></script>
   <script src="/adventure/adventure-renderer.js?v=4"></script>
-  <script src="/adventure/adventure-scene.js?v=7"></script>
+  <script src="/adventure/adventure-scene.js?v=11"></script>
   <script src="/mine-world.js?v=5"></script>
   <script src="/mine-route-store.js?v=2"></script>
   <!-- عالم المنجم الحي (المرحلة 1): بنية المستويات + طبقة العرض الحية خلف موقع الحفر. عرض فقط — لا اقتصاد -->

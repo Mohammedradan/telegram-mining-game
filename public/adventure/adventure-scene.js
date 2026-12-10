@@ -445,7 +445,10 @@
         if (el && !el.hidden) {
           el.hidden = true;
           if (id === 'adv-world-sheet') $('adv-worlds')?.setAttribute('aria-expanded', 'false');
-          if (id === 'adv-manage-sheet') $('adv-manage')?.setAttribute('aria-expanded', 'false');
+          if (id === 'adv-manage-sheet') {
+            $('adv-manage')?.setAttribute('aria-expanded', 'false');
+            $('adv-menu')?.setAttribute('aria-expanded', 'false');
+          }
           if (id === 'adv-missions-sheet') $('adv-missions')?.setAttribute('aria-expanded', 'false');
           closedAny = true;
         }
@@ -719,8 +722,11 @@
     function closeControlSheet() {
       closeAllSheets(false);
     }
+    // الشريط المختصر يستخدم #adv-menu، ووجهته لوحة «إدارة المنجم» الكاملة نفسها
+    // (كل الأزرار الإدارية بمعرّفاتها ومستمعيها في مكان واحد، لا لوحتان متشابهتان).
     function openMenuSheet() {
-      openSheetById('adv-menu-sheet', null, 'adv-menu-close');
+      openSheetById('adv-manage-sheet', null, 'adv-manage-close');
+      $('adv-menu')?.setAttribute('aria-expanded', 'true');
     }
     function closeMenuSheet() {
       closeAllSheets(false);
@@ -1405,15 +1411,7 @@
 
     // شيت القائمة الشاملة — يحتوي على كل الأزرار المبعثرة
     bind('adv-menu', 'click', openMenuSheet);
-    bind('adv-menu-close', 'click', closeMenuSheet);
-    bind('adv-menu-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-menu-sheet') closeMenuSheet(); });
     // ربط أزرار القائمة بالوظائف الموجودة
-    bind('adv-menu-control', 'click', () => { closeMenuSheet(); openControlSheet(); });
-    bind('adv-menu-crew', 'click', () => { closeMenuSheet(); openCrewSheet(); });
-    bind('adv-menu-yard', 'click', () => { closeMenuSheet(); openRepairSheet(); });
-    bind('adv-menu-warehouse', 'click', () => { closeMenuSheet(); openWarehouseSheet(); });
-    bind('adv-menu-chain', 'click', () => { closeMenuSheet(); toast('خط الإproduction — قريباً', 'warn'); });
-    bind('adv-menu-map', 'click', () => { closeMenuSheet(); toast('خريطة المناجم — قريباً', 'warn'); });
 
     bind('adv-repair-close', 'click', closeRepairSheet);
     bind('adv-repair-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-repair-sheet') closeRepairSheet(); });

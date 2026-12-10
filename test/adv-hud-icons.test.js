@@ -54,8 +54,18 @@ test('the rail only shows commands the player can use right now; the rest live i
   for (const id of ['adv-btn-control', 'adv-btn-assign', 'adv-btn-crew', 'adv-btn-yard', 'adv-btn-chain', 'adv-btn-map', 'adv-worlds', 'adv-world-current']) {
     assert.ok(manage.includes(`id="${id}"`), `${id} stays reachable in the manage sheet`);
   }
+  // مدخلان للشريط نفسه (#adv-menu المختصر و#adv-manage الكامل) — كلاهما يفتح لوحة واحدة،
+  // لأنهما يقرآن نفس الأزرار. لوحة ثانية متشابهة (adv-menu-sheet) كانت ازدواجاً حُذف.
+  for (const btn of ['adv-menu', 'adv-manage']) {
+    assert.equal(html.split(`id="${btn}"`).length - 1, 1, `${btn} exists exactly once`);
+    assert.ok(html.includes(`aria-controls="adv-manage-sheet"`), `${btn} points at the single manage sheet`);
+  }
+  assert.equal(html.split('id="adv-manage-sheet"').length - 1, 1, 'one manage sheet, not two');
+  assert.equal(html.split('adv-menu-sheet').length - 1, 0, 'the duplicate menu sheet is gone');
+  assert.equal(html.split('id="adv-missions"').length - 1, 1, 'adv-missions exists exactly once');
+  assert.ok(html.includes('aria-controls="adv-missions-sheet"'), 'the mission chip opens its sheet');
   // ولا تكرار لمعرّف واحد في الصفحة (يبقى JS يشير إليه بـ getElementById).
-  for (const id of ['adv-btn-control', 'adv-btn-crew', 'adv-manage', 'adv-missions']) {
+  for (const id of ['adv-btn-control', 'adv-btn-crew', 'adv-sound', 'adv-open']) {
     const count = html.split(`id="${id}"`).length - 1;
     assert.equal(count, 1, `${id} must be unique (found ${count})`);
   }

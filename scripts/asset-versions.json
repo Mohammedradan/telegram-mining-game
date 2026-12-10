@@ -28,8 +28,8 @@
     "hash": "9bd960b6ac5cccdb"
   },
   "/adventure/adventure.css": {
-    "v": 10,
-    "hash": "b9e6cbbdeda36ab1"
+    "v": 12,
+    "hash": "11d7f0076fc68456"
   },
   "/mining-layout.css": {
     "v": 2,
@@ -240,8 +240,8 @@
     "hash": "8e8feb4bb34f000b"
   },
   "/adventure/adventure-scene.js": {
-    "v": 7,
-    "hash": "d1cd85f37d8295d4"
+    "v": 11,
+    "hash": "9d779ab3dd3b0c31"
   },
   "/mine-world.js": {
     "v": 5,

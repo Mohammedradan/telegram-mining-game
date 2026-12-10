@@ -159,6 +159,77 @@
   width: 16px;
   height: 16px;
 }
+/* الشريط المختصر كان صفاً واحداً طويلاً: خمس شارات موارد + هوية + أربعة أزرار = أكثر من
+   390px، فكان يُقصّ ويُخرج أزراراً خارج الشاشة، ثم صار صفّين متداخلين بعد الالتفاف.
+   القرار: **شريط واحد** — الهوية والأزرار في صفّ أعلى الشريط، والموارد شريط تمرير أفقي
+   رفيع تحته، وكل الأزرار الأربعة تُصغّر إلى 42px لتُلمس كلها. */
+.adv-hud--compact .adv-compact-bar {
+  gap: 5px;
+}
+.adv-hud--compact .adv-resources {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.adv-hud--compact .adv-resources::-webkit-scrollbar { display: none; }
+.adv-hud--compact .adv-compact-bar.adv-production-bar { display: none; }
+
+@media (max-width: 640px) {
+  /* الهاتف: شريط واحد، صفّان داخله — (الهوية + الأزرار) فوق، والموارد تحت.
+     كل عنصر يأخذ صفّه بلا تداخل، والموارد تتمرّر أفقياً بدل أن تُقصّ. */
+  .adv-hud--compact .adv-compact-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity actions"
+      "resources resources";
+    row-gap: 4px;
+    column-gap: 6px;
+    align-items: center;
+  }
+  .adv-hud--compact .adv-identity-mini {
+    grid-area: identity;
+    justify-self: start;
+    min-height: 34px;
+    padding: 3px 7px;
+  }
+  .adv-portrait-mini { width: 24px; height: 24px; }
+  .adv-identity-mini-text b { font-size: 10.5px; max-width: none; }
+  .adv-identity-mini-text small { font-size: 8.5px; }
+  .adv-hud--compact .adv-top-actions-mini {
+    grid-area: actions;
+    justify-self: end;
+    gap: 3px;
+  }
+  .adv-round--mini { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  .adv-hud--compact .adv-resources {
+    grid-area: resources;
+    justify-content: center;
+    gap: 3px;
+    overflow-x: auto;
+    padding-bottom: 1px;
+  }
+  .adv-hud--compact .adv-resources .adv-chip {
+    padding: 0 6px;
+    font-size: 10px;
+    min-height: 28px;
+    gap: 3px;
+    flex: 0 0 auto;
+  }
+  .adv-hud--compact .adv-resources .adv-icon { width: 12px; height: 12px; }
+  /* 320px: الأزرار الخمسة تأخذ عرضاً أكبر مما تبقّى للاسم، فنُخفي اسم الهوية ونُبقي صورتها
+     (المعرّف نفسه يظل في الصفحة ويعمل؛ هذا إخفاء بصري فقط). */
+  @media (max-width: 360px) {
+    .adv-hud--compact .adv-identity-mini-text { display: none; }
+    .adv-hud--compact .adv-identity-mini { min-height: 34px; padding: 3px 4px; }
+    .adv-hud--compact .adv-top-actions-mini { gap: 2px; }
+    .adv-round--mini { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+    .adv-hud--compact .adv-top-actions-mini .adv-icon { width: 15px; height: 15px; }
+  }
+  /* بطاقة المهمة تحت الشريط الفعلي (صفّان ≈ 92px) لا فوقه */
+  .adv-hud--left { inset-block-start: calc(var(--adv-top) + 88px); }
+}
 .adv-chip--copper { color: #e8a87c; }
 .adv-chip--copper .adv-icon { color: #e8a87c; }
 .adv-chip--iron { color: #c9b8b8; }
