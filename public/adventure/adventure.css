@@ -508,7 +508,37 @@
   justify-content: center;
   gap: 2px;
   width: 58px;
+  height: 58px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(46, 30, 64, .96), rgba(16, 10, 28, .98)) padding-box,
+    linear-gradient(150deg, #fff0a8, #e0a021 40%, #7a4208 70%, #f2c050) border-box;
+  color: var(--adv-ink);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .6), inset 0 2px 0 rgba(255, 255, 255, .1);
+  cursor: pointer;
+  touch-action: manipulation;
+  font: inherit;
 }
+.adv-action b { font-size: 10px; font-weight: 800; line-height: 1; }
+.adv-action .adv-icon { width: 20px; height: 20px; }
+.adv-action:active { transform: translateY(2px); }
+.adv-action:focus-visible { outline: 3px solid #fde047; outline-offset: 3px; }
+.adv-action--dig {
+  width: 76px;
+  height: 76px;
+  background:
+    linear-gradient(180deg, rgba(120, 34, 22, .97), rgba(56, 12, 10, .99)) padding-box,
+    linear-gradient(150deg, #ffe98a, #f4922a 45%, #a3241a 75%, #ffb347) border-box;
+  box-shadow: 0 6px 18px rgba(240, 90, 40, .45), inset 0 2px 0 rgba(255, 255, 255, .18);
+}
+.adv-action--dig .adv-icon { width: 26px; height: 26px; }
+.adv-action--dig[aria-pressed="true"] { transform: translateY(3px) scale(.98); }
+.adv-action--act { width: 58px; height: 58px; }
+/* Jump is the small step beside dig; it had no size rule and shrank to the icon. */
+.adv-action--jump { width: 58px; height: 58px; }
 
 /* شيت القائمة الشاملة */
 .adv-menu-grid {
@@ -548,37 +578,6 @@
   font-size: 9px;
   color: var(--adv-ink-dim);
 }
-  height: 58px;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
-  border: 3px solid transparent;
-  background:
-    linear-gradient(180deg, rgba(46, 30, 64, .96), rgba(16, 10, 28, .98)) padding-box,
-    linear-gradient(150deg, #fff0a8, #e0a021 40%, #7a4208 70%, #f2c050) border-box;
-  color: var(--adv-ink);
-  box-shadow: 0 5px 14px rgba(0, 0, 0, .6), inset 0 2px 0 rgba(255, 255, 255, .1);
-  cursor: pointer;
-  touch-action: manipulation;
-  font: inherit;
-}
-.adv-action b { font-size: 10px; font-weight: 800; line-height: 1; }
-.adv-action .adv-icon { width: 20px; height: 20px; }
-.adv-action:active { transform: translateY(2px); }
-.adv-action:focus-visible { outline: 3px solid #fde047; outline-offset: 3px; }
-.adv-action--dig {
-  width: 76px;
-  height: 76px;
-  background:
-    linear-gradient(180deg, rgba(120, 34, 22, .97), rgba(56, 12, 10, .99)) padding-box,
-    linear-gradient(150deg, #ffe98a, #f4922a 45%, #a3241a 75%, #ffb347) border-box;
-  box-shadow: 0 6px 18px rgba(240, 90, 40, .45), inset 0 2px 0 rgba(255, 255, 255, .18);
-}
-.adv-action--dig .adv-icon { width: 26px; height: 26px; }
-.adv-action--dig[aria-pressed="true"] { transform: translateY(3px) scale(.98); }
-.adv-action--act { width: 58px; height: 58px; }
-/* Jump is the small step beside dig; it had no size rule and shrank to the icon. */
-.adv-action--jump { width: 58px; height: 58px; }
 
 /* ---------- the control sheet's stat grades and button row ---------- */
 /* .adv-ctrl-stat--power never had a rule, so the sheet's headline stat (energy) was the
