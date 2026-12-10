@@ -20,8 +20,9 @@ test('the extracted app shell stylesheet is linked and loaded from the local pub
   assert.ok(style.length > 10000, 'the extracted stylesheet must contain the application styles');
 });
 
-test('large screens: the app is a centered phone-width column, background covers the root', () => {
-  assert.match(style, /body\s*\{[^}]*max-width:\s*520px;[^}]*margin:\s*0 auto;/s);
+test('large screens: the app uses responsive width and centers content', () => {
+  // التحديث: تم تحسين استغلال مساحة الشاشة باستخدام min() و vw بدلاً من حد ثابت
+  assert.match(style, /body\s*\{[^}]*max-width:\s*min\([^)]*vw[^)]*\);[^}]*margin:\s*0 auto;/s);
   // Tailwind CDN يحقن body { margin: 0 } بعد <style> فيدفع العمود لأقصى اليمين في RTL لولا !important و mx-auto
   assert.match(style, /margin-left:\s*auto\s*!important;\s*margin-right:\s*auto\s*!important;/);
   assert.match(html, /<body class="[^"]*\bmx-auto\b/);

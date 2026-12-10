@@ -20,9 +20,9 @@
       background: transparent;
       color: #ffffff;
       overflow: hidden;
-      /* الشاشات الكبيرة: عمود في المنتصف بدل تمدد العناصر أو التصاقها باليمين بسبب Tailwind Preflight */
+      /* استغلال مساحة الشاشة بشكل أفضل على الجوال: زيادة العرض الأقصى */
       width: 100%;
-      max-width: 520px;
+      max-width: min(90vw, 680px);
       margin: 0 auto;
       margin-left: auto !important;
       margin-right: auto !important;
@@ -34,7 +34,7 @@
     }
     @media (min-width: 640px) {
       body {
-        max-width: 760px;
+        max-width: min(92vw, 840px);
         background: rgba(9, 9, 11, 0.45);
         border-left: 1px solid rgba(51, 65, 85, 0.55);
         border-right: 1px solid rgba(51, 65, 85, 0.55);
@@ -43,7 +43,7 @@
     }
     @media (min-width: 1024px) {
       body {
-        max-width: 980px;
+        max-width: min(94vw, 1100px);
       }
     }
 

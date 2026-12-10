@@ -16,7 +16,8 @@
     url("/assets/cave/cave-portrait.jpg?v=1") 50% 30% / cover no-repeat,
     #060818;
 }
-body.ck-cave .ck-scene { display: block; animation: ck-scene-in .5s ease-out both; }
+body.ck-cave .ck-scene { display: none; } /* إخفاء الصخرة الثابتة في الوضع الافتراضي */
+body.ck-cave.ck-classic-mode .ck-scene { display: block; animation: ck-scene-in .5s ease-out both; }
 /* العمود الأوسط على الشاشات العريضة يصير شفافاً فيظهر المشهد خلفه وعلى جانبيه */
 body.ck-cave { background: transparent; border-color: transparent; box-shadow: none; }
 /* الشاشات العريضة والأفقية القصيرة: نسخة أفقية من المشهد تملأ الشاشة دون قصّ مبالغ فيه */
@@ -93,6 +94,30 @@ body.ck-cave .ck-sound { display: grid; }
 .ck-sound[aria-pressed="true"] .ck-ico-on,
 .ck-sound[aria-pressed="false"] .ck-ico-off { display: none; }
 .ck-sound:focus-visible { outline: 3px solid rgba(253, 224, 71, .9); outline-offset: 2px; }
+
+/* ---------- زر تبديل الوضع ---------- */
+.ck-mode-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 35;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffe9a6;
+  border: 3px solid transparent;
+  background:
+    radial-gradient(circle at 35% 28%, #2a3c84, #0d1536) padding-box,
+    linear-gradient(150deg, #fff0a8 0%, #e0a021 35%, #7a4208 65%, #f2c050 100%) border-box;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .3);
+  cursor: pointer;
+  transition: transform .08s ease, color .2s ease;
+  display: grid;
+}
+.ck-mode-toggle:active { transform: scale(.92); }
+.ck-mode-toggle .ui-icon { width: 20px; height: 20px; }
+.ck-mode-toggle:focus-visible { outline: 3px solid rgba(253, 224, 71, .9); outline-offset: 2px; }
 
 /* ---------- الهيكل ---------- */
 .ck-tab { justify-content: flex-start; padding: 0 2px; }
@@ -265,14 +290,14 @@ body.ck-cave .ck-sound { display: grid; }
    public/dig-site.js يضع المعدّن (#ck-miner) والصخرة (#mine-btn) بـtransform بالبكسل داخل .ck-world؛ القيم هنا هي الافتراضية قبل التشغيل وبدونه.
    الأحجام بوحدات الحاوية (الساحة تتقلص بحسب الشاشة) والعصا وزر الحفر يطفوان على زاويتيها السفليتين. */
 .ck-area {
-  --miner-h: min(38vw, 150px);
-  --rock-w: min(36vw, 150px);
-  --pad: 84px;
-  --dig: 68px;
+  --miner-h: min(32vw, 120px);
+  --rock-w: min(28vw, 120px);
+  --pad: 72px;
+  --dig: 60px;
   position: relative;
   z-index: 1;
   flex: 1 1 0;
-  min-height: 96px;
+  min-height: 120px;
   width: 100%;
   container-type: size;
   /* الهالة والظل زينة: لا تُسهم في فيض التمرير (clip لا يُنشئ حاوية تمرير؛ ولا هامش قصّ لأنه يُحتسب في الفيض) */
@@ -280,10 +305,10 @@ body.ck-cave .ck-sound { display: grid; }
 }
 @supports (width: 1cqw) {
   .ck-area {
-    --miner-h: min(60cqh, 38cqw);
-    --rock-w: min(36cqw, 52cqh);
-    --pad: clamp(68px, min(27cqw, 38cqh), 96px);
-    --dig: clamp(58px, min(22cqw, 31cqh), 78px);
+    --miner-h: min(48cqh, 32cqw);
+    --rock-w: min(28cqw, 42cqh);
+    --pad: clamp(58px, min(24cqw, 34cqh), 82px);
+    --dig: clamp(52px, min(20cqw, 28cqh), 70px);
   }
 }
 
@@ -292,9 +317,9 @@ body.ck-cave .ck-sound { display: grid; }
 
 .ck-miner {
   position: absolute;
-  left: 26%;
-  top: 80%;
-  width: calc(var(--miner-h) * .92);
+  left: 30%;
+  top: 75%;
+  width: calc(var(--miner-h) * .88);
   height: var(--miner-h);
   transform: translate(-50%, -100%);
   transform-origin: 50% 100%;
@@ -303,10 +328,10 @@ body.ck-cave .ck-sound { display: grid; }
 }
 /* The hero's world-depth transform scales its rendered box. Use a viewport-based
    floor on tall phones so the visible sprite, not just its unscaled CSS box,
-   remains at least 120px high even when container-query units resolve narrowly. */
+   remains at least 100px high even when container-query units resolve narrowly. */
 @media (max-width: 430px) and (min-height: 700px) {
-  .ck-area { --miner-h: max(144px, min(42vh, 36vw)); }
-  .ck-miner { min-height: 148px !important; }
+  .ck-area { --miner-h: max(100px, min(36vh, 30vw)); }
+  .ck-miner { min-height: 100px !important; }
 }
 /* ظل تحت القدمين (إهليلج متدرج: أرخص من drop-shadow ولا يتبع الإطار) */
 .ck-miner::before, .ck-btn::before {
@@ -383,12 +408,12 @@ body.ck-cave .ck-sound { display: grid; }
 /* زر الصخرة: هو الهدف الوحيد للمس في العالم (المعدّن لا يعترض اللمس)؛ منطقة اللمس أوسع من الرسم قليلاً */
 .ck-btn {
   position: absolute;
-  left: 60%;
-  top: 80%;
+  left: 55%;
+  top: 75%;
   z-index: 2;
   display: block;
   width: var(--rock-w);
-  height: calc(var(--rock-w) * .898);
+  height: calc(var(--rock-w) * .85);
   padding: 0;
   border: 0;
   border-radius: 0;

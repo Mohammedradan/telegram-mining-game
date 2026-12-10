@@ -540,9 +540,9 @@ test('clicker.css honours reduced motion, never animates the size of a tap targe
   }
   // sizes adapt to the field they live in (container units) with a viewport fallback
   assert.match(css, /container-type: size/);
-  assert.match(css, /@supports \(width: 1cqw\) \{\s*\.ck-area \{\s*--miner-h: min\(60cqh, 38cqw\);\s*--rock-w: min\(36cqw, 52cqh\);/);
-  assert.match(css, /--miner-h: min\(38vw, 150px\)/);
-  assert.match(css, /--rock-w: min\(36vw, 150px\)/);
+  assert.match(css, /@supports \(width: 1cqw\) \{\s*\.ck-area \{\s*--miner-h: min\(48cqh, 32cqw\);\s*--rock-w: min\(28cqw, 42cqh\);/);
+  assert.match(css, /--miner-h: min\(32vw, 120px\)/);
+  assert.match(css, /--rock-w: min\(28vw, 120px\)/);
   assert.match(css, /@media \(orientation: landscape\) and \(max-height: 520px\)/);
   assert.match(css, /@media \(max-height: 640px\) \{[^}]*\.ck-hint \{ display: none; \}/);
   assert.match(css, /@media \(max-height: 700px\) \{\s*body\.ck-cave \.app-header \{ display: none; \}/);
@@ -554,7 +554,8 @@ test('clicker.css honours reduced motion, never animates the size of a tap targe
   assert.ok((css.match(/pointer-events: none/g) || []).length >= 10);
   // the scene is its own layer behind the UI and only exists while the mining tab is open
   assert.match(css, /\.ck-scene \{\s*display: none;\s*position: fixed;\s*inset: 0;\s*z-index: -1;/);
-  assert.match(css, /body\.ck-cave \.ck-scene \{ display: block;/);
+  assert.match(css, /body\.ck-cave \.ck-scene \{ display: none; \}/);
+  assert.match(css, /body\.ck-cave\.ck-classic-mode \.ck-scene \{ display: block;/);
 });
 
 test('wiring: build script syntax-checks the module, a dedicated browser test exists and CI runs it', () => {
@@ -716,10 +717,10 @@ test('the walk has weight: stride, a breathing shadow and dust are tied to walki
 
 test('tall-phone miner keeps a readable rendered height after world-depth scaling', () => {
   const phoneRule = css.slice(css.lastIndexOf('@media (max-width: 430px) and (min-height: 700px)'));
-  assert.match(phoneRule, /\.ck-area \{ --miner-h: max\(144px, min\(42vh, 36vw\)\); \}/,
+  assert.match(phoneRule, /\.ck-area \{ --miner-h: max\(100px, min\(36vh, 30vw\)\); \}/,
     'the phone rule uses viewport units rather than a narrow ancestor container');
-  assert.match(phoneRule, /\.ck-miner \{ min-height: 148px !important; \}/,
-    'the miner box is large enough to remain at least 120px after the depth transform');
+  assert.match(phoneRule, /\.ck-miner \{ min-height: 100px !important; \}/,
+    'the miner box is large enough to remain readable after the depth transform');
   assert.match(css, /\.ck-miner \{[^}]*height: var\(--miner-h\);/,
     'the original base sizing contract remains intact for the rest of the viewport sizes');
 });

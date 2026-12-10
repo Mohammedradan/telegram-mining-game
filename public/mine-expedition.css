@@ -555,10 +555,10 @@ body.ck-cave #ck-stage .ck-area {
   border: 0;
   border-radius: 0;
   background:
-    radial-gradient(ellipse at 49% 35%, rgba(39, 159, 244, .18), transparent 49%),
-    radial-gradient(ellipse at 82% 55%, rgba(255, 164, 64, .1), transparent 31%),
-    linear-gradient(180deg, rgba(5, 12, 27, .06), rgba(5, 10, 23, .13) 68%, rgba(5, 9, 20, .4)),
-    url("/assets/cave/cave-wide.jpg?v=1") center 52% / cover no-repeat,
+    radial-gradient(ellipse at 49% 45%, rgba(39, 159, 244, .12), transparent 55%),
+    radial-gradient(ellipse at 82% 65%, rgba(255, 164, 64, .08), transparent 35%),
+    linear-gradient(180deg, rgba(5, 12, 27, .04), rgba(5, 10, 23, .08) 70%, rgba(5, 9, 20, .35)),
+    url("/assets/cave/cave-wide.jpg?v=1") center 55% / cover no-repeat,
     #071126;
 }
 body.ck-cave .ck-screen-title { display: none !important; }
@@ -613,13 +613,14 @@ body.ck-cave .ck-adventure-open { display: flex; }
 body.ck-cave .ck-hud {
   position: fixed;
   z-index: 45;
-  top: 8px;
-  left: clamp(290px, 22vw, 320px);
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: clamp(190px, 20vw, 260px);
-  max-width: none;
+  gap: 5px;
+  width: max-content;
+  max-width: min(400px, 90vw);
   margin: 0;
   padding: 0;
   pointer-events: none;
@@ -627,7 +628,7 @@ body.ck-cave .ck-hud {
 body.ck-cave .ck-hud .balance-strip {
   flex: 1 1 auto;
   width: auto;
-  min-height: 46px;
+  min-height: 40px;
   pointer-events: auto;
 }
 body.ck-cave .ck-hud .ck-sound,
@@ -635,14 +636,14 @@ body.ck-cave .ck-hud .ck-fullscreen-toggle { pointer-events: auto; }
 body.ck-cave #energy-container {
   position: fixed;
   z-index: 45;
-  top: 10px;
-  left: clamp(470px, 43vw, 590px);
-  width: clamp(155px, 16vw, 214px);
-  min-height: 42px;
+  top: 6px;
+  right: 6px;
+  width: clamp(120px, 18vw, 180px);
+  min-height: 36px;
   margin: 0 !important;
-  padding: 7px 10px !important;
+  padding: 5px 8px !important;
   border: 1px solid rgba(120, 194, 245, .5) !important;
-  border-radius: 15px !important;
+  border-radius: 12px !important;
   background: linear-gradient(145deg, rgba(8, 24, 49, .94), rgba(7, 11, 25, .92)) !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .1) !important;
   backdrop-filter: blur(8px);
@@ -650,19 +651,19 @@ body.ck-cave #energy-container {
 body.ck-cave .bottom-nav {
   position: fixed;
   z-index: 45;
-  top: 8px;
-  right: 10px;
-  bottom: auto;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(490px, 36vw);
-  height: 48px;
+  width: min(500px, 92vw);
+  height: 46px;
   min-height: 0 !important;
   margin: 0 !important;
   padding: 3px !important;
   gap: 3px !important;
-  border-radius: 15px !important;
+  border-radius: 14px !important;
   border: 1px solid rgba(124, 174, 237, .4) !important;
   background: linear-gradient(180deg, rgba(13, 22, 46, .96), rgba(6, 10, 24, .93)) !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .1) !important;
@@ -702,21 +703,21 @@ body.ck-cave .bottom-nav .nav-icon { width: 18px !important; height: 18px !impor
 body.ck-cave #ck-stage .ck-nodes {
   position: absolute;
   z-index: 18;
-  top: 67px;
+  top: 60px;
   left: 50%;
   right: auto;
   width: max-content;
-  max-width: calc(100% - 500px);
-  padding: 3px 10px !important;
-  gap: clamp(4px, 1.1vw, 15px);
+  max-width: calc(100% - 20px);
+  padding: 4px 12px !important;
+  gap: clamp(4px, 1.5vw, 12px);
   border: 1px solid rgba(167, 193, 231, .27);
-  border-radius: 18px;
+  border-radius: 16px;
   background: linear-gradient(180deg, rgba(8, 14, 31, .75), rgba(6, 9, 22, .45));
   box-shadow: 0 5px 16px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .08);
   transform: translateX(-50%);
 }
-body.ck-cave #ck-stage .ck-node { --ck-node: 48px !important; gap: 3px; }
-body.ck-cave #ck-stage .ck-node-tag { min-width: 38px; padding-inline: 5px; font-size: 9px; line-height: 14px; }
+body.ck-cave #ck-stage .ck-node { --ck-node: clamp(40px, 7vh, 48px) !important; gap: 3px; }
+body.ck-cave #ck-stage .ck-node-tag { min-width: 32px; padding-inline: 4px; font-size: 8px; line-height: 12px; }
 
 body.ck-cave .ck-depth-sign {
   z-index: 20;
@@ -735,16 +736,16 @@ body.ck-cave .ck-sheet-title { color: #f0f6ff; font-size: 11px; }
 
 body.ck-cave #ck-stage .ck-machine-console {
   top: auto !important;
-  right: 14px !important;
-  bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
-  width: min(250px, 22vw) !important;
-  padding: 7px !important;
+  right: 6px !important;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  width: min(200px, 25vw) !important;
+  padding: 5px !important;
   border-color: rgba(255, 190, 83, .67);
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   background: linear-gradient(145deg, rgba(26, 34, 50, .94), rgba(8, 13, 25, .93));
   box-shadow: 0 7px 20px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .12);
 }
-body.ck-cave #ck-stage .ck-machine-console-title { font-size: 10px !important; }
+body.ck-cave #ck-stage .ck-machine-console-title { font-size: 9px !important; }
 
 body.ck-cave #ck-stage .ck-actions {
   position: absolute;
@@ -752,18 +753,18 @@ body.ck-cave #ck-stage .ck-actions {
   left: 50%;
   right: auto;
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  width: min(350px, 32vw);
+  width: min(300px, 70vw);
   margin: 0;
   padding: 0 4px 2px !important;
   transform: translateX(-50%);
 }
 body.ck-cave #ck-stage .ck-pad {
-  left: calc(18px + env(safe-area-inset-left, 0px)) !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  left: calc(12px + env(safe-area-inset-left, 0px)) !important;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
 }
 body.ck-cave #ck-stage .ck-dig {
-  right: calc(18px + env(safe-area-inset-right, 0px)) !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
 }
 body.ck-cave #tap-hint { display: none !important; }
 
@@ -1025,6 +1026,9 @@ body.ck-cave #tap-hint { display: none !important; }
     position: relative !important;
     inset: auto !important;
     order: 2 !important;
+    /* الوضع الثابت كان يوسّط الشريط بـ translateX(-50%)؛ بلا transform:none يبقى
+       الإزاحة HALF WIDTH شبحاً فوق التدفق فيدفع المستند أفقياً خارج الشاشة */
+    transform: none !important;
   }
 }
 

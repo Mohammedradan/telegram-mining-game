@@ -152,3 +152,90 @@ test('shaft markers paint as open air, not as slabs of rock', () => {
     assert.equal(ops.save, ops.restore);
   }
 });
+
+// ---------- Phase 3: ambient life — particles, role tools, foreground depth ----------
+
+function cameraOn(spec, pad = 220) {
+  return { x: spec.x - pad, y: Math.max(0, spec.y - spec.h - pad) };
+}
+
+test('machine ambience follows the authoritative status: working sparks, broken smoke, off silence', () => {
+  const state = R.freshState();
+  const drillSpec = M.MAP.machines.find((m) => m.kind === 'drill');
+  const convSpec = M.MAP.machines.find((m) => m.kind === 'conveyor');
+  const view = { w: 800, h: 600 };
+
+  const drillOff = fakeContext();
+  Renderer.draw(drillOff.ctx, frame({ state, camera: cameraOn(drillSpec), view }));
+  state.machines[drillSpec.id].status = 'working';
+  const drillOn = fakeContext();
+  Renderer.draw(drillOn.ctx, frame({ state, camera: cameraOn(drillSpec), view }));
+  assert.ok(drillOn.ops.stroke > drillOff.ops.stroke, 'a working drill throws spark strokes');
+  assert.ok(drillOn.ops.arc > drillOff.ops.arc, 'a working drill puffs dust arcs');
+
+  state.machines[drillSpec.id].status = 'off';
+  state.machines[drillSpec.id].broken = true;
+  state.machines[drillSpec.id].status = 'broken';
+  const drillBroken = fakeContext();
+  Renderer.draw(drillBroken.ctx, frame({ state, camera: cameraOn(drillSpec), view }));
+  assert.ok(drillBroken.ops.arc >= drillOff.ops.arc + 3, 'a broken machine emits smoke puffs');
+
+  // The conveyor only drifts motes while its belt actually runs.
+  const convOff = fakeContext();
+  Renderer.draw(convOff.ctx, frame({ state: R.freshState(), camera: cameraOn(convSpec), view }));
+  const convState = R.freshState();
+  convState.machines[convSpec.id].status = 'working';
+  const convOn = fakeContext();
+  Renderer.draw(convOn.ctx, frame({ state: convState, camera: cameraOn(convSpec), view }));
+  assert.ok(convOn.ops.arc > convOff.ops.arc, 'a running conveyor sheds dust motes');
+});
+
+test('low quality and reduced motion silence the particle pass but keep the machines', () => {
+  const state = R.freshState();
+  const drillSpec = M.MAP.machines.find((m) => m.kind === 'drill');
+  state.machines[drillSpec.id].status = 'working';
+  const view = { w: 800, h: 600 };
+  const fx = fakeContext();
+  Renderer.draw(fx.ctx, frame({ state, camera: cameraOn(drillSpec), view }));
+  const calm = fakeContext();
+  Renderer.draw(calm.ctx, frame({ state, camera: cameraOn(drillSpec), view, quality: 'low', reduced: true }));
+  assert.ok(fx.ops.arc > calm.ops.arc, 'particles are ambient work that low quality skips');
+  assert.ok(calm.ops.fillRect > 0, 'the machine body itself still paints');
+});
+
+test('crew workers wear their role: tint band plus a tool glyph while working', () => {
+  const state = R.freshState();
+  const view = { w: 900, h: 600 };
+  const crewIds = Object.keys(state.crew);
+  assert.ok(crewIds.length >= 4, 'the map ships a full crew');
+  // Park the camera on the crew spawn cluster.
+  const xs = crewIds.map((id) => state.crew[id].x);
+  const cam = { x: Math.min(...xs) - 120, y: Math.max(0, Math.min(...crewIds.map((id) => state.crew[id].y)) - 160) };
+
+  const idle = fakeContext();
+  Renderer.draw(idle.ctx, frame({ state, camera: cam, view }));
+  for (const id of crewIds) { state.crew[id].status = 'working'; state.crew[id].role = ['miner', 'hauler', 'operator', 'mechanic'][crewIds.indexOf(id) % 4]; }
+  const working = fakeContext();
+  Renderer.draw(working.ctx, frame({ state, camera: cam, view }));
+  assert.ok(working.ops.fillRect > idle.ops.fillRect, 'working tools paint extra marks');
+  assert.ok(working.ops.arc >= idle.ops.arc, 'status rings stay colour-coded per role state');
+
+  // Every supported role renders without throwing, including an unknown fallback.
+  for (const role of ['miner', 'hauler', 'operator', 'mechanic', 'unknown-role']) {
+    const probe = R.freshState();
+    probe.crew[crewIds[0]].status = 'working';
+    probe.crew[crewIds[0]].role = role;
+    assert.doesNotThrow(() => Renderer.draw(fakeContext().ctx, frame({ state: probe, camera: cam, view })));
+  }
+});
+
+test('the foreground lip and vignette are screen-space depth, skipped on low quality', () => {
+  const view = { w: 800, h: 600 };
+  const high = fakeContext();
+  Renderer.draw(high.ctx, frame({ view }));
+  const low = fakeContext();
+  Renderer.draw(low.ctx, frame({ view, quality: 'low' }));
+  // The foreground silhouette is a run of lineTo teeth plus fills; low quality skips it.
+  assert.ok(high.ops.lineTo > low.ops.lineTo, 'the foreground lip paints extra silhouette geometry at high quality');
+  assert.ok(high.ops.fillRect >= low.ops.fillRect, 'the vignette and lip rim add screen-space fills');
+});

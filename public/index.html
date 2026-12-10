@@ -16,20 +16,20 @@
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <!-- Compiled local utilities: the Mini App must not depend on a CSS CDN. -->
   <link rel="stylesheet" href="/game.css?v=2">
-  <link rel="stylesheet" href="/app-shell.css?v=3">
+  <link rel="stylesheet" href="/app-shell.css?v=4">
   <!-- أنماط مشهد منجم المنصّة (اللعبة الجانبية) — مكتفية ذاتياً بلا CDN أو خطوط خارجية -->
   <link rel="stylesheet" href="/platform.css?v=27">
   <!-- تبويب التعدين التفاعلي (النقر السريع): أنماط ذاتية، عرض فقط -->
   <link rel="stylesheet" href="/cave.css?v=1">
   <link rel="stylesheet" href="/station.css?v=6" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="/clicker.css?v=34">
+  <link rel="stylesheet" href="/clicker.css?v=35">
   <link rel="stylesheet" href="/mine-hub-scene.css?v=2">
-  <link rel="stylesheet" href="/adventure/adventure.css?v=7">
+  <link rel="stylesheet" href="/adventure/adventure.css?v=9">
   <link rel="stylesheet" href="/mining-layout.css?v=2" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/deep-dig.css?v=5">
   <link rel="stylesheet" href="/guide.css?v=2" media="print" onload="this.media='all'">
   <!-- MineQuest responsive visual refresh — presentation-only overrides -->
-  <link rel="stylesheet" href="/ui-redesign.css?v=4">
+  <link rel="stylesheet" href="/ui-redesign.css?v=5">
   <!-- Arena visual polish — presentation only -->
   <link rel="stylesheet" href="/arena-polish.css?v=1" media="print" onload="this.media='all'">
   <!-- Platform gameplay UI polish — visual-only responsive controls and HUD -->
@@ -37,7 +37,7 @@
   <!-- Interface v2: consistent navigation, touch targets and responsive action buttons -->
   <link rel="stylesheet" href="/minequest-interface-v2.css?v=1">
   <!-- عالم التعدين الموسّع: ملء الشاشة، خرائط وأهداف قابلة للطي وطبقات كهف أعمق -->
-  <link rel="stylesheet" href="/mine-expedition.css?v=28" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/mine-expedition.css?v=30" media="print" onload="this.media='all'">
   <!-- تخطيط منجم المنصّة بلا تمرير: شريط علوي مدمج + HUD داخل الكانفاس + حالات Lobby/Live (عرض فقط) -->
   <link rel="stylesheet" href="/platform-layout.css?v=10">
   <!-- Lobby and arena showcase refresh — visual only -->
@@ -661,9 +661,19 @@
          مشهد حقيقي بحجم أكبر من الشاشة: كاميرا تتبع، تصادم، سلالم، مصعد، عروق خام ثابتة،
          عامل، حفارة وسير ناقل ومخزن. الشاشة الكلاسيكية (#ck-stage) تبقى محفوظة وتُفتح من
          زر «النمط الكلاسيكي»؛ الحالة كلها تأتي من StoneMineRules ولا تُعدَّل من العرض. -->
-    <div id="adv-scene" class="adv-scene" data-live="0" data-quality="high" hidden>
+    <div id="adv-scene" class="adv-scene" data-live="0" data-quality="high">
       <canvas id="adv-canvas" tabindex="0"
         aria-label="عالم منجم الحجر: تحرّك بالأسهم أو عصا التحكم، اقفز بالمسافة، احفر بزر الحفر، وتفاعل مع الآلات والعامل"></canvas>
+
+      <!-- المقطع الحي للمنجم: عرض عامودي (عمال/آلات/سلسلة إنتاج) فوق الكانفاس،
+           بياناته من MineHubWorld.deriveWorldState وتتحكم به public/index.html. -->
+      <div id="adv-hub" class="adv-hub-view" hidden>
+        <div class="adv-hub-head">
+          <span class="adv-hub-title"><b id="adv-hub-mine">المنجم</b><small id="adv-hub-depth"></small></span>
+          <button id="adv-hub-close" class="adv-round adv-round--mini" type="button" aria-label="العودة إلى اللعب"><svg class="adv-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div id="adv-hub-host" class="adv-hub-host"></div>
+      </div>
 
       <!-- أعلى الشاشة: شريط مختصر بالمعلومات الأساسية (مثل الصورة المرجعية) -->
       <div class="adv-hud adv-hud--top adv-hud--compact">
@@ -684,6 +694,7 @@
           </div>
           <div class="adv-top-actions-mini">
             <button id="adv-sound" class="adv-round adv-round--mini" type="button" aria-pressed="false" aria-label="كتم الصوت"><svg class="adv-icon adv-ico-on" aria-hidden="true"><use href="#i-sound"/></svg><svg class="adv-icon adv-ico-off" aria-hidden="true"><use href="#i-muted"/></svg></button>
+            <button id="adv-mode-toggle" class="adv-round adv-round--mini adv-round--mode" type="button" aria-label="التبديل إلى الوضع الكلاسيكي"><svg class="adv-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></button>
             <button id="adv-menu" class="adv-round adv-round--mini" type="button" aria-label="القائمة"><svg class="adv-icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
           </div>
         </div>
@@ -729,6 +740,7 @@
           <button id="adv-btn-yard" class="adv-round" type="button" aria-label="ساحة الآلات — شراء وترقية وصيانة"><svg class="adv-icon" aria-hidden="true"><use href="#i-rig"/></svg><span class="adv-badge" id="yard-badge" hidden></span></button>
           <button id="adv-btn-chain" class="adv-round" type="button" aria-label="خط الإنتاج — استلام وبيع السبائك وتسليم الخام"><svg class="adv-icon" aria-hidden="true"><use href="#i-flame"/></svg><span class="adv-badge" id="chain-badge" hidden></span></button>
           <button id="adv-btn-map" class="adv-round" type="button" aria-label="خريطة المناجم — القوافل والسفر بين المناجم الستة"><svg class="adv-icon" aria-hidden="true"><use href="#i-map"/></svg><span class="adv-badge" id="map-badge" hidden></span></button>
+          <button id="adv-btn-hub" class="adv-round adv-round--hub" type="button" aria-pressed="false" aria-label="المقطع الحي — عرض عمال المنجم وآلاته وسلسلة الإنتاج"><svg class="adv-icon" aria-hidden="true"><use href="#i-conveyor"/></svg></button>
           <button id="adv-btn-machine" class="adv-round" type="button" aria-label="تشغيل الآلة"><svg class="adv-icon" aria-hidden="true"><use href="#i-drill"/></svg></button>
           <button id="adv-btn-lift" class="adv-round" type="button" aria-label="نداء المصعد"><svg class="adv-icon" aria-hidden="true"><use href="#i-dive"/></svg></button>
           <button id="adv-btn-cart" class="adv-round" type="button" aria-label="نداء العربة"><svg class="adv-icon" aria-hidden="true"><use href="#i-cart"/></svg></button>
@@ -990,7 +1002,7 @@
       </div>
     </div>
 
-    <div id="ck-stage" class="ck-stage" data-boost="0" data-frenzy="0" data-fresh="1">
+    <div id="ck-stage" class="ck-stage" data-boost="0" data-frenzy="0" data-fresh="1" hidden>
       <div class="ck-screen-title">
         <span class="ck-screen-title-icon"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></span>
         <span><b>منجم الأعماق المتقدمة</b><small>استكشف المناجم واجمع الخامات</small></span>
@@ -999,6 +1011,7 @@
         <svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg>
         <span>عالم المنجم</span>
       </button>
+      <button id="adv-mode-toggle-classic" type="button" class="ck-mode-toggle" aria-label="التبديل إلى الوضع المتقدم"><svg class="ui-icon" aria-hidden="true"><use href="#i-pickaxe"/></svg></button>
       <div class="ck-ambience" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <!-- ميداليات الترقية (تُبنى من clicker-fx.js): حلقة التقدّم = رصيدك ÷ سعر الترقية، وتخضرّ مع سهم حين تتاح -->
       <div id="ck-nodes" class="ck-nodes" role="group" aria-label="ترقيات التعدين"></div>
@@ -1865,7 +1878,7 @@
   <script src="/adventure/crystal-mine-rules.js?v=1"></script>
   <script src="/adventure/lava-mine-rules.js?v=1"></script>
   <script src="/adventure/legendary-mine-rules.js?v=1"></script>
-  <script src="/adventure/adventure-renderer.js?v=4"></script>
+  <script src="/adventure/adventure-renderer.js?v=5"></script>
   <script src="/adventure/adventure-scene.js?v=7"></script>
   <script src="/mine-world.js?v=5"></script>
   <script src="/mine-route-store.js?v=2"></script>
@@ -2921,7 +2934,10 @@
       const prodStock = state.sync?.prod && typeof state.sync.prod === 'object' ? state.sync.prod : null;
       const stockTotal = (stock) => (stock && typeof stock === 'object' ? Object.values(stock).reduce((a, b) => a + Math.max(0, Math.floor(Number(b) || 0)), 0) : 0);
       const hubChain = prodStock ? { pit: stockTotal(prodStock.pit), staging: stockTotal(prodStock.staging), store: stockTotal(prodStock.store), ingots: stockTotal(prodStock.ingots) } : null;
-      window.DigSite?.setHubCrew?.({ bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot, workers: crewWorkers, machines: yardMachines, roster: hubRoster, fleetDetail: hubFleetDetail, chain: hubChain });
+      // نفس المغذّي للمشهدين: dig-site (الكلاسيكي) ومقطع adv-scene الحي — مصدر واحد للحقيقة
+      const hubCrewFeed = { bot: state.owned && state.owned.bot, rig: state.owned && state.owned.rig, robot: state.equipment && state.equipment.robot, workers: crewWorkers, machines: yardMachines, roster: hubRoster, fleetDetail: hubFleetDetail, chain: hubChain };
+      window.DigSite?.setHubCrew?.(hubCrewFeed);
+      window.AdvMineHub?.setCrew?.(hubCrewFeed);
       window.AdvMine?.scene?.refreshHud?.();
       window.Guide?.refresh?.();
     }
@@ -3296,8 +3312,12 @@
       window.MiningExpedition?.onTab?.(tabId); // M4: توقف حلقة الـ2Hz عند مغادرة تبويب المنجم
       // لا نشغّل العالم حين تكون الشاشة الكلاسيكية هي الظاهرة؛ المشهد يملك مستمع لوحة مفاتيح عاماً.
       const adventureVisible = document.getElementById('adv-scene')?.hidden === false;
-      if (tabId === 'mining' && adventureVisible) window.AdvMine?.scene?.show?.();
-      else window.AdvMine?.scene?.hide?.();
+      if (tabId === 'mining' && adventureVisible) {
+        // المقطع الحي يغطي الكانفاس: لا استئناف للمشهد تحته، فقط إحياء حركة العرض
+        if (window.AdvMineHub?.isOpen) window.AdvMineHub.syncLive?.();
+        else window.AdvMine?.scene?.show?.();
+      } else window.AdvMine?.scene?.hide?.();
+      window.AdvMineHub?.syncLive?.();
       if (tabId !== 'play') window.PlatformGame?.pause();
       if (tabId !== 'play' && adv.running && !adv.paused) setAdventurePaused(true);
       if (tabId === 'play') setTimeout(() => { resizeAdventureCanvas(); updateAdvUpgradesUI(); window.PlatformGame?.onShow?.(); }, 30);
@@ -3604,6 +3624,155 @@
         openMine: (id) => openMine(id || activeMine),
       };
       window.AdvMine = adv;
+
+      // تبديل الوضع: مشهد متقدم (افتراضي) أو مشهد كلاسيكي
+      function toggleMode() {
+        adv.classic = !adv.classic;
+        if (adv.classic) {
+          // التبديل إلى الوضع الكلاسيكي
+          sceneEl.hidden = true;
+          classicEl.hidden = false;
+          document.body.classList.add('ck-cave', 'ck-classic-mode');
+          document.body.classList.remove('ck-adv-mode');
+          currentWorld().scene?.hide();
+          if (hubViewOpen) setHubView(false);
+          window.DigSite?.onTab?.('mining');
+        } else {
+          // التبديل إلى المشهد المتقدم
+          sceneEl.hidden = false;
+          classicEl.hidden = true;
+          document.body.classList.add('ck-cave', 'ck-adv-mode');
+          document.body.classList.remove('ck-classic-mode');
+          currentWorld().scene?.show();
+          window.AdvMine?.scene?.refreshHud?.();
+        }
+        // حفظ الاختيار
+        try {
+          localStorage.setItem('minequest.mine-mode', adv.classic ? 'classic' : 'advanced');
+        } catch (e) {}
+        haptic('light');
+      }
+
+      // استعادة الاختيار المحفوظ عند التحميل
+      function restoreMode() {
+        try {
+          const saved = localStorage.getItem('minequest.mine-mode');
+          adv.classic = saved === 'classic';
+          if (adv.classic) {
+            sceneEl.hidden = true;
+            classicEl.hidden = false;
+            document.body.classList.add('ck-cave', 'ck-classic-mode');
+            document.body.classList.remove('ck-adv-mode');
+          } else {
+            sceneEl.hidden = false;
+            classicEl.hidden = true;
+            document.body.classList.add('ck-cave', 'ck-adv-mode');
+            document.body.classList.remove('ck-classic-mode');
+          }
+        } catch (e) {}
+      }
+
+      // ربط أزرار التبديل
+      document.getElementById('adv-mode-toggle')?.addEventListener('click', toggleMode);
+      document.getElementById('adv-mode-toggle-classic')?.addEventListener('click', toggleMode);
+
+      // استعادة الوضع عند التحميل
+      restoreMode();
+
+      // ===== المقطع الحي: عرض عامودي للعمال والآلات وسلسلة الإنتاج فوق الكانفاس =====
+      // طبقة عرض فقط: MineHubScene يرسم ما تشتقه MineHubWorld.deriveWorldState من
+      // نفس بيانات الطاقم/الأسطول/السلسلة التي تغذّي DigSite.setHubCrew — بلا منطق موازٍ.
+      const hubLayer = document.getElementById('adv-hub');
+      const hubHost = document.getElementById('adv-hub-host');
+      const hubMineEl = document.getElementById('adv-hub-mine');
+      const hubDepthEl = document.getElementById('adv-hub-depth');
+      let hubScene = null;
+      let hubCrewFeed = null;
+      let hubViewOpen = false;
+      const hubMines = () => (window.MineWorld && Array.isArray(window.MineWorld.MINES) ? window.MineWorld.MINES : []);
+      const mineIndexOf = (id) => {
+        const i = hubMines().findIndex((m) => m && m.id === id);
+        return i < 0 ? 0 : i;
+      };
+      const mineDepthText = (id) => {
+        const m = hubMines()[mineIndexOf(id)];
+        return m ? String(m.depth || '') : '';
+      };
+      try {
+        if (window.MineHubScene && hubHost && typeof window.MineHubScene.create === 'function') {
+          hubScene = window.MineHubScene.create({});
+          hubScene.mount(hubHost);
+        }
+      } catch (e) { hubScene = null; }
+
+      function hubPlan() {
+        if (!window.MineHubWorld || typeof window.MineHubWorld.deriveWorldState !== 'function') return null;
+        return window.MineHubWorld.deriveWorldState({
+          mineIndex: mineIndexOf(activeMine),
+          floor: 'lower', mode: 'mine', breaks: 0,
+          mines: window.MineWorld && window.MineWorld.MINES,
+          machinery: {},
+          crew: hubCrewFeed || {},
+          reducedMotion: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+          quality: sceneEl && sceneEl.dataset && sceneEl.dataset.quality === 'low' ? 'low' : 'high',
+        });
+      }
+      function pushHub() {
+        if (!hubScene || typeof hubScene.update !== 'function') return;
+        let plan = null;
+        try { plan = hubPlan(); } catch (e) { plan = null; }
+        if (!plan) return;
+        try { hubScene.update(plan); } catch (e) { /* العرض لا يكسر اللعب */ }
+      }
+      function hubLive(live) {
+        if (!hubScene || typeof hubScene.setLive !== 'function') return;
+        try { hubScene.setLive(live); } catch (e) { /* زينة */ }
+      }
+      function syncHubChrome() {
+        if (hubMineEl) hubMineEl.textContent = currentWorld().label || '';
+        if (hubDepthEl) hubDepthEl.textContent = mineDepthText(activeMine);
+      }
+      function setHubView(open) {
+        if (!hubScene || !hubLayer) return false;
+        hubViewOpen = !!open;
+        hubLayer.hidden = !hubViewOpen;
+        if (sceneEl) sceneEl.dataset.view = hubViewOpen ? 'hub' : '';
+        const btn = document.getElementById('adv-btn-hub');
+        if (btn) btn.setAttribute('aria-pressed', hubViewOpen ? 'true' : 'false');
+        if (hubViewOpen) {
+          currentWorld().scene?.pause();
+          syncHubChrome();
+          pushHub();
+          hubLive(true);
+          haptic('light');
+        } else {
+          hubLive(false);
+          if (!sceneEl.hidden && document.getElementById('tab-mining')?.classList.contains('active')) {
+            currentWorld().scene?.show();
+          }
+        }
+        return true;
+      }
+      window.AdvMineHub = {
+        setCrew(feed) {
+          if (!feed || typeof feed !== 'object') return false;
+          hubCrewFeed = feed;
+          if (hubViewOpen) pushHub();
+          return true;
+        },
+        open: () => setHubView(true),
+        close: () => setHubView(false),
+        syncLive: () => hubLive(hubViewOpen && !document.hidden && document.getElementById('tab-mining')?.classList.contains('active')),
+        get isOpen() { return hubViewOpen; },
+      };
+      document.getElementById('adv-btn-hub')?.addEventListener('click', () => setHubView(!hubViewOpen));
+      document.getElementById('adv-hub-close')?.addEventListener('click', () => setHubView(false));
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !hubViewOpen) return;
+        if (sceneEl && sceneEl.querySelector('.adv-sheet:not([hidden]), .adv-world-sheet:not([hidden])')) return;
+        e.preventDefault();
+        setHubView(false);
+      });
 
       const post = async (world, route, body) => {
         const response = await fetch(`/api/adventure/${world.endpoint}/${route}`, {
@@ -4057,6 +4226,10 @@
         updateWorldChrome(target);
         mountWorld(target);
         target.scene?.show();
+        // المقطع الحي يتبع المنجم الجديد: نفسderiveWorldState بمؤشر المنجم المحدّث
+        syncHubChrome();
+        pushHub();
+        if (hubViewOpen) target.scene?.pause();
         await begin(target);
         haptic('light');
         return true;
@@ -4091,6 +4264,10 @@
         adv.classic = false;
         updateWorldChrome(target);
         target.scene?.show();
+        if (hubViewOpen) {
+          target.scene?.pause();
+          pushHub();
+        }
         const opened = await begin(target);
         if (opened) haptic('light');
         return opened;
@@ -4104,13 +4281,18 @@
 
       // Leaving the tab or hiding the page must not lose the last few seconds of work.
       document.addEventListener('visibilitychange', () => {
+        window.AdvMineHub?.syncLive?.();
         if (document.hidden) currentWorld().scene?.flush();
-        else if (!sceneEl.hidden && document.getElementById('tab-mining')?.classList.contains('active')) currentWorld().scene?.show();
+        else if (!sceneEl.hidden && document.getElementById('tab-mining')?.classList.contains('active')) {
+          if (hubViewOpen) hubLive(true);
+          else currentWorld().scene?.show();
+        }
       });
       window.addEventListener('beforeunload', () => { currentWorld().scene?.flush(); });
-      // The classic view stays the default until the player opens a mine.
-      sceneEl.hidden = true;
-      classicEl.hidden = false;
+      // The advanced view is the default; classic view is preserved as an alternative.
+      sceneEl.hidden = false;
+      classicEl.hidden = true;
+      document.body.classList.add('ck-cave', 'ck-adv-mode');
     })();
     // المرشد (عرض فقط): يقرأ state ولا يكتب ذهباً ولا عمليات؛ يبدأ بعد اعتماد حالة الخادم كي لا يبدو اللاعب القديم جديداً
     window.Guide?.init({

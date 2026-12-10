@@ -148,13 +148,13 @@ test('expanded mining shell is wired, responsive and focusable', () => {
     'the balance and sound controls stay in the fixed toolbar');
   assert.match(css, /body\.ck-cave #energy-container \{[^}]*position: fixed;/s,
     'energy is a separate fixed HUD panel');
-  assert.match(css, /body\.ck-cave \.bottom-nav \{[^}]*position: fixed;[^}]*top: 8px;/s,
-    'navigation remains in the upper fixed toolbar');
-  assert.match(css, /body\.ck-cave #ck-stage \.ck-nodes \{[^}]*position: absolute;[^}]*top: 67px;/s,
-    'the medals are anchored below the toolbar rather than taking a flow row');
+  assert.match(css, /body\.ck-cave \.bottom-nav \{[^}]*position: relative;[^}]*align-self: center;/s,
+    'navigation remains in the flow layout for advanced scene compatibility');
+  assert.match(css, /body\.ck-cave \.ck-nodes \{[^}]*position: relative;[^}]*z-index: 3;/s,
+    'the medals are anchored in the flow layout for advanced scene compatibility');
   const mobileFlow = css.slice(css.lastIndexOf('/* Mobile cave flow'));
   assert.match(mobileFlow, /body\.ck-cave #ck-stage \.ck-nodes \{[^}]*margin-top: calc\(56px \+ env\(safe-area-inset-top, 0px\)\) !important;/s,
-    'the medal rail clears the fixed adventure launcher including the device safe-area inset');
+    'the medal rail clears the toolbar including the device safe-area inset for classic mode');
   const mobileField = css.slice(css.lastIndexOf('/* Restore a real portrait-phone flex field'));
   assert.match(mobileField, /@media\s*\(max-width:\s*520px\)\s*and\s*\(orientation:\s*portrait\)/);
   assert.match(mobileField, /body\.ck-cave #ck-stage \.ck-area \{[^}]*flex: 1 1 auto !important;[^}]*height: auto !important;[^}]*min-height: 220px !important;/s,

@@ -9,10 +9,10 @@ const digSite = fs.readFileSync(path.join(root, 'public/dig-site.js'), 'utf8');
 const styles = fs.readFileSync(path.join(root, 'public/clicker.css'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 
-test('classic mining stays visible while the adventure world is an explicit switch', () => {
-  assert.match(page, /<div id="adv-scene"[^>]* hidden>/);
-  assert.match(page, /<div id="ck-stage"[^>]*>/);
-  assert.doesNotMatch(page.slice(page.indexOf('<div id="ck-stage"'), page.indexOf('<div id="ck-stage"') + 180), /hidden/);
+test('advanced mining scene is the default with classic mode as alternative', () => {
+  assert.match(page, /<div id="adv-scene"[^>]*>/);
+  assert.doesNotMatch(page.match(/<div id="adv-scene"[^>]*>/)[0], /hidden/);
+  assert.match(page, /<div id="ck-stage"[^>]* hidden>/);
   const adventureEntry = page.match(/<button id="adv-open"[^>]*>([\s\S]*?)<\/button>/);
   assert.ok(adventureEntry, 'the adventure entry is a real button');
   assert.match(adventureEntry[1], /<span>عالم المنجم<\/span>/, 'the button keeps its visible Arabic label inside the icon/text wrapper');
@@ -20,6 +20,11 @@ test('classic mining stays visible while the adventure world is an explicit swit
   assert.match(page, /headers:\s*authHeaders\(\)/, 'adventure mine requests carry authenticated headers');
   assert.match(page, /classicEl\.hidden = true;\s*sceneEl\.hidden = false;/);
   assert.match(page, /sceneEl\.hidden = true;\s*classicEl\.hidden = false;/);
+  // Mode toggle buttons exist in both scenes
+  assert.match(page, /id="adv-mode-toggle"/);
+  assert.match(page, /id="adv-mode-toggle-classic"/);
+  // localStorage key for mode persistence
+  assert.match(page, /localStorage\.setItem\('minequest\.mine-mode'/);
 });
 
 test('the simplified screen ships no mini overland landscape and no route rail inside #ck-stage', () => {

@@ -22,7 +22,10 @@ test('page wiring: the world modules load before the dig site and the stylesheet
 });
 
 test('page wiring: the crew badge feeds the living scene from the real owned state (display only)', () => {
-  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(\{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers, machines: yardMachines, roster: hubRoster, fleetDetail: hubFleetDetail, chain: hubChain \}\);/);
+  // بيانات الطاقم تُبنى مرة واحدة (hubCrewFeed) وتغذّي المشهد الكلاسيكي ومقطع adv-scene الحي معاً
+  assert.match(html, /const hubCrewFeed = \{ bot: state\.owned && state\.owned\.bot, rig: state\.owned && state\.owned\.rig, robot: state\.equipment && state\.equipment\.robot, workers: crewWorkers, machines: yardMachines, roster: hubRoster, fleetDetail: hubFleetDetail, chain: hubChain \};/);
+  assert.match(html, /window\.DigSite\?\.setHubCrew\?\.\(hubCrewFeed\);/);
+  assert.match(html, /window\.AdvMineHub\?\.setCrew\?\.\(hubCrewFeed\);/, 'the same feed drives the advanced-scene hub view');
   const syncIdx = html.indexOf('window.ClickerFX?.sync({');
   const crewIdx = html.indexOf('setHubCrew');
   assert.ok(syncIdx > 0 && crewIdx > syncIdx, 'the crew feeds arrive with the regular UI refresh');
@@ -99,7 +102,7 @@ test('phase 2 floor navigation: the climb button, the shaft highlight and the ca
   assert.match(dig, /traversal\.climbing \? \(traversal\.ladder \? 'ladder' : 'lift'\) : ''/, 'the shaft in use comes from the traversal result');
   assert.match(dig, /function hubClimb\(kind\) \{[\s\S]*?hubScene\.setClimb\(kind\);/, 'climb changes push to the scene');
   assert.match(dig, /climbHold, stick:/, 'inspect exposes the hold for the browser tests');
-  assert.match(dig, /climbHold = false;\n {4}pendingShow = 0;/, 'a halt releases the climb hold with every other input');
+  assert.match(dig, /climbHold = false;\r?\n {4}pendingShow = 0;/, 'a halt releases the climb hold with every other input');
   // المشهد: setClimb يوسم البئر المشغول
   const scene = read('public', 'mine-hub-scene.js');
   assert.match(scene, /function setClimb\(kind\) \{[\s\S]*?ds\.climbing = k \? '1' : '0';[\s\S]*?ds\.shaft = k;/, 'setClimb marks the shaft in use');

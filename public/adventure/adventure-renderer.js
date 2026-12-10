@@ -215,7 +215,9 @@
     // ---- machines ----
     for (const spec of P.MAP.machines) {
       if (!visible({ x: spec.x, y: spec.y - spec.h, w: spec.w, h: spec.h }, cam, w, h)) continue;
-      drawMachine(ctx, spec, state && state.machines ? state.machines[spec.id] : null, assets, t, reduced);
+      const machine = state && state.machines ? state.machines[spec.id] : null;
+      drawMachine(ctx, spec, machine, assets, t, reduced);
+      drawMachineFx(ctx, spec, machine, t, reduced, q);
     }
 
     // ---- veins ----
@@ -271,6 +273,19 @@
 
     ctx.restore();
 
+    // ---- foreground depth: a dark cave lip along the bottom edge, parallaxing
+    // against the camera so the play field reads as a space inside the rock ----
+    drawForeground(ctx, cam, w, h, q);
+
+    // ---- vignette: keeps the eye on the miner and sells the lamp-lit depth ----
+    if (q !== 'low') {
+      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.78);
+      vg.addColorStop(0, 'rgba(5, 3, 12, 0)');
+      vg.addColorStop(1, 'rgba(5, 3, 12, .42)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     // ---- mission / progress overlay drawn in screen space ----
     if (frame.hint) drawHint(ctx, frame.hint, w, h, reduced);
   }
@@ -304,6 +319,40 @@
       ctx.lineTo(x - cam.x + sway, y - cam.y - 8);
       ctx.stroke();
     }
+  }
+
+  /**
+   * Foreground cave lip: a row of dark rock teeth along the bottom edge of the screen.
+   * It parallaxes opposite to the world (0.35x) so it reads as the near wall of the
+   * chamber the miner is inside — pure screen-space, deterministic teeth, no state.
+   */
+  function drawForeground(ctx, cam, w, h, q) {
+    if (q === 'low') return;
+    const span = 150;
+    const off = (cam.x * 0.35) % span;
+    const base = h + 4;
+    ctx.fillStyle = 'rgba(7, 4, 14, .62)';
+    ctx.beginPath();
+    ctx.moveTo(-off - span, base);
+    let i = 0;
+    for (let x = -off - span; x < w + span; x += span, i++) {
+      // Deterministic tooth shape per column — same trick as makeBackdrop's seeded rand.
+      const r1 = ((i * 2654435761) >>> 0) / 4294967296;
+      const r2 = ((i * 2246822519) >>> 0) / 4294967296;
+      const peak = h - (26 + r1 * 54);
+      const cx = x + span * (0.3 + r2 * 0.4);
+      ctx.lineTo(cx - span * 0.34, base);
+      ctx.lineTo(cx, peak);
+      ctx.lineTo(cx + span * 0.34, base);
+    }
+    ctx.lineTo(w + span, base);
+    ctx.lineTo(w + span, h + 4);
+    ctx.lineTo(-off - span, h + 4);
+    ctx.closePath();
+    ctx.fill();
+    // A faint warm rim on the lip catches the lamps from below.
+    ctx.fillStyle = 'rgba(255, 207, 107, .05)';
+    ctx.fillRect(0, h - 3, w, 3);
   }
 
   function drawPlatform(ctx, box, t, reduced) {
@@ -1038,6 +1087,85 @@
     }
   }
 
+  /**
+   * Ambient machine particles — deterministic functions of (t, seed): no pools, no
+   * allocation, nothing survives a mine switch. Each effect mirrors the machine's
+   * authoritative status: sparks/dust only while working, smoke only while broken.
+   */
+  function drawMachineFx(ctx, spec, machine, t, reduced, q) {
+    if (!machine || q === 'low') return;
+    const cx = spec.x + spec.w / 2;
+    const top = spec.y - spec.h;
+    if (machine.broken || machine.status === 'broken') {
+      // Grey smoke puffs climbing off the housing plus an occasional electrical flicker.
+      for (let i = 0; i < 3; i++) {
+        const ph = ((t / 1700) + i * 0.37) % 1;
+        const px = cx + Math.sin(i * 12.9 + t / 2400) * 7 + ph * 5;
+        const py = top - 8 - ph * 44;
+        const r = 5 + ph * 13;
+        ctx.fillStyle = `rgba(126, 120, 134, ${0.30 * (1 - ph)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (!reduced && Math.sin(t / 90) + Math.sin(t / 47 + 1.3) > 1.35) {
+        ctx.strokeStyle = 'rgba(255, 220, 120, .9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, top - 26);
+        ctx.lineTo(cx + 3, top - 14);
+        ctx.lineTo(cx - 2, top - 14);
+        ctx.lineTo(cx + 5, top - 2);
+        ctx.stroke();
+      }
+      return;
+    }
+    if (machine.status !== 'working' || reduced) return;
+    if (spec.kind === 'drill') {
+      // Hot sparks off the bit plus a dust ring where it bites the face.
+      const bx = cx;
+      const by = top - 22;
+      for (let i = 0; i < 4; i++) {
+        const ph = ((t / 620) + i * 0.29) % 1;
+        const dir = (i % 2 ? 1 : -1) * (0.5 + ((i * 37) % 10) / 14);
+        const px = bx + dir * ph * 26;
+        const py = by - ph * ph * 30;
+        ctx.strokeStyle = `rgba(255, ${190 + Math.floor(60 * (1 - ph))}, 90, ${1 - ph})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - dir * 7, py + 5);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 2; i++) {
+        const ph = ((t / 1100) + i * 0.5) % 1;
+        const r = 6 + ph * 16;
+        ctx.fillStyle = `rgba(160, 150, 170, ${0.28 * (1 - ph)})`;
+        ctx.beginPath();
+        ctx.arc(bx + (i ? 8 : -8), by + 4 - ph * 10, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spec.kind === 'conveyor') {
+      // Ore dust drifting off the moving belt.
+      for (let i = 0; i < 3; i++) {
+        const ph = ((t / 1300) + i * 0.41) % 1;
+        const px = spec.x + 14 + ((i * 53 + t / 14) % Math.max(40, spec.w - 30));
+        const py = spec.y - 12 - ph * 26;
+        ctx.fillStyle = `rgba(190, 180, 200, ${0.30 * (1 - ph)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.4 + ph * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spec.kind === 'cart' && machine.cargo > 0) {
+      // A faint dust trail behind a loaded cart.
+      const ph = (t / 900) % 1;
+      ctx.fillStyle = `rgba(170, 160, 180, ${0.22 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(spec.x - 6 - ph * 18, spec.y - 6, 4 + ph * 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   /** The charging pad on the service deck: a glowing floor plate with a pylon. */
   function drawRobotDock(ctx, dock, t, reduced) {
     const { x, y, w } = dock;
@@ -1134,46 +1262,95 @@
       ctx.lineTo(x + 5, by - 7);
       ctx.stroke();
     }
+    // Work sparks at the tool head while the bot is on a job — same deterministic
+    // (t, seed) grammar as the machine particles, so nothing is allocated.
+    if (robot.status === 'working' && !reduced) {
+      for (let i = 0; i < 2; i++) {
+        const ph = ((t / 480) + i * 0.5 + seed * 0.001) % 1;
+        const sx = x + 8 + ph * 14;
+        const sy = by - 12 - ph * 10;
+        ctx.strokeStyle = `rgba(160, 240, 255, ${1 - ph})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 5, sy + 4);
+        ctx.stroke();
+      }
+    }
   }
+
+  // Crew roles come from the rules (miner/hauler/operator/mechanic per mine); the
+  // renderer only dresses them — tint + a small tool glyph, never a new state.
+  const ROLE_TINT = Object.freeze({
+    miner: '#4b7fb5', hauler: '#3f8f5f', operator: '#7a5fb5', mechanic: '#b5793f',
+  });
 
   function drawWorker(ctx, worker, id, assets, t, reduced) {
     const sprite = assets && assets.get ? assets.get('rig') : null;
     const x = worker.x;
     const y = worker.y;
+    const role = worker.role || 'miner';
     // Shadow.
     ctx.fillStyle = 'rgba(0, 0, 0, .35)';
     ctx.beginPath();
     ctx.ellipse(x, y, 14, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    const bob = worker.status === 'walking' && !reduced ? Math.abs(Math.sin(t / 160)) * 3 : 0;
+    const walking = worker.status === 'walking' || worker.status === 'returning';
+    const bob = walking && !reduced ? Math.abs(Math.sin(t / 160)) * 3 : 0;
     if (sprite) {
       drawImage(ctx, sprite, 0, 0, sprite.width, sprite.height, x - 17, y - 46 - bob, 34, 46);
+      // Role tint band on the helmet so four workers never read as clones.
+      ctx.fillStyle = ROLE_TINT[role] || ROLE_TINT.miner;
+      ctx.fillRect(x - 8, y - 45 - bob, 16, 4);
     } else {
-      ctx.fillStyle = '#4b7fb5';
+      ctx.fillStyle = ROLE_TINT[role] || ROLE_TINT.miner;
       ctx.fillRect(x - 9, y - 38 - bob, 18, 30);
       ctx.fillStyle = '#f2c050';
       ctx.beginPath();
       ctx.arc(x, y - 44 - bob, 9, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Role tool while working: pickaxe for the miner, crate for the hauler,
+    // console glow for the operator, wrench for the mechanic.
+    if (worker.status === 'working' && !reduced) {
+      const swing = Math.sin(t / 140) * 0.9;
+      ctx.strokeStyle = '#c9d4e4';
+      ctx.lineWidth = 4;
+      if (role === 'hauler') {
+        // A sack riding the shoulder, bobbing with the walk cycle.
+        ctx.fillStyle = '#8a6a3f';
+        ctx.fillRect(x + 6, y - 40 - bob, 12, 10);
+        ctx.strokeStyle = '#5d4526';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 6, y - 40 - bob, 12, 10);
+      } else if (role === 'operator') {
+        // Console pips blink beside the worker.
+        const lit = Math.floor(t / 300) % 2 === 0;
+        ctx.fillStyle = lit ? PALETTE.crystal : 'rgba(94,231,255,.3)';
+        ctx.fillRect(x - 18, y - 34, 5, 5);
+        ctx.fillRect(x - 18, y - 26, 5, 5);
+      } else if (role === 'mechanic') {
+        // Wrench arc over the shoulder.
+        ctx.beginPath();
+        ctx.arc(x - 6, y - 34, 9, -2.4 + swing * 0.4, -0.6 + swing * 0.4);
+        ctx.stroke();
+      } else {
+        // Miner pickaxe swing.
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y - 30);
+        ctx.lineTo(x + 8 + Math.cos(-0.9 + swing) * 20, y - 30 + Math.sin(-0.9 + swing) * 20);
+        ctx.stroke();
+      }
+    }
     // Status ring: colour-coded without text.
     const tone = worker.status === 'working' ? PALETTE.crystal
-      : worker.status === 'walking' ? PALETTE.gold
+      : walking ? PALETTE.gold
         : worker.status === 'blocked' ? '#ff6b6b' : 'rgba(200, 210, 230, .7)';
     ctx.strokeStyle = tone;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(x, y - 56 - bob, 6, 0, Math.PI * 2);
     ctx.stroke();
-    if (worker.status === 'working' && !reduced) {
-      const swing = Math.sin(t / 140) * 0.9;
-      ctx.strokeStyle = '#c9d4e4';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(x + 8, y - 30);
-      ctx.lineTo(x + 8 + Math.cos(-0.9 + swing) * 20, y - 30 + Math.sin(-0.9 + swing) * 20);
-      ctx.stroke();
-    }
     void id;
   }
 
@@ -1226,6 +1403,21 @@
       ctx.beginPath();
       ctx.arc(x + p.facing * 14, y - 26, 20, angle - 0.5, angle + 0.5);
       ctx.stroke();
+      // Ore chips crumble off the face while the swing runs — each chip is a pure
+      // function of (t, seed) so the debris flows smoothly and costs nothing.
+      if (!reduced) {
+        for (let i = 0; i < 4; i++) {
+          const life = ((t / 420) + i * 0.27) % 1;
+          const seed = i * 61.7 + x * 0.01;
+          const dir = p.facing;
+          const vx = (Math.sin(seed) * 0.7 + dir * (0.7 + life * 0.8));
+          const vy = -(0.4 + Math.abs(Math.sin(seed * 1.7)) * 0.9) * (1 - life * 0.55);
+          const cx = x + dir * (20 + vx * 26);
+          const cy = y - 24 + vy * 30 * life + life * life * 34;
+          ctx.fillStyle = `rgba(214, 196, 170, ${(1 - life) * 0.85})`;
+          ctx.fillRect(cx - 2, cy - 2, 4, 4);
+        }
+      }
     }
   }
 
