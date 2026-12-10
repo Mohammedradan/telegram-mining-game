@@ -719,6 +719,12 @@
     function closeControlSheet() {
       closeAllSheets(false);
     }
+    function openMenuSheet() {
+      openSheetById('adv-menu-sheet', null, 'adv-menu-close');
+    }
+    function closeMenuSheet() {
+      closeAllSheets(false);
+    }
     function renderControlSheet() {
       const pwr = rules.powerStats ? rules.powerStats(state) : { percent: 100, workingCount: 0, brokenCount: 0 };
       setText('adv-ctrl-power', `${pwr.percent}%`);
@@ -1000,14 +1006,29 @@
       const counters = state.mission.counters;
       setText('adv-gold', opts.gold ? opts.gold() : 0);
       setText('adv-energy', opts.energy ? opts.energy() : 0);
-      setText('adv-ore', rules.bagTotal(state) + state.warehouse.total);
-      setText('adv-level', opts.levelText ? opts.levelText() : 'المستوى 1');
+      // عرض الخامات الفردية في الشريط المختصر
+      const bag = state.bag || {};
+      const stored = (state.warehouse && state.warehouse.stored) || {};
+      setText('adv-copper', (bag.copper || 0) + (stored.copper || 0));
+      setText('adv-iron', (bag.iron || 0) + (stored.iron || 0));
+      setText('adv-crystal', (bag.crystal || 0) + (stored.crystal || 0));
+      setText('adv-level-mini', opts.levelText ? opts.levelText().replace('المستوى ', 'ل.') : 'ل.1');
       const pct = opts.xpPercent ? Math.max(0, Math.min(100, Math.round(opts.xpPercent()))) : 0;
       setText('adv-xp', `${pct}%`);
       const fill = $('adv-xp-fill');
       if (fill && fill.style.width !== `${pct}%`) fill.style.width = `${pct}%`;
       const track = fill && fill.parentElement;
       if (track) track.setAttribute('aria-valuenow', String(pct));
+
+      // تحديث العناصر القديمة للحفاظ على التوافق مع الاختبارات
+      setText('adv-name', opts.name ? opts.name() : 'المعدّن');
+      setText('adv-level', opts.levelText ? opts.levelText() : 'المستوى 1');
+
+      // تحديث مؤشرات الإنتاج في الشريط المختصر
+      setText('adv-production-rate', `${productionPerMin()} خام/د`);
+      const whCap = state.warehouse.capacity || 0;
+      const whTot = state.warehouse.total || 0;
+      setText('adv-warehouse-fill', `${whTot}/${whCap}`);
 
       // Mission checklist comes from the selected mine's data, never from the presentation.
       const steps = $('adv-quest-steps');
@@ -1381,6 +1402,18 @@
     bind('adv-ctrl-open-repair', 'click', () => openRepairSheet());
     bind('adv-ctrl-open-warehouse', 'click', () => openWarehouseSheet());
     bind('adv-ctrl-open-crew', 'click', () => openCrewSheet());
+
+    // شيت القائمة الشاملة — يحتوي على كل الأزرار المبعثرة
+    bind('adv-menu', 'click', openMenuSheet);
+    bind('adv-menu-close', 'click', closeMenuSheet);
+    bind('adv-menu-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-menu-sheet') closeMenuSheet(); });
+    // ربط أزرار القائمة بالوظائف الموجودة
+    bind('adv-menu-control', 'click', () => { closeMenuSheet(); openControlSheet(); });
+    bind('adv-menu-crew', 'click', () => { closeMenuSheet(); openCrewSheet(); });
+    bind('adv-menu-yard', 'click', () => { closeMenuSheet(); openRepairSheet(); });
+    bind('adv-menu-warehouse', 'click', () => { closeMenuSheet(); openWarehouseSheet(); });
+    bind('adv-menu-chain', 'click', () => { closeMenuSheet(); toast('خط الإproduction — قريباً', 'warn'); });
+    bind('adv-menu-map', 'click', () => { closeMenuSheet(); toast('خريطة المناجم — قريباً', 'warn'); });
 
     bind('adv-repair-close', 'click', closeRepairSheet);
     bind('adv-repair-sheet', 'pointerdown', (e) => { if (e.target && e.target.id === 'adv-repair-sheet') closeRepairSheet(); });

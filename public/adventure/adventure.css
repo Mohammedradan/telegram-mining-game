@@ -79,6 +79,97 @@
   flex-wrap: nowrap;
   gap: 6px;
 }
+
+/* الشريط المختصر — مثل الصورة المرجعية */
+.adv-hud--compact {
+  flex-direction: column;
+  gap: 4px;
+}
+.adv-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+.adv-identity-mini {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 36px;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+}
+.adv-portrait-mini {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 2px solid rgba(244, 181, 42, .7);
+  background-image: url("/assets/cave/hero-sheet.webp?v=1");
+  background-size: 300% 200%;
+  background-position: 0 0;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, .5);
+}
+.adv-identity-mini-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.adv-identity-mini-text b {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-identity-mini-text small {
+  font-size: 9px;
+  color: var(--adv-ink-dim);
+}
+.adv-resources {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.adv-resources .adv-chip {
+  padding: 0 6px;
+  min-height: 32px;
+  font-size: 11px;
+}
+.adv-resources .adv-icon {
+  width: 14px;
+  height: 14px;
+}
+.adv-top-actions-mini {
+  display: flex;
+  gap: 4px;
+}
+.adv-round--mini {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+.adv-round--mini .adv-icon {
+  width: 16px;
+  height: 16px;
+}
+.adv-chip--copper { color: #e8a87c; }
+.adv-chip--copper .adv-icon { color: #e8a87c; }
+.adv-chip--iron { color: #c9b8b8; }
+.adv-chip--iron .adv-icon { color: #c9b8b8; }
+.adv-production-bar {
+  justify-content: flex-start;
+}
+.adv-chip--production { color: #94e8b8; }
+.adv-chip--production .adv-icon { color: #94e8b8; }
+.adv-chip--warehouse { color: #b8a8e8; }
+.adv-chip--warehouse .adv-icon { color: #b8a8e8; }
 .adv-identity {
   display: flex;
   align-items: center;
@@ -417,6 +508,46 @@
   justify-content: center;
   gap: 2px;
   width: 58px;
+}
+
+/* شيت القائمة الشاملة */
+.adv-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding: 10px;
+}
+.adv-menu-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  border: 2px solid rgba(244, 181, 42, .4);
+  background: rgba(20, 16, 36, .85);
+  color: var(--adv-ink);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color .15s, background .15s;
+}
+.adv-menu-card-btn:hover {
+  border-color: rgba(244, 181, 42, .8);
+  background: rgba(244, 181, 42, .15);
+}
+.adv-menu-card-btn .adv-icon {
+  width: 24px;
+  height: 24px;
+  color: #ffe98a;
+}
+.adv-menu-card-btn span {
+  font-size: 11px;
+  font-weight: 800;
+}
+.adv-menu-card-btn small {
+  font-size: 9px;
+  color: var(--adv-ink-dim);
+}
   height: 58px;
   min-width: 44px;
   min-height: 44px;
