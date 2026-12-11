@@ -157,6 +157,8 @@
 | 1365×768 | `[9,17,1347,46]` صفّ | `[1120,75,236,48]` | 0 |
 
 على 320px يُخفى نص الهوية ويبقى رمزها (المعرّف في الصفحة ويعمل) — الأزرار الخمسة لا تترك عرضاً للاسم.
+قياس الأزرار **بعد** فتح المشهد والضغط على «ابدأ» (لا قبله، حيث `#adv-scene` مخفي): الخمسة 46×46
+وقابلة للنقر (`elementFromPoint` يعيد محتوى الزر نفسه)، ونقرتان متتاليتان نجحتا **6/6 في 0.2s**.
 لقطات: `.shots/merged-{phone,small,desktop}.png` و`-manage.png`.
 
 ## 4.2) CI (GitHub Actions) — على HEAD `50d2b30`
@@ -164,12 +166,21 @@
   فحص الصياغة، 1574 اختبار وحدة، lint (0 أخطاء)، وكل مجموعات المتصفح
   (arena visual · coach · platform · clicker · deep-dive · worlds-and-bosses · guide · classic ·
   adventure-quests · Iron · Gold · Crystal · prestige) وتحقق PostgreSQL وWebSocket.
-- **تقلّب بيئي موثَّق**: الركض 48677510063 (`push` على **نفس** الـSHA) فشل في خطوة الكليكر عند
-  `waitForFunction` سطر 148 (انتظار فتح صندوق الكنز بعد النقر). محلياً نجح الاختبار **3/3**
-  بنفس الشيفرة، ويشترط البيئة `BROWSER_GPU=0`؛ بلا ذلك يبطؤ `requestAnimationFrame` في الحاوية
-  فينتهي المهلة. `main` نفسه (48415600237) فشل في نفس الخطوة سابقاً، ونجح في 48210943746.
-  الخلاصة: الفشل ليس من هذا الفرع؛ `mergeStateStatus=UNSTABLE` سببه هذا التقلّب لا كسر في الشيفرة
-  (‏`gh pr checks 170` = pass).
+- **التقلّب البيئي مُشخَّص تجريبياً** (وليس تخميناً):
+
+| التجربة | النتيجة |
+|---|---|
+| فرعي، `BROWSER_GPU=0` (بلا SwiftShader) | **3/3 نجاح** |
+| الأساس `a8c89ae` في worktree منفصل، `BROWSER_GPU=0` | **2/2 نجاح** |
+| فرعي، مسار SwiftShader (ما يشغّله CI) | فشل: `page.reload` عند `station-browser.cjs:57` أو `waitForFunction:148` |
+| الأساس `a8c89ae`، مسار SwiftShader | **فشل بنفس الأعراض** (`AssertionError: 4 swings/s` + `page.reload` timeout) |
+
+  الخلاصة: عيب مسار SwiftShader داخل الحاوية (`requestAnimationFrame` بطيء/معلَّق) موجود في الأساس
+  قبل هذا الفرع، ويظهر على تشغيلات `push` المتزامنة مع تشغيل `pull_request` (تنافس موارد).
+  سابقاً: `main` (48415600237) فشل في نفس الخطوة، ونجح في 48210943746. اختبار الكليكر نفسه
+  **غير معدَّل** في هذا الفرع (`git log a8c89ae..HEAD -- scripts/test-clicker-browser.cjs` = فارغ)،
+  و`station-browser.cjs` أيضاً غير معدَّل. `gh pr checks 170` = **pass**.
+  `mergeStateStatus=UNSTABLE` سببه الركض المكرر على `push` لا كسر شيفرة.
 - `npm run lint` في CI: 0 أخطاء. `npm test` في CI: ناجح.
 - **النشر لم يُتحقَّق منه** (لا يملك هذا الوكيل صلاحية نشر، ولا يجب أن يلمس إعدادات النشر)؛
   المصدر الوحيد للحالة هو CI. الفرق مهم: CI يبني ويختبر، والنشر إلى الاستضافة خطوة منفصلة.
