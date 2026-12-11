@@ -162,7 +162,9 @@
 لقطات محفوظة في المستودع: `docs/media/hud-phase-1/merged-{phone,small,desktop}.png` و`merged-phone-manage.png`.
 
 ## 4.2) CI (GitHub Actions) — على HEAD `50d2b30`
-- **آخر رأس `d4e508b`: الركض 48698677536 (`pull_request`): pass خلال 14m38s** — كل خطوات CI ناجحة
+- **الحالة النهائية على الرأس `1d81144`: `mergeStateStatus = CLEAN`** — ركضا `pull_request`
+  (48701066577، 16m2s) و`push` (48701058132) **كلاهما pass**، و`mergeable = MERGEABLE`.
+- **الرأس `d4e508b`: الركض 48698677536 (`pull_request`): pass خلال 14m38s** — كل خطوات CI ناجحة
   بما فيها clicker وdeep-dive وstation (التي فشلت على ركض `push` المتزامن). `gh pr checks 170` = pass.
 - **الركض 48677516569 (`pull_request` على `50d2b30`): pass خلال 19m53s** — كل الخطوات ناجحة:
   فحص الصياغة، 1574 اختبار وحدة، lint (0 أخطاء)، وكل مجموعات المتصفح
