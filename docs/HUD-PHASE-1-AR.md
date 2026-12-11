@@ -159,9 +159,11 @@
 على 320px يُخفى نص الهوية ويبقى رمزها (المعرّف في الصفحة ويعمل) — الأزرار الخمسة لا تترك عرضاً للاسم.
 قياس الأزرار **بعد** فتح المشهد والضغط على «ابدأ» (لا قبله، حيث `#adv-scene` مخفي): الخمسة 46×46
 وقابلة للنقر (`elementFromPoint` يعيد محتوى الزر نفسه)، ونقرتان متتاليتان نجحتا **6/6 في 0.2s**.
-لقطات: `.shots/merged-{phone,small,desktop}.png` و`-manage.png`.
+لقطات محفوظة في المستودع: `docs/media/hud-phase-1/merged-{phone,small,desktop}.png` و`merged-phone-manage.png`.
 
 ## 4.2) CI (GitHub Actions) — على HEAD `50d2b30`
+- **آخر رأس `d4e508b`: الركض 48698677536 (`pull_request`): pass خلال 14m38s** — كل خطوات CI ناجحة
+  بما فيها clicker وdeep-dive وstation (التي فشلت على ركض `push` المتزامن). `gh pr checks 170` = pass.
 - **الركض 48677516569 (`pull_request` على `50d2b30`): pass خلال 19m53s** — كل الخطوات ناجحة:
   فحص الصياغة، 1574 اختبار وحدة، lint (0 أخطاء)، وكل مجموعات المتصفح
   (arena visual · coach · platform · clicker · deep-dive · worlds-and-bosses · guide · classic ·
