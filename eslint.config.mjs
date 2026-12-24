@@ -28,7 +28,7 @@ const WRITABLE = new Set(['BOT_USERNAME', 'advStats', 'minesOpenFlag', 'minesOpe
 const pageGlobals = Object.fromEntries(PAGE_GLOBALS.map((n) => [n, WRITABLE.has(n) ? 'writable' : 'readonly']));
 
 export default [
-  { ignores: ['node_modules/**', 'data/**', 'coverage/**'] },
+  { ignores: ['node_modules/**', 'data/**', 'coverage/**', '.shots/**', '.cache/**'] },
   js.configs.recommended,
   {
     // تغطية واقعية بلا ضجيج: المتغيّرات غير المستعملة تحذّر (76 في الاختبارات القديمة)

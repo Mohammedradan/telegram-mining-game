@@ -49,10 +49,16 @@ test('adventure mine adapts safely across notched landscape, narrow 320px portra
   assert.match(adv, /--adv-left:\s*max\(8px,\s*env\(safe-area-inset-left,\s*0px\)\)/);
   assert.match(adv, /--adv-right:\s*max\(8px,\s*env\(safe-area-inset-right,\s*0px\)\)/);
   assert.match(adv, /\.adv-hud--top\s*\{[^}]*left:\s*var\(--adv-left\);[^}]*right:\s*var\(--adv-right\);/s);
-  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-hud--top\s*\{[^}]*flex-wrap:\s*wrap;/);
-  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-hud--left\s*\{[^}]*inset-block-start:\s*calc\(var\(--adv-top\)\s*\+\s*92px\);/);
-  assert.match(adv, /@media\s*\(max-width:\s*520px\)\s*and\s*\(max-height:\s*700px\)\s*\{[\s\S]*?\.adv-stack\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*44px\)/);
-  assert.match(adv, /@media\s*\(max-height:\s*520px\)\s*and\s*\(orientation:\s*landscape\)\s*\{[\s\S]*?\.adv-stack\s*\{[^}]*max-width:\s*152px;/);
+  // الهاتف: الشريط العلوي شبكة صفّين (هوية+أدوات / موارد) — لا صفّ واحد يُقصّ الأسماء.
+  assert.match(adv, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.adv-hud--top\s*\{[^}]*grid-template-areas:/);
+  // ارتفاع الشريط متغيّر واحد لكل ما يجلس تحته؛ لا رقم سحري مكرّر في كل كتلة.
+  assert.match(adv, /\.adv-scene\s*\{[^}]*--adv-topbar-h:\s*92px;/);
+  assert.match(adv, /\.adv-hud--left\s*\{[^}]*inset-block-start:\s*calc\(var\(--adv-top\)\s*\+\s*var\(--adv-topbar-h\)\);/);
+  assert.match(adv, /\.adv-hud--right\s*\{[^}]*inset-block-start:\s*calc\(var\(--adv-top\)\s*\+\s*var\(--adv-topbar-h\)\);/);
+  // في الأفق القصير يصغر المتغيّر نفسه، فلا يحتاج أي لوح إلى رقم بديل.
+  assert.match(adv, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*560px\)\s*\{[\s\S]*?\.adv-scene\s*\{\s*--adv-topbar-h:\s*52px;/);
+  // ولا تمرير عمودي داخل بطاقة المهمة على الهواتف الضيقة (كانت تقصّ الخطوات بلا داعٍ).
+  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-hud--left\s*\{[^}]*max-height:\s*none;/);
   assert.match(adv, /@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*?\.adv-ctrl-grid\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);\s*\}/);
 });
 
@@ -115,7 +121,10 @@ test('arena showdown, cave mining, adventure world, and secondary panels avoid m
 
   // Adventure world: status toast clears left/right HUD on <=460px portrait and royal cards scroll cleanly
   assert.match(adv, /\.adv-royal-card\s*\{[^}]*overflow-y:\s*auto;/s);
-  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-status\s*\{[\s\S]*?inset-block-start:\s*auto;[\s\S]*?inset-block-end:\s*calc\(var\(--adv-bottom\)\s*\+\s*144px\);/);
+  assert.match(adv, /@media\s*\(max-width:\s*460px\)\s*\{[\s\S]*?\.adv-status\s*\{[\s\S]*?inset-block-start:\s*auto;[\s\S]*?inset-block-end:\s*calc\(var\(--adv-bottom\)\s*\+\s*150px\);/);
+  // التحكم السفلي لا يخرج عن الشاشة على أضيق هاتف، ويجلس فوق شريط التنقل لا تحته.
+  assert.match(adv, /\.adv-hud--bottom\s*\{[^}]*max-width:\s*calc\(100vw\s*-\s*10px\);/);
+  assert.match(adv, /@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*?\.adv-pad\s*\{\s*width:\s*104px;\s*height:\s*46px;/);
 
   // Secondary tabs, workshop, summary, coach, and control settings modal
   assert.match(redesign, /#tab-friends\.active,\s*#play-panel-social\.active\s*\{[\s\S]*?justify-content:\s*flex-start\s*!important;[\s\S]*?overflow-y:\s*auto\s*!important;/);

@@ -116,69 +116,13 @@
   background: linear-gradient(180deg, #ffe49a, #c47a1c) !important;
 }
 
-/* (ب) عالم المنجم adv-scene: حزمة أزرار السياق اليمنى (13 زرّاً).
-   المشكلة التي وقعت فعلاً: الشبكة كانت ٣ أعمدة في كبسولة 196px عائمة فوق المشهد،
-   ففي الهاتف الأفقي (656×~420) تبتلع نحو ربع الشاشة وتغطي الطوابق التي يلعب عليها
-   اللاعب. القاعدة الآن: **شريط عمودي رفيع على الحافة**، زر 38px عمود واحد، يتمرّر
-   رأسياً عند الحاجة — لا كبسولة عريضة، ولا خلفية تحجب المشهد تحتها.
-   الأزرار كلها تبقى قابلة للوصول (التمرير) وهذا ما كان مطلوباً أصلاً. */
-@media (max-width: 600px), (orientation: landscape) and (max-height: 600px) {
-  #adv-scene .adv-hud--right {
-    inset-block-start: calc(var(--adv-top, 8px) + 52px) !important;
-    inset-inline-end: var(--adv-right, 8px) !important;
-  }
-  #adv-scene .adv-stack {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 4px !important;
-    width: 40px !important;
-    max-width: 40px !important;
-    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 168px) !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    scrollbar-width: none !important;
-    padding: 3px !important;
-    background: rgba(10, 7, 20, 0.34) !important;
-    border: 1px solid rgba(244, 181, 42, 0.22) !important;
-    border-radius: 999px !important;
-  }
-  #adv-scene .adv-stack::-webkit-scrollbar { display: none !important; }
-  #adv-scene .adv-round { width: 32px !important; height: 32px !important; flex: 0 0 auto; }
-  #adv-scene .adv-round .adv-icon { width: 17px !important; height: 17px !important; }
-  /* لوح المهمة اليسرى يبقى مقروءاً لكنه لا يزحم المنتصف */
-  #adv-scene .adv-hud--left {
-    width: min(168px, 50vw) !important;
-    gap: 6px !important;
-  }
-  #adv-scene .adv-quest { padding: 6px 8px !important; }
-  #adv-scene .adv-quest > p { font-size: 11px !important; margin-bottom: 4px !important; }
-  #adv-scene .adv-quest-steps li { font-size: 9.5px !important; line-height: 1.25 !important; }
-  /* الشريط العلوي: تضييق الشارات الاقتصادية كي لا تتزاحم مع الهوية والأزرار */
-  #adv-scene .adv-economy .adv-chip {
-    padding: 0 6px !important;
-    font-size: 11px !important;
-    min-height: 28px !important;
-  }
-  #adv-scene .adv-identity-text b { font-size: 11px !important; }
-}
-
-/* هاتف أفقي قصير (نحو 656×420 كما في لقطات اللاعب): العمود الواحد 32px يبقى
-   فوق المشهد في الطرف، والمهمة تنطوي حتى لا تحجب الطابق السفلي. */
-@media (orientation: landscape) and (max-height: 460px) {
-  #adv-scene .adv-stack {
-    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 92px) !important;
-  }
-  #adv-scene .adv-hud--left {
-    width: min(150px, 34vw) !important;
-    max-height: calc(100dvh - var(--adv-top, 8px) - var(--adv-bottom, 8px) - 96px) !important;
-    overflow-y: auto !important;
-    scrollbar-width: none !important;
-  }
-  #adv-scene .adv-hud--left::-webkit-scrollbar { display: none !important; }
-  #adv-scene .adv-quest-steps li { font-size: 8.5px !important; }
-}
-
-/* الشاشات العريضة/اللوحية: نبعِد ألواح التعدين عن الكانفاس المركزي كما هو معتاد */
-@media (min-width: 900px) {
-  #adv-scene .adv-hud--left { width: 236px !important; }
-}
+/* (ب) عالم المنجم adv-scene — HUD v2.
+   ما كان هنا (حزمة ١٣ زراً في عمود 40px بعرض المشهد) انتقل إلى:
+     • شريط «فعّال الآن» داخل adventure.css: صف أو عمود يظهره المشهد نفسه، ويُخفي
+       الأزرار غير المتاحة من موضع اللاعب (كانت تُعرض رمادية دائماً فوق المشهد).
+     • لوحة «إدارة المنجم» (#adv-manage-sheet): كل الأزرار الإدارية بنفس المعرّفات.
+   لذلك لا تفرض هذه الورقة أي قياس على شريط السياق أو بطاقة المهمة — ترك اللوحتان
+   تتكيّفان في مصدرهما يمنع تكرار العطل الذي وقع حين فرضت ورقتان مقاسين متعارضين
+   على نفس العنصر (الشريط ظهر على الحافة اليسرى في RTL بنفس محاذاة زر المهمة).
+   القواعد المحذوفة كانت تُثبّت .adv-stack على 40px و.adv-round على 32px بـ!important
+   وتقصّ .adv-quest على 168px — وكلها تخصّ واجهة لم تعد موجودة. */

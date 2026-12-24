@@ -6,3 +6,6 @@ npm-debug.log*
 
 # لقطات مشهد محلية (npm run shots)
 .shots/
+
+# متصفح E2E محلي (scripts/cdp-driver.cjs) — لا يُلتزم
+.cache/
